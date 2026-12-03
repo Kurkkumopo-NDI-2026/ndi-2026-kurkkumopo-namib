@@ -92,23 +92,27 @@ textures. Each one is prepared the same way in Blender:
 1.15 and decimated to 500 triangles, crowned with our own forked branches (tapered cylinders forking in two three
 times), whose colour is baked into a 128 px texture. The file keeps its old name so the code does not change.
 
-## Robots
+## Robots and camp equipment
 
-`mule-qrx16`, `scout-ch2019` and `drone` are our own, built in Blender by a Python script:
+The robots (`mule-qrx16`, `scout-ch2019`, `drone`) and the camp equipment (`tent-lab`, `solar-array`,
+`wind-turbine`, `antenna`, `weather-mast`, `water-tank`, `battery`, `helipad`) are our own, built in Blender by a
+Python script:
 
 1. Shapes with bevelled edges (boxes, cylinders, revolved profiles for the tyres and rims, tubes for frames and
    arms), smooth shaded by angle (40 degrees).
 2. One procedural material per surface (paint, rubber, steel, glass, lights): base colour with noise, grime in the
    crevices (ambient occlusion), sand dust on the faces turned up, and a bump for tyre tread and panel lines.
 3. All meshes of a model unwrapped together (Smart UV Project) and baked with Cycles into one colour map and one
-   normal map: 512 px for the mule, 256 px for the scout and the drone. The materials then keep only these two maps,
-   with their roughness and metalness as plain values, and an emission for the lights.
-4. The mule carries two Poly Haven jerrycans and a crate (CC0, see [CREDITS.md](CREDITS.md)), decimated and joined
-   to its body with their own 256 px textures.
+   normal map: 512 px for the mule, the field lab, the solar array and the helipad, 256 px for the others. Only the
+   models with tread, panel lines or matting get a normal map. The materials then keep only these maps, with their
+   roughness and metalness as plain values, and an emission for the lights.
+4. Some carry Poly Haven props (CC0, see [CREDITS.md](CREDITS.md)), decimated and joined to their body with their
+   own 256 px textures: jerrycans and a crate on the mule, crates and a drum by the field lab, jerrycans by the water
+   tank, a generator by the batteries.
 5. Export as above, WebP quality 78.
 
-The wheels, the propellers and the sensor head keep their pivot where the old models had it, so the viewer and its
-tests do not change.
+The moving parts (wheels, propellers, sensor head, rotor, dish, anemometer, windsock) keep their pivot where the old
+models had it, so the viewer and its tests do not change.
 
 ## Looking at the result
 
