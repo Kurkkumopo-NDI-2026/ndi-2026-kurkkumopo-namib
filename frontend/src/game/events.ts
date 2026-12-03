@@ -1,4 +1,5 @@
 import { groundDrones, openCrisis } from "./decisions";
+import { checkKit, KIT_CHECK_MINUTE } from "./kit";
 import { draw } from "./random";
 import type { CrisisKind, Forecast, MissionState } from "./state";
 import type { System } from "./tick";
@@ -22,6 +23,9 @@ export const MAX_CRISES = 2;
 /** Draws taken for each kind and day: whether it comes, when, and how sure the forecast is. */
 const ROLLS = 3;
 
+/** What is found by a check is sure. */
+const certain = (): number => 1;
+
 /** A forecast is right from 50 to 90 % of the time, by tenths. */
 function forecastReliability(roll: number): number {
   return (5 + Math.floor(roll * 5)) / 10;
@@ -35,6 +39,17 @@ const SCHEDULES: Readonly<Record<CrisisKind, Schedule>> = {
     window: (day) => [(day === 1 ? 14 : 10) * 60, 18 * 60],
     reliability: forecastReliability,
     arrive: (state) => openCrisis(state, "sandstorm"),
+  },
+  // Every morning before the sortie MIRA checks the kit: a faulty item opens its crisis at once.
+  kit: {
+    chance: 1,
+    lead: 0,
+    window: () => [KIT_CHECK_MINUTE, KIT_CHECK_MINUTE],
+    reliability: certain,
+    arrive: (state) => {
+      const checked = checkKit(state);
+      return checked.kit.faulty ? openCrisis(checked, "kit") : checked;
+    },
   },
 };
 /** Kinds in the order of their draws: a new kind goes last, so the ones before keep their draws of the day. */

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { decide, openCrisis, runCountdown, STORM_MINUTES } from "./decisions";
+import { KIT_CHECK_MINUTE, KIT_FIX_MINUTES } from "./kit";
 import { DAY_END, type MachineStatus, type MissionState, startMission } from "./state";
 import { noteReaction, runVigilance } from "./vigilance";
 
@@ -37,6 +38,29 @@ describe("openCrisis", () => {
   it("numbers each crisis after the ones before it", () => {
     const twice = openCrisis(stormAt(1), "sandstorm");
     expect(twice.crises.map(({ id }) => id)).toEqual([1, 2]);
+  });
+});
+
+/** The first morning, the beacon of the kit found at 34 %, its crisis open. */
+function beaconLow(): MissionState {
+  const state = { ...startMission(1), minute: KIT_CHECK_MINUTE };
+  const kit = { ...state.kit, day: 1, checked: [], faulty: "beacon" as const, level: 34, leavesAt: KIT_CHECK_MINUTE };
+  return openCrisis({ ...state, kit }, "kit");
+}
+
+describe("kit crisis", () => {
+  it("opens named after the faulty item, with two options and twenty seconds", () => {
+    const [crisis] = beaconLow().crises;
+    expect(crisis).toMatchObject({ kind: "kit", title: "BALISE : PILE A 34 %", secondsLeft: 20 });
+    expect(crisis.options.map(({ label }) => label)).toEqual(["REPARER AVANT LE DEPART", "PARTIR TEL QUEL"]);
+  });
+
+  it("fixes the item before the sortie, or lets it leave as it is", () => {
+    expect(decide(beaconLow(), 1, 0).kit).toMatchObject({ fixed: true, leavesAt: KIT_CHECK_MINUTE + KIT_FIX_MINUTES });
+    const left = decide(beaconLow(), 1, 1);
+    expect(left.kit.fixed).toBe(false);
+    expect(left.resources).toEqual(beaconLow().resources);
+    expect(runCountdown(beaconLow(), 20)).toEqual(left);
   });
 });
 

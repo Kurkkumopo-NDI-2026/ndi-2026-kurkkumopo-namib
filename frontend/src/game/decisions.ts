@@ -1,3 +1,4 @@
+import { fixKit, KIT_FIX_MINUTES, KIT_LEFT_PACE, kitTitle } from "./kit";
 import { draw } from "./random";
 import {
   type Crisis,
@@ -86,6 +87,7 @@ function startStorm(state: MissionState): MissionState {
   return exposePanels(exposeMachines(groundDrones({ ...state, storm })));
 }
 
+const asIs: Effect = (state) => state;
 const shelterCamp: Effect = (state) => ({ ...state, camp: { ...state.camp, panelsFolded: true, turbinesBraked: true } });
 
 const DILEMMAS: Readonly<Record<CrisisKind, Dilemma>> = {
@@ -106,10 +108,27 @@ const DILEMMAS: Readonly<Record<CrisisKind, Dilemma>> = {
       {
         label: "Continuer et prendre le risque",
         cost: "Robots exposés, panneaux ensablés, éoliennes cassées par les rafales",
-        apply: (state) => state,
+        apply: asIs,
       },
     ],
     after: startStorm,
+  },
+  kit: {
+    title: kitTitle,
+    seconds: 20,
+    choices: [
+      {
+        label: "REPARER AVANT LE DEPART",
+        cost: `Eau, énergie ou pièce de rechange selon l'objet, et la sortie part ${KIT_FIX_MINUTES} min plus tard`,
+        apply: fixKit,
+      },
+      {
+        label: "PARTIR TEL QUEL",
+        cost: `Le travail du jour avance ${100 - KIT_LEFT_PACE * 100} % moins vite`,
+        apply: asIs,
+      },
+    ],
+    then: asIs,
   },
 };
 

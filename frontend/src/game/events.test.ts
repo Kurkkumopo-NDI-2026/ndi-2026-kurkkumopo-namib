@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { openCrisis } from "./decisions";
 import { events, MAX_CRISES } from "./events";
+import { KIT_CHECK_MINUTE } from "./kit";
 import { type Forecast, type MissionState, startMission } from "./state";
 
 const run = (state: MissionState): MissionState => events(state, 1, state);
@@ -15,7 +16,7 @@ function planned(minute: number, upcoming: readonly Forecast[] = [], forecasts: 
 function plannedStorms(day: number, seeds: number): Forecast[] {
   const storms: Forecast[] = [];
   for (let seed = 0; seed < seeds; seed += 1) {
-    storms.push(...run({ ...startMission(seed), day }).upcoming);
+    storms.push(...run({ ...startMission(seed), day }).upcoming.filter(({ kind }) => kind === "sandstorm"));
   }
   return storms;
 }
@@ -70,6 +71,23 @@ describe("events", () => {
   it("waits for its time", () => {
     const waiting = storm(13 * 60, 1);
     expect(run(planned(13 * 60 - 1, [], [waiting]))).toMatchObject({ forecasts: [waiting], crises: [] });
+  });
+
+  it("plans the check of the kit at six every morning, sure to happen", () => {
+    const kits = run(startMission(2019)).upcoming.filter(({ kind }) => kind === "kit");
+    expect(kits).toEqual([{ kind: "kit", day: 1, minute: KIT_CHECK_MINUTE, probability: 1 }]);
+  });
+
+  it("checks the kit at once, and opens a crisis only on a faulty item", () => {
+    const check: Forecast = { kind: "kit", day: 1, minute: KIT_CHECK_MINUTE, probability: 1 };
+    const mornings = Array.from({ length: 20 }, (_, seed) =>
+      run({ ...planned(KIT_CHECK_MINUTE, [check]), seed }),
+    );
+    for (const morning of mornings) {
+      expect(morning.kit.day).toBe(1);
+      expect(morning.crises.map(({ kind }) => kind)).toEqual(morning.kit.faulty ? ["kit"] : []);
+    }
+    expect(new Set(mornings.map(({ crises }) => crises.length))).toEqual(new Set([0, 1]));
   });
 
   it("never opens more than two crises at once", () => {

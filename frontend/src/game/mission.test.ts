@@ -54,6 +54,14 @@ describe("advanceObjectives", () => {
     expect(objective(work(flat, 60), "report")?.progress).toBe(0);
   });
 
+  it("works slower after a sortie left with a faulty item, and waits while it is fixed", () => {
+    const kit = { ...startMission(1).kit, day: 1, faulty: "radio" as const, leavesAt: 6 * 60 + 30 };
+    const left = { ...onDay(1), minute: 6 * 60, kit };
+    expect(objective(work(left, 60), "survey")?.progress).toBe(0.375);
+    const fixing = { ...left, kit: { ...kit, fixed: true } };
+    expect(objective(work(fixing, 20), "survey")?.progress).toBe(0);
+  });
+
   it("only works on the objectives of the day", () => {
     const later = work(onDay(2), 120);
     expect(objective(later, "survey")?.progress).toBe(0);

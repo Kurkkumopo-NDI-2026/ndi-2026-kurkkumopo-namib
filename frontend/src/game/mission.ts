@@ -1,3 +1,4 @@
+import { workPace } from "./kit";
 import { ENERGY_CAPACITY, type MachineId, type MissionState, type Objective, startMission } from "./state";
 import { BODY_TEMPERATURE, HEAT_STROKE } from "./survival";
 
@@ -30,11 +31,14 @@ function advance(objective: Objective, state: MissionState, minutes: number): Ob
   if (objective.done || objective.day !== state.day || !work?.workers.some((worker) => atWork(state, worker))) {
     return objective;
   }
-  const progress = Math.min(1, objective.progress + minutes / work.minutes);
+  const progress = Math.min(1, objective.progress + (minutes / work.minutes) * workPace(state));
   return { ...objective, progress, done: progress === 1 };
 }
 
-/** Objectives of the day move on while the right machine is at work, and are ticked off once done. */
+/**
+ * Objectives of the day move on while the right machine is at work, at the pace the kit of the
+ * sortie allows, and are ticked off once done.
+ */
 export function advanceObjectives(state: MissionState, minutes: number, before: MissionState): MissionState {
   if (state.day !== before.day) {
     return state;
