@@ -1,7 +1,47 @@
-import type { MissionState } from "./state";
+import type { MissionState, VigilanceLevel } from "./state";
+import { BODY_TEMPERATURE, HEAT_STROKE } from "./survival";
 
 /** Crises remembered to judge how promptly the explorer reacts: the last three. */
 export const REACTIONS_KEPT = 3;
+
+/**
+ * The score of vigilance starts at 100 and loses points for each sign of fatigue:
+ * - a slow reaction: nothing while the crisis is closed within PROMPT_SHARE of its time
+ *   (9 s of 30), up to REACTION_WEIGHT for a countdown that runs out, averaged over the
+ *   last reactions. Answering with 3 s left already costs 43 points;
+ * - inactivity: nothing for IDLE_GRACE seconds without an order, then up to IDLE_WEIGHT
+ *   after IDLE_FULL seconds, a little more than a day of the game (270 s);
+ * - the body: up to THIRST_WEIGHT as hydration falls from THIRST_START to 0, and up to
+ *   FEVER_WEIGHT as the body heats from a degree above normal to a heat stroke.
+ */
+const PROMPT_SHARE = 0.3;
+const REACTION_WEIGHT = 50;
+const IDLE_GRACE = 90;
+const IDLE_FULL = 330;
+const IDLE_WEIGHT = 40;
+const THIRST_START = 50;
+const THIRST_WEIGHT = 20;
+const FEVER_START = BODY_TEMPERATURE + 1;
+const FEVER_WEIGHT = 25;
+
+/**
+ * Lowest scores of the levels. A missed countdown alone, or 4.5 idle minutes alone, leaves the
+ * explorer tired; a missed countdown and 2.5 idle minutes make him unresponsive.
+ */
+export const ALERT_SCORE = 70;
+export const TIRED_SCORE = 40;
+
+/** Names of the levels of vigilance, for the screens and for MIRA. */
+export const VIGILANCE_LABELS: Readonly<Record<VigilanceLevel, string>> = {
+  alert: "Vigilant",
+  tired: "Fatigué",
+  unresponsive: "Sans réaction",
+};
+
+/** Share of the way from `from` to `to` that `value` went, from 0 to 1. */
+function ramp(value: number, from: number, to: number): number {
+  return Math.min(1, Math.max(0, (value - from) / (to - from)));
+}
 
 /** Notes how long a crisis took to close, out of the seconds there were, keeping the last few. */
 export function noteReaction(state: MissionState, seconds: number, allowed: number): MissionState {
@@ -24,4 +64,28 @@ export function runVigilance(state: MissionState, seconds: number): MissionState
   }
   const idleSeconds = state.vigilance.idleSeconds + seconds;
   return { ...state, vigilance: { ...state.vigilance, idleSeconds } };
+}
+
+function slowness({ reactions }: MissionState["vigilance"]): number {
+  const lateness = reactions.map(({ seconds, allowed }) => ramp(seconds / allowed, PROMPT_SHARE, 1));
+  return lateness.length === 0 ? 0 : lateness.reduce((sum, late) => sum + late, 0) / lateness.length;
+}
+
+/** Vigilance of the explorer from 0 to 100, from his reactions, his activity and his body. */
+export function vigilanceScore({ vigilance, explorer }: MissionState): number {
+  const lost =
+    REACTION_WEIGHT * slowness(vigilance) +
+    IDLE_WEIGHT * ramp(vigilance.idleSeconds, IDLE_GRACE, IDLE_FULL) +
+    THIRST_WEIGHT * ramp(THIRST_START - explorer.hydration, 0, THIRST_START) +
+    FEVER_WEIGHT * ramp(explorer.temperature, FEVER_START, HEAT_STROKE);
+  return Math.round(Math.max(0, 100 - lost));
+}
+
+/** Level of vigilance of the explorer: alert, tired or unresponsive, after ALERT_SCORE and TIRED_SCORE. */
+export function vigilanceLevel(state: MissionState): VigilanceLevel {
+  const score = vigilanceScore(state);
+  if (score >= ALERT_SCORE) {
+    return "alert";
+  }
+  return score >= TIRED_SCORE ? "tired" : "unresponsive";
 }

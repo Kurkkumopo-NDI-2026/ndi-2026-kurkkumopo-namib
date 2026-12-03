@@ -1,6 +1,65 @@
 import { describe, expect, it } from "vitest";
 import { type MissionState, startMission } from "./state";
-import { heedOrder, noteReaction, REACTIONS_KEPT, runVigilance } from "./vigilance";
+import { HEAT_STROKE } from "./survival";
+import {
+  heedOrder,
+  noteReaction,
+  REACTIONS_KEPT,
+  runVigilance,
+  VIGILANCE_LABELS,
+  vigilanceLevel,
+  vigilanceScore,
+} from "./vigilance";
+
+/** A mission where the explorer took these seconds out of 30 on the last crises, then stayed idle. */
+function behaved(reactions: readonly number[], idleSeconds = 0): MissionState {
+  const answered = reactions.reduce((state, seconds) => noteReaction(state, seconds, 30), startMission(1));
+  return runVigilance(answered, idleSeconds);
+}
+
+describe("vigilanceScore and vigilanceLevel", () => {
+  it("keeps alert a fresh explorer, and one who answers within a few seconds and gives an order now and then", () => {
+    expect(vigilanceScore(startMission(1))).toBe(100);
+    const prompt = behaved([4, 6, 9], 60);
+    expect(vigilanceScore(prompt)).toBe(100);
+    expect(vigilanceLevel(prompt)).toBe("alert");
+  });
+
+  it("tires the explorer who lets the countdowns run close to zero", () => {
+    expect(vigilanceScore(behaved([27]))).toBe(57);
+    expect(vigilanceLevel(behaved([25, 27, 26]))).toBe("tired");
+  });
+
+  it("forgives a single late answer among prompt ones", () => {
+    expect(vigilanceLevel(behaved([5, 30, 6]))).toBe("alert");
+  });
+
+  it("tires the explorer who missed a countdown, or gave no order for minutes", () => {
+    expect(vigilanceLevel(behaved([30]))).toBe("tired");
+    expect(vigilanceLevel(behaved([], 240))).toBe("alert");
+    expect(vigilanceLevel(behaved([], 280))).toBe("tired");
+    expect(vigilanceScore(behaved([], 3600))).toBe(60);
+  });
+
+  it("finds unresponsive the explorer idle for minutes who missed a countdown", () => {
+    expect(vigilanceLevel(behaved([30], 140))).toBe("tired");
+    expect(vigilanceLevel(behaved([30], 180))).toBe("unresponsive");
+    expect(vigilanceScore(behaved([30, 30, 30], 600))).toBe(10);
+  });
+
+  it("lowers vigilance as the explorer dries out and heats up", () => {
+    const body = (hydration: number, temperature: number) => ({ ...startMission(1), explorer: { hydration, temperature } });
+    expect(vigilanceScore(body(60, 37.9))).toBe(100);
+    expect(vigilanceScore(body(25, 37))).toBe(90);
+    expect(vigilanceScore(body(100, 39))).toBe(88);
+    expect(vigilanceScore(body(0, HEAT_STROKE))).toBe(55);
+    expect(vigilanceScore({ ...behaved([30, 30], 900), explorer: { hydration: 0, temperature: HEAT_STROKE } })).toBe(0);
+  });
+
+  it("names the three levels in French", () => {
+    expect(VIGILANCE_LABELS).toEqual({ alert: "Vigilant", tired: "Fatigué", unresponsive: "Sans réaction" });
+  });
+});
 
 describe("noteReaction", () => {
   it("notes the seconds a crisis took out of the seconds allowed, keeping only the last few", () => {

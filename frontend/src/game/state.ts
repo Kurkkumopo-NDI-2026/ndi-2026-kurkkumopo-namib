@@ -124,6 +124,9 @@ export interface Reaction {
   readonly allowed: number;
 }
 
+/** How awake the explorer seems, from his own behaviour and his body. */
+export type VigilanceLevel = "alert" | "tired" | "unresponsive";
+
 /** What MIRA notes of the explorer without asking him anything. */
 export interface VigilanceRecord {
   /** The last crises closed, oldest first. A countdown that ran out took all its seconds. */
