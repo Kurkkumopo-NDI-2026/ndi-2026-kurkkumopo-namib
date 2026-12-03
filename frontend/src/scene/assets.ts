@@ -20,6 +20,8 @@ export const MODEL_NAMES = [
   "dead-acacia",
   "cockpit",
   "crt-tv",
+  "television-01",
+  "television-02",
   "minitel",
 ] as const;
 

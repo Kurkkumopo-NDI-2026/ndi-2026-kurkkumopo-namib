@@ -87,7 +87,7 @@ export function createViewer(models: Models, renderer: Renderer, makeCanvas: () 
   const screens = [droneScreen, ...tools.map(([, material]) => material)];
 
   const cockpit = pickModel(models, "cockpit");
-  mountDevices(cockpit, pickModel(models, "crt-tv"), pickModel(models, "minitel"));
+  mountDevices(cockpit, (model) => pickModel(models, model));
   fitScreens(cockpit, {
     Screen_Drone: droneScreen,
     ...(Object.fromEntries(tools) as Record<ToolScreen, ShaderMaterial>),

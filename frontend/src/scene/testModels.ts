@@ -9,6 +9,8 @@ const PARTS: Partial<Record<ModelName, readonly string[]>> = {
   "weather-mast": ["Anemometer"],
   "scout-ch2019": ["Sensor"],
   "crt-tv": ["Screen"],
+  "television-01": ["Screen"],
+  "television-02": ["Screen"],
   minitel: ["Screen"],
 };
 

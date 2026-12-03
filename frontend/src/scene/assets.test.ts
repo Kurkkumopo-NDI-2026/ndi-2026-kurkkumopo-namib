@@ -19,7 +19,7 @@ describe("model manifest", () => {
 
   it("keeps the cockpit, its devices and the camera drone out of the outdoor layout", () => {
     const placed = CAMP_LAYOUT.map((placement) => placement.model);
-    for (const indoor of ["cockpit", "crt-tv", "minitel", "drone"] as const) {
+    for (const indoor of ["cockpit", "crt-tv", "television-01", "television-02", "minitel", "drone"] as const) {
       expect(placed).not.toContain(indoor);
     }
   });
