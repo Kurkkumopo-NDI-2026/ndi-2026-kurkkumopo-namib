@@ -1,15 +1,18 @@
 {
-  "name": "ndi-2026-kurkkumopo-namib",
+  "name": "frontend",
   "version": "0.1.0",
   "private": true,
   "type": "module",
   "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
     "test": "vitest run",
     "typecheck": "tsc --noEmit"
   },
   "devDependencies": {
     "@vitest/coverage-v8": "5.1.2",
     "typescript": "7.0.2",
+    "vite": "8.4.1",
     "vitest": "5.1.2"
   }
 }
