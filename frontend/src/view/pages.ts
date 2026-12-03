@@ -12,8 +12,10 @@ import {
   type MissionState,
   type Objective,
   RAID_DAYS,
+  type VigilanceLevel,
 } from "../game/state";
 import { HEAT_STROKE, isCooled } from "../game/survival";
+import { TAKEOVER_NOTICE, VIGILANCE_LABELS, vigilanceLevel, vigilanceScore } from "../game/vigilance";
 import { AMBER, BLUE, GREEN } from "../scene/palette";
 import type { LiveScreen, ScreenLine, ScreenPage, Tone } from "../scene/screens";
 import { formatClock } from "./hud";
@@ -29,6 +31,7 @@ const FEVER = HEAT_STROKE - 1;
 const KIND_NAMES: Readonly<Record<CrisisKind, string>> = { sandstorm: "Tempête de sable" };
 const STATUS_NAMES: Readonly<Record<MachineStatus, string>> = { ok: "OK", degraded: "Dégradé", down: "En panne" };
 const STATUS_TONES: Readonly<Record<MachineStatus, Tone | null>> = { ok: null, degraded: "warning", down: "danger" };
+const VIGILANCE_TONES: Readonly<Record<VigilanceLevel, Tone | null>> = { alert: null, tired: "warning", unresponsive: "danger" };
 
 /** Upper case without accents: the tubes only know plain capitals. */
 export function shout(text: string): string {
@@ -131,18 +134,20 @@ export function checklistPage(state: MissionState): ScreenPage {
   ]);
 }
 
-/** Metrics: how Stéphane is doing, what the camp has in store, and the energy in its batteries. */
+/** Metrics: how Stéphane is doing, his vigilance, what the camp has in store, and the energy in its batteries. */
 export function metricsPage(state: MissionState): ScreenPage {
   const { explorer, resources } = state;
   const cooled = isCooled(state);
   const hot = explorer.temperature >= FEVER;
   const stored = `${tenths(resources.energy)} / ${tenths(ENERGY_CAPACITY)} kWh`;
+  const level = vigilanceLevel(state);
+  const vigilance = `${percent(vigilanceScore(state))} ${VIGILANCE_LABELS[level]}`;
   return page("Cockpit  Stéphane et réserves", GREEN, [
     "Stéphane",
     toned(row("  Hydratation", percent(explorer.hydration)), explorer.hydration < LOW_HYDRATION ? "warning" : null),
     toned(row("  Temp. corporelle", `${tenths(explorer.temperature)} C`), hot ? "danger" : null),
     toned(row("  Cockpit", cooled ? "Climatisé" : "Non climatisé"), cooled ? null : "warning"),
-    "",
+    toned(row("  Vigilance", vigilance), VIGILANCE_TONES[level]),
     "Réserves",
     row("  Eau", `${tenths(resources.water)} L`),
     row("  Carburant", `${tenths(resources.fuel)} L`),
@@ -187,6 +192,7 @@ function warnings(state: MissionState): ScreenLine[] {
   const { camp, storm } = state;
   const calm = storm === null && state.forecasts.length === 0;
   return [
+    ...flag(state.vigilance.takeover !== null, TAKEOVER_NOTICE, "warning"),
     ...state.forecasts.map(({ kind, minute, probability }): ScreenLine => ({
       text: `Prévu ${formatClock(minute)} ${KIND_NAMES[kind]}  fiable ${percent(probability * 100)}`,
       tone: "warning",

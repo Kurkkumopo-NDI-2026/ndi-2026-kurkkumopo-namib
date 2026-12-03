@@ -126,7 +126,7 @@ describe("metricsPage", () => {
       "  HYDRATATION         100 %",
       "  TEMP. CORPORELLE    37.0 C",
       "  COCKPIT             CLIMATISE",
-      "",
+      "  VIGILANCE           100 % VIGILANT",
       "RESERVES",
       "  EAU                 12.0 L",
       "  CARBURANT           10.0 L",
@@ -148,6 +148,23 @@ describe("metricsPage", () => {
       "d:  ENERGIE             0.0 / 12.0 KWH",
       "  [..............................] 0 %",
     ]);
+  });
+});
+
+describe("vigilance on the pages", () => {
+  const missed = { seconds: 30, allowed: 30 };
+
+  it("shows a tired explorer in amber and an unresponsive one in red", () => {
+    const tired = { ...fresh, vigilance: { ...fresh.vigilance, reactions: [missed] } };
+    expect(read(metricsPage(tired))[4]).toBe("w:  VIGILANCE           50 % FATIGUE");
+    const gone = { ...tired, vigilance: { ...tired.vigilance, idleSeconds: 330 } };
+    expect(read(metricsPage(gone))[4]).toBe("d:  VIGILANCE           10 % SANS REACTION");
+  });
+
+  it("tells on the alerts that MIRA decided in his place", () => {
+    const takeover = { crisis: 1, title: "Tempête", option: "Tout mettre à l'abri", level: "tired" as const };
+    const taken = { ...fresh, vigilance: { ...fresh.vigilance, takeover } };
+    expect(read(alertsPage(taken))).toEqual(["w:MIRA A DECIDE A VOTRE PLACE"]);
   });
 });
 
