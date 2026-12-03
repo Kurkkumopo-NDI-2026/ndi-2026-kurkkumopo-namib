@@ -121,3 +121,19 @@ export const updateMachines: System = (state, minutes, before) => {
     bake(spend(machine, profile, minutes, state), profile, minutes, hot),
   );
 };
+
+/**
+ * A spare part brings a docked machine back to sound and cool. Refused, the mission unchanged,
+ * without a part, for a machine out or for one that is already sound.
+ */
+export function repairMachine(state: MissionState, id: MachineId): MissionState {
+  const machine = state.machines[id];
+  if (state.resources.parts < 1 || machine.deployed || machine.status === "ok") {
+    return state;
+  }
+  return {
+    ...state,
+    resources: { ...state.resources, parts: state.resources.parts - 1 },
+    machines: { ...state.machines, [id]: { ...machine, status: "ok", overheat: 0 } },
+  };
+}
