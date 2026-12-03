@@ -2,13 +2,15 @@ import { describe, expect, it } from "vitest";
 import {
   GENERATOR_LITRES_PER_HOUR,
   GENERATOR_WATTS,
+  NIGHT_HOURS,
+  nightShedding,
   powerBalance,
   runPower,
   SHED_ORDER,
   SOLAR_PEAK_WATTS,
   WIND_WATTS_PER_KMH,
 } from "./power";
-import { type Camp, ENERGY_CAPACITY, type MissionState, type Resources, startMission } from "./state";
+import { type Camp, DAY_END, DAY_START, type DeviceId, ENERGY_CAPACITY, type MissionState, type Resources, startMission } from "./state";
 import { weatherAt } from "./weather";
 
 const NOON = 12 * 60;
@@ -26,6 +28,22 @@ function stocked(state: MissionState, changes: Partial<Resources>): MissionState
 function run(state: MissionState, minutes: number): MissionState {
   return runPower({ ...state, minute: state.minute + minutes }, minutes, state);
 }
+
+/** Runs the power of the camp from ten minutes before dusk to the next dawn, as `tick` does. */
+function overnight(state: MissionState): MissionState {
+  const before = { ...state, minute: DAY_END - 10 };
+  return runPower({ ...before, day: before.day + 1, minute: DAY_START }, 30, before);
+}
+
+function onStandby(state: MissionState, ids: readonly DeviceId[]): MissionState {
+  const devices = { ...state.devices };
+  for (const id of ids) {
+    devices[id] = { ...devices[id], standby: true };
+  }
+  return { ...state, devices };
+}
+
+const FULL = stocked(startMission(1), { energy: ENERGY_CAPACITY });
 
 describe("powerBalance", () => {
   it("is slightly in surplus at midday with everything running", () => {
@@ -157,5 +175,49 @@ describe("automatic load shedding", () => {
 
   it("cuts the cockpit air conditioning last", () => {
     expect(run(stocked(camp(5 * 60), { energy: 0 }), 1).shed).toEqual(SHED_ORDER);
+  });
+});
+
+describe("the night", () => {
+  it("lasts nine hours", () => {
+    expect(NIGHT_HOURS).toBe(9);
+  });
+
+  it("needs more than full batteries with everything left on", () => {
+    const after = overnight(FULL);
+    expect(after.shed).toEqual(["lab", "droneCharger", "robotCharger"]);
+    expect(after.resources.energy).toBeGreaterThan(0);
+    expect(after.devices.climate.standby).toBe(false);
+  });
+
+  it("goes by without shedding when the player chose what stays on", () => {
+    const after = overnight(onStandby(FULL, ["lab", "droneCharger", "robotCharger"]));
+    expect(after.shed).toEqual([]);
+    expect(after.resources.energy).toBeGreaterThan(0);
+    expect(after.resources.energy).toBeLessThan(2);
+  });
+
+  it("goes by on the generator when the batteries alone would not do", () => {
+    const state = onStandby(FULL, ["lab", "droneCharger"]);
+    expect(overnight(state).shed).toEqual(["robotCharger"]);
+    const after = overnight({ ...state, camp: { ...state.camp, generatorOn: true } });
+    expect(after.shed).toEqual([]);
+    expect(after.resources.fuel).toBeCloseTo(10 - (10 / 60 + NIGHT_HOURS) * GENERATOR_LITRES_PER_HOUR);
+  });
+
+  it("only counts the end of the day up to dusk", () => {
+    const before = { ...FULL, minute: DAY_END - 10 };
+    const won = runPower({ ...before, minute: DAY_END, outcome: "won" }, 30, before);
+    expect(won.resources.energy).toBeCloseTo(run(before, 10).resources.energy);
+  });
+});
+
+describe("nightShedding", () => {
+  it("tells what the night would shed as things stand", () => {
+    expect(nightShedding(FULL)).toEqual(["lab", "droneCharger", "robotCharger"]);
+  });
+
+  it("leaves out what is already shed", () => {
+    expect(nightShedding({ ...onStandby(FULL, ["lab"]), shed: ["lab"] })).toEqual(["droneCharger", "robotCharger"]);
   });
 });
