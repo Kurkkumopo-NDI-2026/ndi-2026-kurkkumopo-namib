@@ -15,7 +15,7 @@ fi
 [[ -e ${files[0]} ]] || { echo "no .cpuprofile in $src" >&2; exit 1; }
 
 # Several profiles (e.g. vitest workers) are merged by function+file+line.
-jq -rs --argjson top "$top" '
+jq -rs --argjson top "$top" --arg cwd "$PWD/" '
   [ .[] as $p
     | (($p.endTime - $p.startTime) / ([($p.samples | length), 1] | max)) as $us_per_sample
     | $p.nodes[]
@@ -24,7 +24,7 @@ jq -rs --argjson top "$top" '
     | select($f.functionName | IN("(idle)", "(program)", "(root)") | not)
     | select(($f.url | startswith("node:")) | not)
     | { fn: (if $f.functionName == "" then "(anonymous)" else $f.functionName end),
-        where: (if $f.url == "" then "-" else "\($f.url | sub("^file://"; "")):\($f.lineNumber + 1)" end),
+        where: (if $f.url == "" then "-" else "\($f.url | sub("^file://"; "") | ltrimstr($cwd)):\($f.lineNumber + 1)" end),
         ms: (.hitCount * $us_per_sample / 1000) } ]
   | group_by(.fn + .where)
   | map({ fn: .[0].fn, where: .[0].where, ms: (map(.ms) | add) })

@@ -1,72 +1,76 @@
-# Catalogue d'anti-patterns (TypeScript / Node / navigateur)
+# Anti-pattern catalogue (TypeScript / Node / browser)
 
-Chaque section : une commande `grep` de pré-filtrage (à lancer sur la portée, `node_modules` et `dist` exclus), puis les patterns.
-Un résultat de grep est un **candidat**, pas une preuve : vérifier qu'il est dans une boucle et dans du code chaud.
+Each section: a `grep` pre-filter (run on the scope, `node_modules` and `dist` excluded), then the patterns.
+A grep hit is a **candidate**, not a proof: check that it sits in a loop and in hot code.
 
-`G='grep -rnE --include=*.ts --include=*.tsx --include=*.js --include=*.mjs --exclude-dir=node_modules --exclude-dir=dist'`
+Define first (a function, not a variable: works in bash and zsh; quotes are required in zsh):
+
+```bash
+G() { grep -rnE --include='*.ts' --include='*.tsx' --include='*.js' --include='*.mjs' --exclude-dir=node_modules --exclude-dir=dist "$@"; }
+```
 
 ## CPU
 
-`$G '\b(for|while)\b|\.(forEach|map|filter|reduce)\(' <portée>` puis lire le corps des boucles.
+`G '\b(for|while)\b|\.(forEach|map|filter|reduce)\(' <scope>` then read the loop bodies.
 
-| Pattern | Pourquoi ça coûte | Correctif |
+| Pattern | Why it costs | Fix |
 |---|---|---|
-| `arr.find/includes/indexOf/some` dans une boucle sur un autre tableau | O(n×m) | construire une `Map`/`Set` une fois, O(n+m) |
-| `new RegExp(...)` ou littéral regex avec `g` recréé dans une boucle | recompilation | regex en constante de module |
-| `JSON.parse(JSON.stringify(x))` pour copier | sérialisation complète | `structuredClone(x)` ou copie ciblée |
-| `.filter(...).map(...).filter(...)` sur gros tableau chaud | N tableaux intermédiaires | une seule boucle / `reduce` |
-| `arr.sort()` répété dans une boucle | O(n log n) à chaque tour | trier une fois, ou structure triée |
-| calcul pur recalculé à chaque requête avec mêmes entrées | travail redondant | mémoïser (Map bornée) |
-| `str += ...` dans une boucle sur beaucoup d'éléments | copies répétées | `parts.push()` puis `join("")` |
+| `arr.find/includes/indexOf/some` inside a loop over another array | O(n×m) | build a `Map`/`Set` once, O(n+m) |
+| `new RegExp(...)` or a `g` regex literal recreated inside a loop | recompilation | regex as a module constant |
+| `JSON.parse(JSON.stringify(x))` to copy | full serialisation | `structuredClone(x)` or targeted copy |
+| `.filter(...).map(...).filter(...)` on a large hot array | N intermediate arrays | a single loop / `reduce` |
+| `arr.sort()` repeated inside a loop | O(n log n) every turn | sort once, or keep a sorted structure |
+| pure computation redone on every request with the same inputs | redundant work | memoise (bounded Map) |
+| `str += ...` in a loop over many items | repeated copies | `parts.push()` then `join("")` |
 
-## Mémoire
+## Memory
 
-`$G 'readFileSync|readFile\(|setInterval|addEventListener|new Array\(|\.concat\(' <portée>`
+`G 'readFileSync|readFile\(|setInterval|addEventListener|new Array\(|\.concat\(' <scope>`
 
-| Pattern | Pourquoi ça coûte | Correctif |
+| Pattern | Why it costs | Fix |
 |---|---|---|
-| lire un gros fichier en entier (`readFile`) pour le parcourir | pic mémoire = taille fichier | `createReadStream` + `readline` |
-| cache `Map`/objet global qui ne fait que grossir | fuite | taille max / TTL |
-| `setInterval` / `addEventListener` sans nettoyage | fuite + CPU en arrière-plan | `clearInterval` / `removeEventListener` / `AbortController` |
-| `[...a, x]` ou `concat` dans une boucle | copie à chaque tour, GC | `push` |
-| `(garbage collector)` haut dans le profil | allocations en boucle chaude | hisser les allocations hors de la boucle |
+| reading a large file whole (`readFile`) to iterate over it | memory peak = file size | `createReadStream` + `readline` |
+| global `Map`/object cache that only grows | leak | max size / TTL |
+| `setInterval` / `addEventListener` never cleaned up | leak + background CPU | `clearInterval` / `removeEventListener` / `AbortController` |
+| `[...a, x]` or `concat` inside a loop | copy every turn, GC | `push` |
+| `(garbage collector)` high in the profile | allocations in a hot loop | hoist allocations out of the loop |
 
-## I/O et réseau (à chercher même hors profil CPU)
+## I/O and network (look even outside the CPU profile)
 
-`$G 'await .*(fetch|query|find|get|request)\(|Sync\(' <portée>` et repérer ceux dans une boucle.
+`G 'await .*(fetch|query|find|get|request)\(|Sync\(' <scope>` and spot those inside a loop.
 
-| Pattern | Pourquoi ça coûte | Correctif |
+| Pattern | Why it costs | Fix |
 |---|---|---|
-| `await fetch/db` dans un `for` | N allers-retours séquentiels | requête groupée (`IN (...)`, endpoint batch), sinon `Promise.all` borné |
-| N+1 ORM (1 requête liste + 1 par élément) | N requêtes | jointure / `include` / chargement groupé |
-| `*Sync` (fs, crypto) dans un handler HTTP | bloque la boucle d'événements | version async, ou au démarrage |
-| même ressource relue à chaque requête (config, fichier, réponse API stable) | I/O redondante | lire une fois / cache avec TTL |
-| `SELECT *` / payload API complet alors qu'on lit 2 champs | octets transférés | sélectionner les champs, paginer |
-| réponses HTTP sans compression ni `Cache-Control`/ETag | réseau | middleware `compress`, en-têtes de cache (Hono : `hono/compress`, `hono/etag`) |
-| polling serré (`setInterval` + fetch) | requêtes inutiles | SSE/WebSocket, ou backoff |
-| logs verbeux (`console.log` d'objets) sur chemin chaud | I/O + sérialisation | logger à niveau, rien en chaud |
+| `await fetch/db` inside a `for` | N sequential round trips | batched request (`IN (...)`, batch endpoint), else bounded `Promise.all` |
+| ORM N+1 (1 list query + 1 per item) | N queries | join / `include` / batched loading |
+| `*Sync` (fs, crypto) inside an HTTP handler | blocks the event loop | async version, or at startup |
+| same resource re-read on every request (config, file, stable API response) | redundant I/O | read once / cache with TTL. Caution: the cache returns the same reference on every call; check that no caller mutates it (else `Object.freeze` or copy), and say so in the report |
+| `SELECT *` / full API payload when 2 fields are read | bytes transferred | select fields, paginate |
+| HTTP responses without compression or `Cache-Control`/ETag | network | `compress` middleware, cache headers (Hono: `hono/compress`, `hono/etag`) |
+| tight polling (`setInterval` + fetch) | useless requests | SSE/WebSocket, or backoff |
+| verbose logs (`console.log` of objects) on a hot path | I/O + serialisation | levelled logger, nothing on hot paths |
 
-## Front (navigateur)
+## Front (browser)
 
 `grep -rnE '<img|import .* from|setInterval|requestAnimationFrame|querySelector' frontend/src frontend/index.html`
 
-| Pattern | Pourquoi ça coûte | Correctif |
+| Pattern | Why it costs | Fix |
 |---|---|---|
-| `<img>` sans `loading="lazy"`, sans dimensions, en PNG/JPEG lourd | octets + reflow | `loading="lazy"`, `width/height`, WebP/AVIF |
-| import d'une lib entière pour une fonction | taille du bundle | import ciblé ou API native |
-| lecture puis écriture du DOM en alternance dans une boucle | layout thrashing | lire tout, puis écrire tout |
-| `querySelector` répété dans une boucle/animation | recherche DOM | référence gardée en variable |
-| animation JS continue même onglet caché | CPU/GPU | `requestAnimationFrame`, stop sur `visibilitychange` |
-| polices web multiples / non sous-ensemblées | octets | police système ou `woff2` subset |
+| `<img>` without `loading="lazy"`, without dimensions, heavy PNG/JPEG | bytes + reflow | `loading="lazy"`, `width/height`, WebP/AVIF |
+| importing a whole library for one function | bundle size | targeted import or native API |
+| alternating DOM reads and writes in a loop | layout thrashing | read everything, then write everything |
+| repeated `querySelector` in a loop/animation | DOM lookup | keep the reference in a variable |
+| JS animation running while the tab is hidden | CPU/GPU | `requestAnimationFrame`, stop on `visibilitychange` |
+| several web fonts / not subset | bytes | system font or subset `woff2` |
 
-Mesure front : taille du build (`du -sh frontend/dist`, `ls -l frontend/dist/assets`) avant/après.
+Front measurement: build size (`du -sh frontend/dist`, `ls -l frontend/dist/assets`) before/after.
 
 ## Infra / build
 
-| Pattern | Pourquoi ça coûte | Correctif |
+| Pattern | Why it costs | Fix |
 |---|---|---|
-| image Docker complète (`node:XX`) | octets stockés/transférés à chaque déploiement | `node:XX-alpine` ou distroless, multi-stage |
-| `devDependencies` dans l'image finale | taille | `npm ci --omit=dev` dans l'étage final |
-| CI qui réinstalle tout à chaque job | CPU CI | cache npm (`actions/setup-node` `cache: npm`) |
+| full Docker image (`node:XX`) | bytes stored/transferred on every deploy | `node:XX-alpine` or distroless, multi-stage |
+| `devDependencies` in the final image | size | `npm ci --omit=dev` in the final stage |
+| CI reinstalling everything in every job | CI CPU | npm cache (`actions/setup-node` `cache: npm`) |
 
-Mesure : `docker image ls` (taille) avant/après.
+Measurement: `docker image ls` (size) before/after.

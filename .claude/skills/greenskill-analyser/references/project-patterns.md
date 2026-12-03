@@ -1,15 +1,15 @@
-# Patterns appris sur ce projet
+# Patterns learned on this project
 
-Le skill ajoute ici une entrée après chaque correctif accepté et mesuré. À relire au début de chaque analyse.
+The skill appends an entry here after each accepted and measured fix. Read it at the start of every analysis.
 
-Format :
+Format:
 
 ```markdown
-### <nom court> — <date>
-- Où : `chemin/fichier.ts:ligne` (et où chercher les cas similaires)
-- Signe : <ce qui le trahit dans le code ou le profil>
-- Correctif : <ce qui a été fait>
-- Gain mesuré : <avant → après, commande de bench>
+### <short name> — <date>
+- Where: `path/file.ts:line` (and where to look for similar cases)
+- Sign: <what gives it away in the code or the profile>
+- Fix: <what was done>
+- Measured gain: <before → after, bench command>
 ```
 
-<!-- entrées ci-dessous -->
+<!-- entries below -->

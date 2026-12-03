@@ -1,73 +1,75 @@
 ---
 name: greenskill-analyser
-description: Éco-conception du code. Détecte et corrige les structures qui surconsomment CPU, mémoire, I/O ou réseau, en mesurant avant et après. À utiliser quand on demande « réduis la consommation de … », « optimise l'impact écologique », « éco-conception », « green code », « rends ce code plus sobre », « reduce resource usage / energy of … », ou via /greenskill-analyser.
+description: Eco-design for code. Detects and fixes code structures that waste CPU, memory, I/O or network, measuring before and after. Use when asked to "reduce the consumption / energy / resource usage of …", "make this code greener / leaner", "eco-design", "green code", or in French « réduis la consommation de … », « optimise l'impact écologique », « éco-conception », « rends ce code plus sobre », or via /greenskill-analyser.
 ---
 
 # greenskill-analyser
 
-Principe : **mesurer avant d'agir, prouver après**. On ne corrige que ce qui coûte vraiment.
-Un code froid (exécuté rarement) n'est pas optimisé : on le signale comme « ignoré, froid » et on le laisse lisible.
+Principle: **measure before acting, prove after**. Only fix what really costs.
+Cold code (rarely executed) is not optimised: report it as "skipped, cold" and keep it readable.
 
-Scripts dans `scripts/` (bash + jq, rien à installer). `SKILL_DIR` = dossier de ce fichier.
+Scripts live in `scripts/` (bash + jq, nothing to install). `SKILL_DIR` = the folder of this file.
 
-## 1. Cadrer
+## 1. Scope
 
-- Portée = la portion de code nommée par l'utilisateur ; sinon le diff courant (`git diff --name-only`) ; sinon tout le repo.
-- Lire `references/project-patterns.md` (patterns déjà appris sur ce projet) avant tout.
-- Respecter les règles du repo (AGENT.md / CLAUDE.md) : pas de commit sans demande, tests verts, fichiers intouchables.
+- Scope = the code the user named; otherwise the current diff (`git diff --name-only`); otherwise the whole repo.
+- Read `references/project-patterns.md` (patterns already learned on this project) first.
+- Follow the repo rules (AGENT.md / CLAUDE.md): no commit unless asked, tests green, untouchable files stay untouched.
 
-## 2. Mesurer : trouver les points chauds
+## 2. Measure: find the hot spots
 
-Le profil CPU dit où le temps passe. Il faut un scénario qui exerce le code :
+A CPU profile shows where time goes. It needs a scenario that exercises the code:
 
-- les tests existants : `NODE_OPTIONS="--cpu-prof --cpu-prof-dir=$PROF" npm test` ;
-- ou un script de scénario écrit **dans le scratchpad, pas dans le repo** (ex. pour une API Hono : `npm run build`, puis importer `dist/app.js` et appeler `app.request("/api/...")` en boucle) lancé avec `node --cpu-prof --cpu-prof-dir=$PROF scenario.mjs`.
+- the existing tests: `NODE_OPTIONS="--cpu-prof --cpu-prof-dir=$PROF" npm test`;
+- or a scenario script written **in the scratchpad, never in the repo** (e.g. for a Hono API: `npm run build`, then import `dist/app.js` and call `app.request("/api/...")` in a loop), run with `node --cpu-prof --cpu-prof-dir=$PROF scenario.mjs`.
 
-Puis : `bash $SKILL_DIR/scripts/hotspots.sh $PROF 15`
-→ fonctions triées par temps CPU propre. `(garbage collector)` haut placé = churn mémoire (allocations en boucle).
+Then: `bash $SKILL_DIR/scripts/hotspots.sh $PROF 15`
+→ functions sorted by self CPU time. `(garbage collector)` near the top = memory churn (allocations in a loop).
 
-Attention : le profil CPU ne voit pas l'attente I/O/réseau. Les patterns I/O (étape 3) se cherchent partout dans la portée, chauds ou non : un appel réseau en boucle coûte côté serveur distant aussi.
+Caution: a CPU profile does not see I/O or network wait. Look for I/O patterns (step 3) everywhere in scope, hot or not: a network call in a loop also costs on the remote server.
 
-## 3. Détecter
+## 3. Detect
 
-Lire seulement les fichiers chauds + la portée I/O. Charger de `references/patterns.md` uniquement la section utile (CPU, Mémoire, I/O, Front, Infra). Chaque section donne une commande `grep` de pré-filtrage : la lancer avant de lire du code, pour économiser des tokens.
+Read only the hot files plus the I/O scope. From `references/patterns.md` load only the section you need (CPU, Memory, I/O, Front, Infra). Each section gives a `grep` pre-filter: run it before reading code, to save tokens.
 
-Pour chaque candidat, décider :
+For each candidate, decide:
 
-| Situation | Décision |
+| Situation | Decision |
 |---|---|
-| chaud (dans le top du profil) ou I/O/réseau multiplié par une boucle | corriger |
-| froid, gain négligeable | **ne pas corriger**, lister en « ignoré, froid » |
-| correctif qui dégrade la lisibilité pour < 5 % de gain | ne pas corriger, l'expliquer |
+| hot (top of the profile), or I/O/network multiplied by a loop | fix |
+| cold, negligible gain | **do not fix**, list as "skipped, cold" |
+| fix hurts readability for < 5 % gain | do not fix, explain why |
 
-## 4. Corriger, avec filet
+## 4. Fix, with a safety net
 
-Pour chaque correctif retenu :
+For each fix kept:
 
-1. Bench avant : `bash $SKILL_DIR/scripts/bench.sh -n 5 -- <commande du scénario>`
-2. Snapshot : `bash $SKILL_DIR/scripts/guard.sh snapshot <fichiers modifiés>`
-3. Plus petit diff qui corrige, même comportement observable.
-4. Tests : `bash $SKILL_DIR/scripts/guard.sh check -- npm test` (dans le bon dossier). Échec ⇒ fichiers restaurés automatiquement ; on abandonne ce correctif et on le note.
-5. Bench après, même commande, même `-n`.
+1. Bench before: `bash $SKILL_DIR/scripts/bench.sh -n 5 -- <scenario command>`
+2. Snapshot: `bash $SKILL_DIR/scripts/guard.sh snapshot <files to edit>`
+3. Smallest diff that fixes it, same observable behaviour.
+4. Tests: `bash $SKILL_DIR/scripts/guard.sh check -- npm test` (in the right folder). Failure ⇒ files restored automatically; drop this fix and note it.
+5. Bench after, same command, same `-n`.
 
-## 5. Apprendre
+## 5. Learn
 
-Correctif accepté et prouvé ⇒ ajouter une entrée dans `references/project-patterns.md` (format en tête du fichier). La prochaine analyse la réutilise : la compétence grandit avec le projet.
+Fix accepted and proven ⇒ append an entry to `references/project-patterns.md` (format at the top of the file). The next analysis reuses it: the skill grows with the project.
 
-## 6. Rapport
+## 6. Report
+
+Write the report to `green-reports/<YYYY-MM-DD>-<scope>.md` at the repo root (versioned proof), with the applied diff, and give the user its path. Three-line summary in the chat.
 
 ```markdown
-## Rapport greenskill — <portée>
+## Greenskill report — <scope>
 
-Scénario : `<commande>` · profil : top 3 = <fonctions>
+Scenario: `<command>` · profile: top 3 = <functions>
 
-| Fichier:ligne | Problème | Ressource | Correctif | Avant → Après |
+| File:line | Problem | Resource | Fix | Before → After |
 |---|---|---|---|---|
-| src/x.ts:42 | find() dans une boucle (O(n²)) | CPU | Map indexée | cpu 1.20 s → 0.08 s |
+| src/x.ts:42 | find() inside a loop (O(n²)) | CPU | indexed Map | cpu 1.20 s → 0.08 s |
 
-Ignorés (froids / gain négligeable) : …
-Abandonnés (tests rouges) : …
-Énergie estimée : X Wh → Y Wh par exécution du scénario (estimation, voir hypothèses de bench.sh).
+Skipped (cold / negligible gain): …
+Dropped (tests red): …
+Estimated energy: X Wh → Y Wh per scenario run (estimate, see bench.sh assumptions).
 ```
 
-Toujours dire que l'énergie est une **estimation** (temps CPU × puissance supposée), pas une mesure matérielle.
+Always say that energy is an **estimate** (CPU time × assumed power), not a hardware measurement.
