@@ -130,14 +130,16 @@ body {
 }
 
 .hud-aim:empty,
+.hud-hint-seat,
 .hud-hint-screen,
-.looking .hud-hint-seat,
-.focused .hud-hint-seat,
+.looking .hud-hint-idle,
+.focused .hud-hint-idle,
 .focused .hud-panel,
 .focused .hud-reticle {
   display: none;
 }
 
+.looking:not(.focused) .hud-hint-seat,
 .focused .hud-hint-screen {
   display: block;
 }
