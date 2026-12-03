@@ -4,6 +4,7 @@ import {
   GENERATOR_WATTS,
   powerBalance,
   runPower,
+  SHED_ORDER,
   SOLAR_PEAK_WATTS,
   WIND_WATTS_PER_KMH,
 } from "./power";
@@ -93,7 +94,7 @@ describe("runPower", () => {
   });
 
   it("never takes the batteries below empty", () => {
-    expect(run(stocked(camp(5 * 60), { energy: 0.1 }), 60).resources.energy).toBe(0);
+    expect(run(stocked(camp(5 * 60), { energy: 0.1 }), 60).resources.energy).toBeGreaterThanOrEqual(0);
   });
 
   it("adds up small steps like one big step", () => {
@@ -124,5 +125,37 @@ describe("runPower", () => {
   it("leaves the clock to the clock", () => {
     const after = run(camp(NOON), 30);
     expect(after).toMatchObject({ day: 1, minute: NOON + 30 });
+  });
+});
+
+describe("automatic load shedding", () => {
+  it("leaves every device running while the batteries hold", () => {
+    const after = run(camp(5 * 60), 60);
+    expect(after.shed).toEqual([]);
+    expect(powerBalance(after).consumption).toBe(2600);
+  });
+
+  it("sheds the least important devices until the balance holds", () => {
+    const after = run(stocked(camp(8 * 60), { energy: 0 }), 1);
+    expect(after.shed).toEqual(["lab", "droneCharger", "robotCharger"]);
+    expect(after.devices.robotCharger.standby).toBe(true);
+    expect(after.devices.climate.standby).toBe(false);
+    expect(powerBalance(after).net).toBeGreaterThanOrEqual(0);
+  });
+
+  it("sheds only what the batteries cannot carry", () => {
+    const after = run(stocked(camp(10 * 60), { energy: 0.01 }), 60);
+    expect(after.shed).toEqual(["lab"]);
+    expect(after.resources.energy).toBeGreaterThanOrEqual(0);
+  });
+
+  it("skips devices the player already put on standby", () => {
+    const state = stocked(camp(8 * 60), { energy: 0 });
+    const saved = { ...state, devices: { ...state.devices, lab: { ...state.devices.lab, standby: true } } };
+    expect(run(saved, 1).shed).toEqual(["droneCharger", "robotCharger"]);
+  });
+
+  it("cuts the cockpit air conditioning last", () => {
+    expect(run(stocked(camp(5 * 60), { energy: 0 }), 1).shed).toEqual(SHED_ORDER);
   });
 });

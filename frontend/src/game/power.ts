@@ -12,6 +12,8 @@ export const WIND_WATTS_PER_KMH = 25;
 export const GENERATOR_WATTS = 1000;
 /** Fuel the backup generator burns, in litres per hour. */
 export const GENERATOR_LITRES_PER_HOUR = 1;
+/** What MIRA puts on standby when the batteries run out, least important first: the cockpit stays cool. */
+export const SHED_ORDER: readonly DeviceId[] = ["lab", "droneCharger", "robotCharger", "monitors", "antenna", "climate"];
 /** Long steps are run in slices this long, so that the sun and the wind follow the hour. */
 const SLICE_MINUTES = 15;
 
@@ -70,15 +72,38 @@ function gainKwh(state: MissionState, hours: number): number {
   return ((net - generator) * hours + GENERATOR_WATTS * generatorHours(state, hours)) / 1000;
 }
 
-/** The camp over a few hours at a given minute of the day, the clock left alone. */
+function shedDevice(state: MissionState, id: DeviceId): MissionState {
+  const device = { ...state.devices[id], standby: true };
+  return { ...state, devices: { ...state.devices, [id]: device }, shed: [...state.shed, id] };
+}
+
+/** MIRA puts devices on standby, least important first, until the batteries carry the camp over some hours. */
+function shedUntilCarried(state: MissionState, hours: number): MissionState {
+  let current = state;
+  for (const id of SHED_ORDER) {
+    if (current.resources.energy + gainKwh(current, hours) >= 0) {
+      return current;
+    }
+    if (!current.devices[id].standby) {
+      current = shedDevice(current, id);
+    }
+  }
+  return current;
+}
+
+/**
+ * The camp over a few hours at a given minute of the day, the clock left alone.
+ * Consumption never goes beyond production and what the batteries hold: MIRA sheds the rest.
+ */
 function runSlice(state: MissionState, minute: number, hours: number): MissionState {
-  const at = { ...state, minute };
+  const at = shedUntilCarried({ ...state, minute }, hours);
   const fuel = Math.max(0, at.resources.fuel - generatorHours(at, hours) * GENERATOR_LITRES_PER_HOUR);
   const energy = Math.min(ENERGY_CAPACITY, Math.max(0, at.resources.energy + gainKwh(at, hours)));
   return {
-    ...state,
-    resources: { ...state.resources, energy, fuel },
-    camp: { ...state.camp, generatorOn: state.camp.generatorOn && fuel > 0 },
+    ...at,
+    minute: state.minute,
+    resources: { ...at.resources, energy, fuel },
+    camp: { ...at.camp, generatorOn: at.camp.generatorOn && fuel > 0 },
   };
 }
 
@@ -94,7 +119,7 @@ function runDay(state: MissionState, from: number, minutes: number): MissionStat
 
 /**
  * System of `tick`: the batteries follow the energy balance between 0 and their capacity,
- * and the generator burns fuel until the tank is empty.
+ * the generator burns fuel until the tank is empty, and MIRA sheds devices when the batteries run out.
  */
 export function runPower(state: MissionState, minutes: number, before: MissionState): MissionState {
   return runDay(state, before.minute, Math.min(minutes, DAY_END - before.minute));
