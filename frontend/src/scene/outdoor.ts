@@ -10,6 +10,7 @@ import {
   Scene,
 } from "three";
 import { CAMP_LAYOUT, groundPosition, type ModelName } from "./assets";
+import { SAND_TILE_METRES, sandTexture } from "./sand";
 import { heightAt } from "./terrain";
 
 const SKY = 0xe9c9a0;
@@ -59,7 +60,9 @@ function buildTerrain(): Mesh {
     position.setY(i, heightAt(position.getX(i), position.getZ(i)));
   }
   geometry.computeVertexNormals();
-  const terrain = new Mesh(geometry, new MeshStandardMaterial({ color: SAND, roughness: 1 }));
+  const sand = sandTexture();
+  sand.repeat.setScalar(TERRAIN_SIZE / SAND_TILE_METRES);
+  const terrain = new Mesh(geometry, new MeshStandardMaterial({ color: SAND, map: sand, roughness: 1 }));
   terrain.name = "Terrain";
   terrain.receiveShadow = true;
   return terrain;
