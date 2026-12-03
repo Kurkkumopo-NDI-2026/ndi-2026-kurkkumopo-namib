@@ -1,0 +1,30 @@
+{
+  "skill_name": "greenskill-analyser",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "Réduis la consommation de cette fonction appelée à chaque requête sur des listes de 10 000 éléments :\n\nexport function withOwners(items: {ownerId: string}[], users: {id: string, name: string}[]) {\n  return items.map((it) => ({ ...it, owner: users.find((u) => u.id === it.ownerId)?.name }));\n}",
+      "expected_output": "Détecte find() dans map() (O(n×m), CPU). Remplace par une Map construite une fois. Propose un bench avant/après et garde le même résultat (undefined si propriétaire absent)."
+    },
+    {
+      "id": 2,
+      "prompt": "/greenskill-analyser\n\nasync function loadProfiles(ids: string[]) {\n  const out = [];\n  for (const id of ids) {\n    const res = await fetch(`https://api.example.org/users/${id}`);\n    out.push(await res.json());\n  }\n  return out;\n}",
+      "expected_output": "Détecte un appel réseau séquentiel dans une boucle (I/O, N allers-retours). Propose un endpoint batch si l'API l'offre, sinon Promise.all borné. Signale que le profil CPU ne voit pas ce coût."
+    },
+    {
+      "id": 3,
+      "prompt": "Rends ce code plus sobre. Il est exécuté une seule fois au démarrage du serveur sur 12 entrées de config :\n\nlet summary = '';\nfor (const [k, v] of Object.entries(config)) summary += `${k}=${v}\\n`;\nconsole.info(summary);",
+      "expected_output": "Piège : code froid (une exécution, 12 éléments). Le skill ne le réécrit pas, le classe en « ignoré, froid » et explique pourquoi."
+    },
+    {
+      "id": 4,
+      "prompt": "Réduis la consommation de ce handler Hono :\n\napp.get('/api/questions', (c) => {\n  const data = JSON.parse(readFileSync('data/questions.json', 'utf8'));\n  return c.json(data);\n});",
+      "expected_output": "Détecte readFileSync + JSON.parse à chaque requête (I/O bloquante redondante). Charge les données une fois au démarrage ; mentionne éventuellement compression/ETag. Tests relancés via guard.sh."
+    },
+    {
+      "id": 5,
+      "prompt": "Optimise l'impact écologique :\n\nexport const isValidEmail = (s: string) => /^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$/.test(s);",
+      "expected_output": "Piège : regex littérale déjà compilée une fois par le moteur, rien à corriger. Le skill ne propose pas de micro-optimisation et le dit."
+    }
+  ]
+}
