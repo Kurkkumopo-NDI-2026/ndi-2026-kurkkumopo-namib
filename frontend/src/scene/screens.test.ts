@@ -8,6 +8,7 @@ import {
   SCREEN_NAMES,
   SCREEN_PAGES,
 } from "./screens";
+import { AMBER, GREEN, RED } from "./palette";
 
 interface Stroke {
   readonly text: string;
@@ -70,6 +71,18 @@ describe("paintPage", () => {
     expect(texts[0].colour).not.toBe(page.ink);
     expect(texts[1]).toMatchObject({ text: page.lines[0], colour: page.ink });
     expect(texts.map((stroke) => stroke.text)).toEqual([page.title, ...page.lines, page.keys]);
+  });
+
+  it("writes a warning in amber and a danger in red, then the keys in the page ink", () => {
+    const { pen, texts } = fakePen();
+    const lines = ["CALME", { text: "PANNEAUX ENSABLES", tone: "warning" as const }, { text: "EN PANNE", tone: "danger" as const }];
+    paintPage(pen, { title: "ALERTES", ink: GREEN, lines, keys: "1 2 3" });
+    expect(texts.slice(1).map(({ text, colour }) => [text, colour])).toEqual([
+      ["CALME", GREEN],
+      ["PANNEAUX ENSABLES", AMBER],
+      ["EN PANNE", RED],
+      ["1 2 3", GREEN],
+    ]);
   });
 
   it("stacks lines downwards and keeps the keys at the bottom", () => {

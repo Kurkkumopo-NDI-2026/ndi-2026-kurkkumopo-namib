@@ -1,4 +1,5 @@
 import { CanvasTexture, SRGBColorSpace } from "three";
+import { AMBER, BLUE, GREEN, GREY, RED } from "./palette";
 
 /** The glass of each monitor in the cockpit model, by node name. */
 export const SCREEN_NAMES = [
@@ -25,22 +26,25 @@ export const SCREEN_LABELS: Readonly<Record<ScreenName, string>> = {
   Screen_Aux_2: "Caméra mule",
 };
 
+/** How loud a line speaks: a warning in amber, a danger in red. */
+export type Tone = "warning" | "danger";
+
+/** A line of a page: plain text in the page ink, or text in a tone. */
+export type ScreenLine = string | { readonly text: string; readonly tone: Tone };
+
 export interface ScreenPage {
   readonly title: string;
   /** Phosphor colour of the text. */
   readonly ink: string;
-  readonly lines: readonly string[];
+  readonly lines: readonly ScreenLine[];
   /** Function keys shown on the bottom line. */
   readonly keys: string;
 }
 
-const GREEN = "#5dff8f";
-const AMBER = "#ffb347";
-const GREY = "#e4e4e4";
-const BLUE = "#7fb8ff";
+const TONE_INKS: Readonly<Record<Tone, string>> = { warning: AMBER, danger: RED };
 
 /** Sample pages shown until the tools are wired to the mission state. */
-export const SCREEN_PAGES: Readonly<Record<ToolScreen, ScreenPage>> = {
+export const SCREEN_PAGES = {
   Screen_Checklist: {
     title: "CHECK-LIST  PAQUETAGE DE SORTIE",
     ink: GREEN,
@@ -116,7 +120,7 @@ export const SCREEN_PAGES: Readonly<Record<ToolScreen, ScreenPage>> = {
     lines: ["", "", "       SIGNAL PERDU"],
     keys: "",
   },
-};
+} satisfies Readonly<Record<ToolScreen, ScreenPage>>;
 
 export const PAGE_SIZE = { width: 640, height: 480 } as const;
 
@@ -137,10 +141,12 @@ export function paintPage(pen: Pen, page: ScreenPage): void {
   pen.fillStyle = "#050807";
   pen.fillText(page.title, MARGIN, MARGIN);
 
-  pen.fillStyle = page.ink;
   page.lines.forEach((line, index) => {
-    pen.fillText(line, MARGIN, MARGIN + (index + 2) * LINE_HEIGHT);
+    const plain = typeof line === "string";
+    pen.fillStyle = plain ? page.ink : TONE_INKS[line.tone];
+    pen.fillText(plain ? line : line.text, MARGIN, MARGIN + (index + 2) * LINE_HEIGHT);
   });
+  pen.fillStyle = page.ink;
   pen.fillText(page.keys, MARGIN, PAGE_SIZE.height - MARGIN - LINE_HEIGHT);
 }
 
