@@ -20,6 +20,8 @@ export const OVERHEAT_DEGRADED = 60;
 export const OVERHEAT_DOWN = 150;
 /** Minutes of exposure shed per minute out of the heat. */
 const COOLING = 2;
+/** Battery points a machine left out loses over the night. */
+export const NIGHT_DRAIN = 25;
 const SEVERITY: Readonly<Record<MachineStatus, number>> = { ok: 0, degraded: 1, down: 2 };
 
 /** How a kind of machine uses and takes its charge. */
@@ -91,16 +93,29 @@ function bake(machine: Machine, profile: Profile, minutes: number, hot: boolean)
   return { ...machine, overheat: Math.max(0, machine.overheat - COOLING * minutes) };
 }
 
+/** Over the night every machine cools down; docked ones fill up on a running charger, the others lose charge. */
+function sleep(machine: Machine, profile: Profile, state: MissionState): Machine {
+  if (machine.deployed) {
+    const battery = Math.max(0, machine.battery - NIGHT_DRAIN);
+    return { ...machine, battery, overheat: 0, status: battery === 0 ? "down" : machine.status };
+  }
+  const battery = state.devices[profile.charger].standby ? machine.battery : 100;
+  return { ...machine, battery, overheat: 0 };
+}
+
 function mapMachines(state: MissionState, update: (machine: Machine, profile: Profile) => Machine): MissionState {
   const entries = MACHINE_IDS.map((id) => [id, update(state.machines[id], PROFILES[id])]);
   return { ...state, machines: Object.fromEntries(entries) as Record<MachineId, Machine> };
 }
 
 /**
- * Batteries and heat of the machines over the mission minutes. The chargers draw their watts in the
- * energy balance: here they only fill the batteries.
+ * Batteries and heat of the machines over the mission minutes, or over the night when the day
+ * changed. The chargers draw their watts in the energy balance: here they only fill the batteries.
  */
-export const updateMachines: System = (state, minutes) => {
+export const updateMachines: System = (state, minutes, before) => {
+  if (state.day !== before.day) {
+    return mapMachines(state, (machine, profile) => sleep(machine, profile, state));
+  }
   const hot = weatherOf(state).air > HEAT_LIMIT;
   return mapMachines(state, (machine, profile) =>
     bake(spend(machine, profile, minutes, state), profile, minutes, hot),

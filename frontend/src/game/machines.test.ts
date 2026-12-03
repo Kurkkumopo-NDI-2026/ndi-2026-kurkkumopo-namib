@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { DRONE_RETURN_BATTERY, OVERHEAT_DEGRADED, OVERHEAT_DOWN, updateMachines } from "./machines";
+import {
+  DRONE_RETURN_BATTERY,
+  NIGHT_DRAIN,
+  OVERHEAT_DEGRADED,
+  OVERHEAT_DOWN,
+  updateMachines,
+} from "./machines";
 import { type Machine, type MachineId, type MissionState, startMission } from "./state";
 
 /** The first morning, cool, with some machines changed. */
@@ -98,5 +104,36 @@ describe("heat on the machines", () => {
   it("lets the drones fly in the heat", () => {
     const state = withMachines({ drone1: { deployed: true } }, noon);
     expect(run(state, 200).machines.drone1).toMatchObject({ status: "ok", overheat: 0 });
+  });
+});
+
+describe("night on the machines", () => {
+  const evening: MissionState = { ...startMission(1), minute: 19 * 60 };
+
+  function night(state: MissionState): MissionState {
+    return updateMachines({ ...state, day: state.day + 1, minute: 5 * 60 }, 60, state);
+  }
+
+  it("fills up the docked machines on a running charger and cools every machine down", () => {
+    const state = withMachines({ drone2: { battery: 5 }, mule: { battery: 30, overheat: 120 } }, evening);
+    const after = night(state).machines;
+    expect(after.drone2.battery).toBe(100);
+    expect(after.mule).toMatchObject({ battery: 100, overheat: 0 });
+  });
+
+  it("leaves a docked machine empty when its charger was on standby", () => {
+    const devices = { ...evening.devices, robotCharger: { ...evening.devices.robotCharger, standby: true } };
+    const state = withMachines({ mule: { battery: 30 } }, { ...evening, devices });
+    expect(night(state).machines.mule.battery).toBe(30);
+  });
+
+  it("costs a night of charge to the machines left out", () => {
+    const state = withMachines(
+      { scout: { battery: 60, overheat: 90, status: "degraded" }, drone1: { battery: 20 } },
+      evening,
+    );
+    const after = night(state).machines;
+    expect(after.scout).toMatchObject({ battery: 60 - NIGHT_DRAIN, overheat: 0, status: "degraded", deployed: true });
+    expect(after.drone1).toMatchObject({ battery: 0, status: "down", deployed: true });
   });
 });
