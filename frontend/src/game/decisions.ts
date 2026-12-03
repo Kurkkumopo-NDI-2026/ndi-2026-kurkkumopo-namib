@@ -1,5 +1,6 @@
 import { fixKit, KIT_FIX_MINUTES, KIT_LEFT_PACE, kitTitle } from "./kit";
 import { draw } from "./random";
+import { carryOn, keepAway, SNAKE_DRONE_COST, SNAKE_HARM_CHANCE, SNAKE_MINUTES, trackSnake } from "./snake";
 import {
   type Crisis,
   type CrisisKind,
@@ -126,6 +127,28 @@ const DILEMMAS: Readonly<Record<CrisisKind, Dilemma>> = {
         label: "PARTIR TEL QUEL",
         cost: `Le travail du jour avance ${100 - KIT_LEFT_PACE * 100} % moins vite`,
         apply: asIs,
+      },
+    ],
+    then: asIs,
+  },
+  snake: {
+    title: () => "CH2019 : SERPENT PRES DU CAMP",
+    seconds: 20,
+    choices: [
+      {
+        label: "RAPPELER LA MULE ET L'ECLAIREUR",
+        cost: `Aucun risque, mais les robots restent au camp ${SNAKE_MINUTES} min et leur travail s'arrête`,
+        apply: keepAway,
+      },
+      {
+        label: "FAIRE SUIVRE LE SERPENT PAR UN DRONE",
+        cost: `${SNAKE_DRONE_COST} % de la batterie d'un drone au camp ; sans drone assez chargé, les robots restent exposés`,
+        apply: trackSnake,
+      },
+      {
+        label: "CONTINUER LE TRAVAIL",
+        cost: `Chaque robot dehors a ${SNAKE_HARM_CHANCE * 100} % de risque d'être endommagé`,
+        apply: carryOn,
       },
     ],
     then: asIs,

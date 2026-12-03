@@ -81,6 +81,6 @@ describe("tick", () => {
     const dawn = tick(tick(startMission(2019), 1), DAY - 1);
     expect(dawn.forecasts).toEqual([]);
     const morning = tick(dawn, 6 * 60);
-    expect(morning.forecasts).toEqual([{ kind: "sandstorm", day: 2, minute: 12 * 60 + 55, probability: 0.6 }]);
+    expect(morning.forecasts).toEqual([{ kind: "sandstorm", day: 2, minute: 11 * 60 + 39, probability: 0.6 }]);
   });
 });

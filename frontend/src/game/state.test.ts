@@ -46,11 +46,12 @@ describe("startMission", () => {
   });
 
   it("starts calm, with nothing planned yet and an objective for every day", () => {
-    const { crises, forecasts, upcoming, plannedDay, crisesOpened, storm, objectives } = startMission(1);
+    const { crises, forecasts, upcoming, plannedDay, crisesOpened, storm, snake, kit, objectives } = startMission(1);
     expect(crises).toEqual([]);
     expect(forecasts).toEqual([]);
     expect(upcoming).toEqual([]);
-    expect({ plannedDay, crisesOpened, storm }).toEqual({ plannedDay: 0, crisesOpened: 0, storm: null });
+    expect({ plannedDay, crisesOpened, storm, snake }).toEqual({ plannedDay: 0, crisesOpened: 0, storm: null, snake: null });
+    expect(kit).toMatchObject({ day: 0, checked: [], faulty: null });
     for (let day = 1; day <= RAID_DAYS; day += 1) {
       expect(objectives.some((objective) => objective.day === day && !objective.done)).toBe(true);
     }

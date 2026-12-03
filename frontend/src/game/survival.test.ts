@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import { applyCommand } from "./commands";
-import { runCountdown } from "./decisions";
 import { DAY_END, DAY_START, type MissionState, RAID_DAYS, startMission } from "./state";
 import { BODY_TEMPERATURE, HEAT_STROKE, isCooled, NIGHT_WATER, survive } from "./survival";
 import { tick } from "./tick";
@@ -105,18 +104,17 @@ describe("survive", () => {
 
 describe("survival over the raid", () => {
   const DAY = DAY_END - DAY_START;
-  /** Lets the raid go by, and the countdown of every crisis run out. */
+  /** Lets the raid go by, every crisis waved away with no effect: what is left is what drinking costs. */
   function raid(start: MissionState): MissionState {
     let state = start;
     for (let minute = 0; minute < RAID_DAYS * DAY && state.outcome === "running"; minute += 1) {
-      state = tick(runCountdown(state, 60), 1);
+      state = tick({ ...state, crises: [] }, 1);
     }
     return state;
   }
 
   it("lets a careful player end the four days with a little water left", () => {
-    // Seed 2 brings a single crisis over the four days: the water is spent on drinking alone.
-    const end = raid(startMission(2));
+    const end = raid(startMission(1));
     expect(end.outcome).toBe("won");
     expect(end.resources.water).toBeGreaterThan(1);
     expect(end.resources.water).toBeLessThan(3);

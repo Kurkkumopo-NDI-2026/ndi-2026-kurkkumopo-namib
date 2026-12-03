@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { decide, openCrisis, runCountdown, STORM_MINUTES } from "./decisions";
 import { KIT_CHECK_MINUTE, KIT_FIX_MINUTES } from "./kit";
+import { carryOn, keepAway, trackSnake } from "./snake";
 import { DAY_END, type MachineStatus, type MissionState, startMission } from "./state";
 import { noteReaction, runVigilance } from "./vigilance";
 
@@ -48,11 +49,33 @@ function beaconLow(): MissionState {
   return openCrisis({ ...state, kit }, "kit");
 }
 
+describe("snake crisis", () => {
+  const snakeAt = (): MissionState => openCrisis({ ...startMission(2019), minute: 8 * 60 }, "snake");
+  const closed = (): MissionState => ({ ...snakeAt(), crises: [] });
+
+  it("opens with three options and twenty seconds", () => {
+    const [crisis] = snakeAt().crises;
+    expect(crisis).toMatchObject({ kind: "snake", title: "CH2019 : SERPENT PRES DU CAMP", secondsLeft: 20 });
+    expect(crisis.options.map(({ cost }) => cost)).toEqual([
+      "Aucun risque, mais les robots restent au camp 60 min et leur travail s'arrête",
+      "30 % de la batterie d'un drone au camp ; sans drone assez chargé, les robots restent exposés",
+      "Chaque robot dehors a 35 % de risque d'être endommagé",
+    ]);
+  });
+
+  it("keeps the robots away, sends a drone after it, or carries on", () => {
+    expect(decide(snakeAt(), 1, 0)).toEqual(keepAway(closed()));
+    expect(decide(snakeAt(), 1, 1)).toEqual(trackSnake(closed()));
+    expect(runCountdown(snakeAt(), 20)).toEqual(carryOn(closed()));
+  });
+});
+
 describe("kit crisis", () => {
   it("opens named after the faulty item, with two options and twenty seconds", () => {
     const [crisis] = beaconLow().crises;
     expect(crisis).toMatchObject({ kind: "kit", title: "BALISE : PILE A 34 %", secondsLeft: 20 });
     expect(crisis.options.map(({ label }) => label)).toEqual(["REPARER AVANT LE DEPART", "PARTIR TEL QUEL"]);
+    expect(crisis.options[1].cost).toBe("Le travail du jour avance 25 % moins vite");
   });
 
   it("fixes the item before the sortie, or lets it leave as it is", () => {

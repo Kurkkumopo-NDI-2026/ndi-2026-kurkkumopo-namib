@@ -1,6 +1,7 @@
 import { groundDrones, openCrisis } from "./decisions";
 import { checkKit, KIT_CHECK_MINUTE } from "./kit";
 import { draw } from "./random";
+import { scoutWatching, watchSnake } from "./snake";
 import type { CrisisKind, Forecast, MissionState } from "./state";
 import type { System } from "./tick";
 
@@ -50,6 +51,14 @@ const SCHEDULES: Readonly<Record<CrisisKind, Schedule>> = {
       const checked = checkKit(state);
       return checked.kit.faulty ? openCrisis(checked, "kit") : checked;
     },
+  },
+  // The scout finds a snake in the cool of the morning, when it is out to see it.
+  snake: {
+    chance: 0.4,
+    lead: 0,
+    window: () => [7 * 60, 12 * 60],
+    reliability: certain,
+    arrive: (state) => (scoutWatching(state) ? openCrisis(state, "snake") : state),
   },
 };
 /** Kinds in the order of their draws: a new kind goes last, so the ones before keep their draws of the day. */
@@ -129,8 +138,11 @@ function comeTrue(state: MissionState, forecast: Forecast): MissionState {
   return roll.value < forecast.probability ? SCHEDULES[forecast.kind].arrive(passed) : passed;
 }
 
-/** Blows the storm, plans each day, announces what is coming, and opens a crisis when it comes. */
+/**
+ * Blows the storm, keeps the robots from the snake, plans each day, announces what is coming,
+ * and opens a crisis when it comes.
+ */
 export const events: System = (state) => {
-  const announced = announce(planDay(blow(forgetPast(state))));
+  const announced = announce(planDay(watchSnake(blow(forgetPast(state)))));
   return announced.forecasts.reduce((state, forecast) => comeTrue(state, forecast), announced);
 };
