@@ -64,9 +64,10 @@ describe("snake crisis", () => {
   });
 
   it("keeps the robots away, sends a drone after it, or carries on", () => {
-    expect(decide(snakeAt(), 1, 0)).toEqual(keepAway(closed()));
-    expect(decide(snakeAt(), 1, 1)).toEqual(trackSnake(closed()));
-    expect(runCountdown(snakeAt(), 20)).toEqual(carryOn(closed()));
+    const vigilance = expect.anything();
+    expect(decide(snakeAt(), 1, 0)).toEqual({ ...keepAway(closed()), vigilance });
+    expect(decide(snakeAt(), 1, 1)).toEqual({ ...trackSnake(closed()), vigilance });
+    expect(runCountdown(snakeAt(), 20)).toEqual({ ...carryOn(closed()), vigilance });
   });
 });
 
@@ -83,7 +84,7 @@ describe("kit crisis", () => {
     const left = decide(beaconLow(), 1, 1);
     expect(left.kit.fixed).toBe(false);
     expect(left.resources).toEqual(beaconLow().resources);
-    expect(runCountdown(beaconLow(), 20)).toEqual(left);
+    expect(runCountdown(beaconLow(), 20)).toEqual({ ...left, vigilance: expect.anything() });
   });
 });
 

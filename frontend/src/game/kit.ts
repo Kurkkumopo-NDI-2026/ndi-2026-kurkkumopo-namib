@@ -54,6 +54,18 @@ export function kitTitle({ kit }: MissionState): string {
   return kit.faulty ? ITEMS[kit.faulty].title(kit.level) : "PAQUETAGE INCOMPLET";
 }
 
+/** The check of the day in one line, for the screens and MIRA, and whether an item still needs fixing. */
+export function kitReport(state: MissionState): { readonly text: string; readonly faulty: boolean } {
+  const { kit } = state;
+  if (kit.day !== state.day) {
+    return { text: "Paquetage : contrôle au lever du jour", faulty: false };
+  }
+  if (kit.faulty && !kit.fixed) {
+    return { text: `Paquetage : ${kitTitle(state)}`, faulty: true };
+  }
+  return { text: `Paquetage vérifié : ${kit.checked.length} / ${kit.checked.length}`, faulty: false };
+}
+
 /** Fixes the faulty item from the stores, and the sortie leaves later. Without what it takes, nothing changes. */
 export function fixKit(state: MissionState): MissionState {
   const { kit, resources } = state;

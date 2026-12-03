@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { checkKit, fixKit, KIT_CHECK_MINUTE, KIT_FIX_MINUTES, KIT_LEFT_PACE, kitTitle, workPace } from "./kit";
+import { checkKit, fixKit, KIT_CHECK_MINUTE, KIT_FIX_MINUTES, KIT_LEFT_PACE, kitReport, kitTitle, workPace } from "./kit";
 import { draw } from "./random";
 import { KIT_ITEMS, type KitCheck, type KitItem, type MissionState, startMission } from "./state";
 
@@ -47,6 +47,22 @@ describe("kitTitle", () => {
 
   it("falls back on a plain alert without a faulty item", () => {
     expect(kitTitle(faulty(null))).toBe("PAQUETAGE INCOMPLET");
+  });
+});
+
+describe("kitReport", () => {
+  it("waits for the check of the day", () => {
+    expect(kitReport(startMission(1))).toEqual({ text: "Paquetage : contrôle au lever du jour", faulty: false });
+  });
+
+  it("names the faulty item until it is fixed", () => {
+    expect(kitReport(faulty("beacon"))).toEqual({ text: "Paquetage : BALISE : PILE A 34 %", faulty: true });
+    const fixed = faulty("beacon", { checked: KIT_ITEMS, fixed: true });
+    expect(kitReport(fixed)).toEqual({ text: "Paquetage vérifié : 5 / 5", faulty: false });
+  });
+
+  it("says the kit is complete when nothing is faulty", () => {
+    expect(kitReport(faulty(null, { checked: KIT_ITEMS }))).toEqual({ text: "Paquetage vérifié : 5 / 5", faulty: false });
   });
 });
 

@@ -1,3 +1,4 @@
+import { kitReport } from "../game/kit";
 import { atWork, type Worker, WORK } from "../game/mission";
 import { nightShedding, powerBalance } from "../game/power";
 import {
@@ -28,7 +29,7 @@ const LOW_HYDRATION = 50;
 /** A degree short of a heat stroke: time to cool the cockpit. */
 const FEVER = HEAT_STROKE - 1;
 
-const KIND_NAMES: Readonly<Record<CrisisKind, string>> = { sandstorm: "Tempête de sable" };
+const KIND_NAMES: Readonly<Record<CrisisKind, string>> = { sandstorm: "Tempête de sable", kit: "Paquetage", snake: "Serpent" };
 const STATUS_NAMES: Readonly<Record<MachineStatus, string>> = { ok: "OK", degraded: "Dégradé", down: "En panne" };
 const STATUS_TONES: Readonly<Record<MachineStatus, Tone | null>> = { ok: null, degraded: "warning", down: "danger" };
 const VIGILANCE_TONES: Readonly<Record<VigilanceLevel, Tone | null>> = { alert: null, tired: "warning", unresponsive: "danger" };
@@ -122,12 +123,13 @@ function todayLines(state: MissionState, objective: Objective): ScreenLine[] {
   ];
 }
 
-/** Check-list: the day of the raid, the four objectives, and what the one of the day needs. */
+/** Check-list: the day of the raid, the check of the kit, the four objectives, and what the one of the day needs. */
 export function checklistPage(state: MissionState): ScreenPage {
   const today = state.objectives.find((objective) => objective.day === state.day);
+  const kit = kitReport(state);
   return page("Check-list  objectifs du raid", GREEN, [
     `Jour ${state.day} / ${RAID_DAYS}`,
-    "",
+    toned(clip(kit.text), kit.faulty ? "warning" : null),
     ...state.objectives.map((objective) => `${objective.done ? "[X]" : "[ ]"} J${objective.day} ${objective.label}`),
     "",
     ...(today ? todayLines(state, today) : []),
@@ -189,10 +191,12 @@ function crisisPage(state: MissionState, crisis: Crisis): ScreenPage {
 
 /** What the player should know of while no crisis is open, the worst in red. */
 function warnings(state: MissionState): ScreenLine[] {
-  const { camp, storm } = state;
+  const { camp, storm, snake } = state;
   const calm = storm === null && state.forecasts.length === 0;
   return [
     ...flag(state.vigilance.takeover !== null, TAKEOVER_NOTICE, "warning"),
+    ...(snake ? toneAll([`Serpent près du camp jusqu'à ${formatClock(snake.until)}`], "warning") : []),
+    ...flag(kitReport(state).faulty, clip(kitReport(state).text), "warning"),
     ...state.forecasts.map(({ kind, minute, probability }): ScreenLine => ({
       text: `Prévu ${formatClock(minute)} ${KIND_NAMES[kind]}  fiable ${percent(probability * 100)}`,
       tone: "warning",

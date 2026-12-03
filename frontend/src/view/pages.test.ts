@@ -74,7 +74,7 @@ describe("checklistPage", () => {
     expect(page).toMatchObject({ title: "CHECK-LIST  OBJECTIFS DU RAID", ink: GREEN, keys: "" });
     expect(read(page)).toEqual([
       "JOUR 1 / 4",
-      "",
+      "PAQUETAGE : CONTROLE AU LEVER DU JOUR",
       "[ ] J1 CARTOGRAPHIER LA DUNE 7 AU DRONE",
       "[ ] J2 NETTOYER LES PANNEAUX SOLAIRES",
       "[ ] J3 RAPPORTER LES RELEVES DE LA MULE",
@@ -147,6 +147,22 @@ describe("metricsPage", () => {
     expect(read(metricsPage(flat)).slice(-2)).toEqual([
       "d:  ENERGIE             0.0 / 12.0 KWH",
       "  [..............................] 0 %",
+    ]);
+  });
+});
+
+describe("kit and snake on the pages", () => {
+  const kit = { ...fresh.kit, day: 1, faulty: "connectors" as const, level: 34 };
+  const bitten = { ...fresh, kit, snake: { day: 1, until: 9 * 60, recalled: [] } };
+
+  it("flags a faulty item on the check-list, cut to the width of the tube", () => {
+    expect(read(checklistPage(bitten))[1]).toBe("w:PAQUETAGE : CONNECTIQUE : CABLE DE CHARGE.");
+  });
+
+  it("warns of the snake and of the faulty item on the alerts", () => {
+    expect(read(alertsPage(bitten))).toEqual([
+      "w:SERPENT PRES DU CAMP JUSQU'A 09:00",
+      "w:PAQUETAGE : CONNECTIQUE : CABLE DE CHARGE.",
     ]);
   });
 });

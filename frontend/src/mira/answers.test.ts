@@ -73,7 +73,15 @@ describe("checklist", () => {
       "Cartographier la dune 7 au drone.",
       "FAIT A 0 %, IL FAUT Drone 1 OU Drone 2 DEHORS.",
       "OBJECTIFS ATTEINTS : 0 SUR 4.",
+      "Paquetage : contrôle au lever du jour.",
     ]);
+  });
+
+  it("tells of a snake near the camp and of a faulty item of the kit", () => {
+    const kit = { ...MISSION.kit, day: 1, faulty: "beacon" as const, level: 34 };
+    const text = said("alerts", { ...MISSION, kit, snake: { day: 1, until: 9 * 60, recalled: [] } });
+    expect(text).toContain("SERPENT PRES DU CAMP, ROBOTS A L'ABRI.");
+    expect(text).toContain("Paquetage : BALISE : PILE A 34 %.");
   });
 
   it("ticks off a done objective, and copes with a day without one", () => {

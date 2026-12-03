@@ -24,10 +24,10 @@ type Intent = Topic | "why" | "help";
 const KEYWORDS: readonly (readonly [Intent, readonly string[]])[] = [
   ["why", ["POURQUOI", "PKOI", "EXPLIQUE"]],
   ["help", ["BONJOUR", "SALUT", "AIDE", "HELP", "SOMMAIRE", "GUIDE", "MENU", "COUCOU"]],
-  ["alerts", ["ALERTE", "ALERTES", "DANGER", "RISQUE", "PROBLEME"]],
+  ["alerts", ["ALERTE", "ALERTES", "DANGER", "RISQUE", "PROBLEME", "SERPENT"]],
   ["status", ["ETAT", "STATUT", "EAU", "TEMP", "TEMPERATURE", "SANTE", "HYDRATATION"]],
   ["weather", ["METEO", "TEMPS", "VENT", "CHALEUR", "CHAUD", "SABLE"]],
-  ["checklist", ["CHECK", "CHECKLIST", "LISTE", "OBJECTIF", "OBJECTIFS", "MISSION"]],
+  ["checklist", ["CHECK", "CHECKLIST", "LISTE", "OBJECTIF", "OBJECTIFS", "MISSION", "PAQUETAGE", "SAC", "MATERIEL"]],
   ["robots", ["ROBOT", "ROBOTS", "MULE", "QRX16", "CH2019", "DRONE", "ECLAIREUR", "SCOUT"]],
   ["energy", ["ENERGIE", "BATTERIE", "SOLAIRE", "EOLIEN", "EOLIENNE", "COURANT", "WATT", "WATTS", "ELECTRICITE"]],
   ["night", ["NUIT", "SOIR", "NOCTURNE"]],
