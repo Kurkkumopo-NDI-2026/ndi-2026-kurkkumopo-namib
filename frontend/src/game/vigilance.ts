@@ -68,7 +68,7 @@ export function takeOver(state: MissionState, takeover: Takeover): MissionState 
   return { ...state, vigilance: { ...state.vigilance, takeover } };
 }
 
-/** Any order from the cockpit shows the explorer is active: his idle time starts again from zero. */
+/** Any order, click or key in the cockpit shows the explorer is active: his idle time starts again from zero. */
 export function heedOrder(state: MissionState): MissionState {
   if (state.vigilance.idleSeconds === 0) {
     return state;
