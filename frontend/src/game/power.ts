@@ -1,4 +1,4 @@
-import { DEVICE_IDS, type DeviceId, type MissionState } from "./state";
+import { DAY_END, DEVICE_IDS, type DeviceId, ENERGY_CAPACITY, type MissionState } from "./state";
 import { DAY_MINUTES, weatherOf } from "./weather";
 
 /** Output of the solar panels when the sun is highest, in watts. */
@@ -10,6 +10,10 @@ const SUNSET = 19 * 60;
 export const WIND_WATTS_PER_KMH = 25;
 /** Output of the backup generator while it runs, in watts. */
 export const GENERATOR_WATTS = 1000;
+/** Fuel the backup generator burns, in litres per hour. */
+export const GENERATOR_LITRES_PER_HOUR = 1;
+/** Long steps are run in slices this long, so that the sun and the wind follow the hour. */
+const SLICE_MINUTES = 15;
 
 /** Where the power of the camp comes from and where it goes, in watts. */
 export interface PowerBalance {
@@ -54,4 +58,44 @@ export function powerBalance(state: MissionState): PowerBalance {
   const consumption = drawn.reduce((sum, [, watts]) => sum + watts, 0);
   const devices = Object.fromEntries(drawn) as Record<DeviceId, number>;
   return { solar, wind, generator, production, devices, consumption, net: production - consumption };
+}
+
+function generatorHours(state: MissionState, hours: number): number {
+  return state.camp.generatorOn ? Math.min(hours, state.resources.fuel / GENERATOR_LITRES_PER_HOUR) : 0;
+}
+
+/** Energy the batteries gain over some hours, in kWh: a loss when negative. The generator runs while fuel lasts. */
+function gainKwh(state: MissionState, hours: number): number {
+  const { net, generator } = powerBalance(state);
+  return ((net - generator) * hours + GENERATOR_WATTS * generatorHours(state, hours)) / 1000;
+}
+
+/** The camp over a few hours at a given minute of the day, the clock left alone. */
+function runSlice(state: MissionState, minute: number, hours: number): MissionState {
+  const at = { ...state, minute };
+  const fuel = Math.max(0, at.resources.fuel - generatorHours(at, hours) * GENERATOR_LITRES_PER_HOUR);
+  const energy = Math.min(ENERGY_CAPACITY, Math.max(0, at.resources.energy + gainKwh(at, hours)));
+  return {
+    ...state,
+    resources: { ...state.resources, energy, fuel },
+    camp: { ...state.camp, generatorOn: state.camp.generatorOn && fuel > 0 },
+  };
+}
+
+/** The camp from a minute of the day, for some minutes, in slices. */
+function runDay(state: MissionState, from: number, minutes: number): MissionState {
+  let current = state;
+  for (let done = 0; done < minutes; done += SLICE_MINUTES) {
+    const length = Math.min(SLICE_MINUTES, minutes - done);
+    current = runSlice(current, from + done + length / 2, length / 60);
+  }
+  return current;
+}
+
+/**
+ * System of `tick`: the batteries follow the energy balance between 0 and their capacity,
+ * and the generator burns fuel until the tank is empty.
+ */
+export function runPower(state: MissionState, minutes: number, before: MissionState): MissionState {
+  return runDay(state, before.minute, Math.min(minutes, DAY_END - before.minute));
 }

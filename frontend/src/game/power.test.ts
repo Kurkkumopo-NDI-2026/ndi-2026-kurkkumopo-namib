@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { GENERATOR_WATTS, powerBalance, SOLAR_PEAK_WATTS, WIND_WATTS_PER_KMH } from "./power";
-import { type Camp, type MissionState, startMission } from "./state";
+import {
+  GENERATOR_LITRES_PER_HOUR,
+  GENERATOR_WATTS,
+  powerBalance,
+  runPower,
+  SOLAR_PEAK_WATTS,
+  WIND_WATTS_PER_KMH,
+} from "./power";
+import { type Camp, ENERGY_CAPACITY, type MissionState, type Resources, startMission } from "./state";
 import { weatherAt } from "./weather";
 
 const NOON = 12 * 60;
@@ -8,6 +15,15 @@ const NOON = 12 * 60;
 function camp(minute: number, changes: Partial<Camp> = {}): MissionState {
   const start = startMission(1);
   return { ...start, minute, camp: { ...start.camp, ...changes } };
+}
+
+function stocked(state: MissionState, changes: Partial<Resources>): MissionState {
+  return { ...state, resources: { ...state.resources, ...changes } };
+}
+
+/** Runs the power of the camp over some minutes of the same day, as `tick` does. */
+function run(state: MissionState, minutes: number): MissionState {
+  return runPower({ ...state, minute: state.minute + minutes }, minutes, state);
 }
 
 describe("powerBalance", () => {
@@ -60,5 +76,53 @@ describe("powerBalance", () => {
     expect(balance.devices.lab).toBe(250);
     expect(balance.consumption).toBe(1700);
     expect(balance.net).toBe(balance.production - 1700);
+  });
+});
+
+describe("runPower", () => {
+  it("drains the batteries in a deficit", () => {
+    const { energy } = run(camp(5 * 60), 60).resources;
+    expect(energy).toBeLessThan(8 - 2);
+    expect(energy).toBeGreaterThan(8 - 2.6);
+  });
+
+  it("fills the batteries in a surplus, up to their capacity", () => {
+    const state = stocked(camp(NOON), { energy: 6 });
+    expect(run(state, 60).resources.energy).toBeGreaterThan(6);
+    expect(run(stocked(state, { energy: ENERGY_CAPACITY - 0.01 }), 60).resources.energy).toBe(ENERGY_CAPACITY);
+  });
+
+  it("never takes the batteries below empty", () => {
+    expect(run(stocked(camp(5 * 60), { energy: 0.1 }), 60).resources.energy).toBe(0);
+  });
+
+  it("adds up small steps like one big step", () => {
+    let state = camp(9 * 60);
+    for (let step = 0; step < 120; step += 1) {
+      state = run(state, 0.5);
+    }
+    expect(state.resources.energy).toBeCloseTo(run(camp(9 * 60), 60).resources.energy, 2);
+  });
+
+  it("burns fuel to run the generator", () => {
+    const off = run(camp(NOON), 60);
+    const on = run(camp(NOON, { generatorOn: true }), 60);
+    expect(on.resources.fuel).toBeCloseTo(10 - GENERATOR_LITRES_PER_HOUR);
+    expect(on.resources.energy - off.resources.energy).toBeCloseTo(GENERATOR_WATTS / 1000);
+    expect(on.camp.generatorOn).toBe(true);
+    expect(off.resources.fuel).toBe(10);
+  });
+
+  it("stops the generator when the tank runs dry", () => {
+    const off = run(camp(NOON), 60);
+    const dry = run(stocked(camp(NOON, { generatorOn: true }), { fuel: 0.5 }), 60);
+    expect(dry.resources.fuel).toBe(0);
+    expect(dry.camp.generatorOn).toBe(false);
+    expect(dry.resources.energy - off.resources.energy).toBeCloseTo(GENERATOR_WATTS / 2000);
+  });
+
+  it("leaves the clock to the clock", () => {
+    const after = run(camp(NOON), 30);
+    expect(after).toMatchObject({ day: 1, minute: NOON + 30 });
   });
 });
