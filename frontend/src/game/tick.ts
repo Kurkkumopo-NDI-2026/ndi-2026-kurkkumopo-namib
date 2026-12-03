@@ -1,19 +1,33 @@
 import { DAY_END, DAY_START, type MissionState, RAID_DAYS } from "./state";
 
+/** One thing that changes as mission time goes by. */
+type System = (state: MissionState, minutes: number) => MissionState;
+
 /**
- * Moves the mission forward by a number of mission minutes. The night goes by at once:
- * the day that ends at dusk hands over to the next one at dawn, and the last one ends the mission.
+ * The night goes by at once: the day that ends at dusk hands over to the next one at dawn,
+ * and the last one ends the mission.
  */
-export function tick(state: MissionState, minutes: number): MissionState {
-  if (state.over || minutes <= 0) {
-    return state;
-  }
+function advanceClock(state: MissionState, minutes: number): MissionState {
   const minute = state.minute + minutes;
   if (minute < DAY_END) {
     return { ...state, minute };
   }
   if (state.day === RAID_DAYS) {
-    return { ...state, minute: DAY_END, over: true };
+    return { ...state, minute: DAY_END, outcome: "won" };
   }
   return { ...state, day: state.day + 1, minute: DAY_START };
+}
+
+/** Everything that changes with time, in the order it is applied. */
+const SYSTEMS: readonly System[] = [advanceClock];
+
+/**
+ * Moves the mission forward by a number of mission minutes.
+ * Time stands still while a crisis waits for a decision, and once the mission is over.
+ */
+export function tick(state: MissionState, minutes: number): MissionState {
+  if (state.outcome !== "running" || state.crises.length > 0 || minutes <= 0) {
+    return state;
+  }
+  return SYSTEMS.reduce((current, system) => system(current, minutes), state);
 }

@@ -6,6 +6,106 @@ export const DAY_END = 20 * 60;
 /** Mission minutes for one real second: a day of watch lasts four and a half minutes. */
 export const MISSION_MINUTES_PER_SECOND = (DAY_END - DAY_START) / 270;
 
+/** What draws power in the camp. Each one can be put on standby from the cockpit. */
+export const DEVICE_IDS = ["climate", "antenna", "monitors", "droneCharger", "robotCharger", "lab"] as const;
+export type DeviceId = (typeof DEVICE_IDS)[number];
+
+export interface Device {
+  /** Name shown on the screens and on the switchboard. */
+  readonly label: string;
+  /** Power drawn while it runs, in watts. On standby it draws nothing. */
+  readonly watts: number;
+  readonly standby: boolean;
+}
+
+/** The machines the explorer commands from the cockpit. */
+export const MACHINE_IDS = ["mule", "scout", "drone1", "drone2"] as const;
+export type MachineId = (typeof MACHINE_IDS)[number];
+export type MachineStatus = "ok" | "degraded" | "down";
+
+export interface Machine {
+  readonly label: string;
+  /** Charge of its battery, from 0 to 100. */
+  readonly battery: number;
+  readonly status: MachineStatus;
+  /** Out at work. Otherwise docked at the camp, where it can recharge. */
+  readonly deployed: boolean;
+}
+
+/** What the camp has in store. */
+export interface Resources {
+  /** Energy in the batteries of the camp, in kWh. */
+  readonly energy: number;
+  /** Drinking water, in litres. */
+  readonly water: number;
+  /** Fuel of the backup generator, in litres. */
+  readonly fuel: number;
+  /** Spare parts: each repair takes one. */
+  readonly parts: number;
+}
+
+/** The most the batteries of the camp can hold, in kWh. */
+export const ENERGY_CAPACITY = 12;
+
+/** How the explorer is doing. */
+export interface Explorer {
+  /** From 0, parched, to 100. */
+  readonly hydration: number;
+  /** Body temperature, in degrees Celsius. A heat stroke starts at 40. */
+  readonly temperature: number;
+}
+
+/** Positions of the controls of the camp. */
+export interface Camp {
+  /** Folded panels are safe from the sand and produce nothing. */
+  readonly panelsFolded: boolean;
+  /** Braked turbines are safe from the gusts and produce nothing. */
+  readonly turbinesBraked: boolean;
+  /** Broken by a gust: no wind power until repaired. */
+  readonly turbinesBroken: boolean;
+  /** The backup generator burns fuel while it runs. */
+  readonly generatorOn: boolean;
+}
+
+export type CrisisKind = "sandstorm";
+
+/** One way out of a crisis, with what it costs, in the words shown to the player. */
+export interface CrisisOption {
+  readonly label: string;
+  readonly cost: string;
+}
+
+/** A decision the player has to take. The mission clock stops while one is open. */
+export interface Crisis {
+  readonly id: number;
+  readonly kind: CrisisKind;
+  readonly title: string;
+  /** Two or three of them. */
+  readonly options: readonly CrisisOption[];
+  /** Real seconds left to choose. */
+  readonly secondsLeft: number;
+}
+
+/** Something announced before it happens, so that getting ready pays off. */
+export interface Forecast {
+  readonly kind: CrisisKind;
+  readonly day: number;
+  /** Minute of the day it is expected at. */
+  readonly minute: number;
+  /** From 0 to 1. */
+  readonly probability: number;
+}
+
+export interface Objective {
+  readonly id: string;
+  readonly label: string;
+  /** Day of the raid it belongs to. */
+  readonly day: number;
+  readonly done: boolean;
+}
+
+export type Outcome = "running" | "won" | "lost";
+
 /** Everything the game knows about the mission. Screens and MIRA only read it. */
 export interface MissionState {
   /** Seed of the next random draw. */
@@ -14,11 +114,55 @@ export interface MissionState {
   readonly day: number;
   /** Minute of the day. */
   readonly minute: number;
-  /** Set once the last day is over. */
-  readonly over: boolean;
+  readonly outcome: Outcome;
+  readonly resources: Resources;
+  readonly explorer: Explorer;
+  readonly camp: Camp;
+  readonly devices: Readonly<Record<DeviceId, Device>>;
+  readonly machines: Readonly<Record<MachineId, Machine>>;
+  /** Open crises, oldest first. Never more than two. */
+  readonly crises: readonly Crisis[];
+  readonly forecasts: readonly Forecast[];
+  readonly objectives: readonly Objective[];
 }
+
+const DEVICES: Readonly<Record<DeviceId, Device>> = {
+  climate: { label: "Climatisation cockpit", watts: 900, standby: false },
+  antenna: { label: "Antenne", watts: 150, standby: false },
+  monitors: { label: "Mur d'écrans", watts: 300, standby: false },
+  droneCharger: { label: "Recharge drones", watts: 400, standby: false },
+  robotCharger: { label: "Recharge robots", watts: 600, standby: false },
+  lab: { label: "Labo", watts: 250, standby: false },
+};
+
+const MACHINES: Readonly<Record<MachineId, Machine>> = {
+  mule: { label: "Mule QrX16", battery: 100, status: "ok", deployed: false },
+  scout: { label: "Éclaireur CH2019", battery: 100, status: "ok", deployed: true },
+  drone1: { label: "Drone 1", battery: 100, status: "ok", deployed: true },
+  drone2: { label: "Drone 2", battery: 100, status: "ok", deployed: false },
+};
+
+const OBJECTIVES: readonly Objective[] = [
+  { id: "survey", label: "Cartographier la dune 7 au drone", day: 1, done: false },
+  { id: "panels", label: "Nettoyer les panneaux solaires", day: 2, done: false },
+  { id: "samples", label: "Rapporter les relevés de la mule", day: 3, done: false },
+  { id: "report", label: "Envoyer le rapport au QG", day: 4, done: false },
+];
 
 /** The mission at the first briefing. The same seed replays the same mission. */
 export function startMission(seed: number): MissionState {
-  return { seed, day: 1, minute: DAY_START, over: false };
+  return {
+    seed,
+    day: 1,
+    minute: DAY_START,
+    outcome: "running",
+    resources: { energy: 8, water: 12, fuel: 10, parts: 3 },
+    explorer: { hydration: 100, temperature: 37 },
+    camp: { panelsFolded: false, turbinesBraked: false, turbinesBroken: false, generatorOn: false },
+    devices: DEVICES,
+    machines: MACHINES,
+    crises: [],
+    forecasts: [],
+    objectives: OBJECTIVES,
+  };
 }

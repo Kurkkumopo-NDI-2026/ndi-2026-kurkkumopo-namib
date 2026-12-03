@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { DAY_END, DAY_START, RAID_DAYS, startMission } from "./state";
+import { DAY_END, DAY_START, type MissionState, RAID_DAYS, startMission } from "./state";
 import { tick } from "./tick";
 
 const DAY = DAY_END - DAY_START;
 
 describe("tick", () => {
   it("moves the clock forward", () => {
-    expect(tick(startMission(1), 30)).toMatchObject({ day: 1, minute: DAY_START + 30, over: false });
+    expect(tick(startMission(1), 30)).toMatchObject({ day: 1, minute: DAY_START + 30, outcome: "running" });
   });
 
   it("adds up small steps like one big step", () => {
@@ -18,7 +18,7 @@ describe("tick", () => {
   });
 
   it("skips the night to the next dawn", () => {
-    expect(tick(startMission(1), DAY)).toMatchObject({ day: 2, minute: DAY_START, over: false });
+    expect(tick(startMission(1), DAY)).toMatchObject({ day: 2, minute: DAY_START, outcome: "running" });
     expect(tick(startMission(1), DAY + 45)).toMatchObject({ day: 2, minute: DAY_START });
   });
 
@@ -27,13 +27,21 @@ describe("tick", () => {
     for (let day = 1; day < RAID_DAYS; day += 1) {
       state = tick(state, DAY);
     }
-    expect(state).toMatchObject({ day: RAID_DAYS, over: false });
-    expect(tick(state, DAY)).toMatchObject({ day: RAID_DAYS, minute: DAY_END, over: true });
+    expect(state).toMatchObject({ day: RAID_DAYS, outcome: "running" });
+    expect(tick(state, DAY)).toMatchObject({ day: RAID_DAYS, minute: DAY_END, outcome: "won" });
   });
 
   it("stops the clock once the mission is over", () => {
-    const over = { ...startMission(1), day: RAID_DAYS, minute: DAY_END, over: true };
-    expect(tick(over, 60)).toBe(over);
+    const won: MissionState = { ...startMission(1), day: RAID_DAYS, minute: DAY_END, outcome: "won" };
+    expect(tick(won, 60)).toBe(won);
+    const lost: MissionState = { ...startMission(1), outcome: "lost" };
+    expect(tick(lost, 60)).toBe(lost);
+  });
+
+  it("stands still while a crisis waits for a decision", () => {
+    const crisis = { id: 1, kind: "sandstorm" as const, title: "Tempête", options: [], secondsLeft: 30 };
+    const waiting: MissionState = { ...startMission(1), crises: [crisis] };
+    expect(tick(waiting, 60)).toBe(waiting);
   });
 
   it("ignores a step that does not move time forward", () => {
