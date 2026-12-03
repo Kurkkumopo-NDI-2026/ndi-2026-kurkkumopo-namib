@@ -1,0 +1,17 @@
+name: "TPS Challenge — Appel de l'usine qualité"
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+  issues: read
+jobs:
+  tps-challenge:
+    uses: Haingue/nuitdelinfo2026/.github/workflows/quality.yml@v1
+    with:
+      team-name: "kurkkumopo"
+      identity-hash: "ba950c9a226bc6ee0fae9eae2502106a350113720ed57151de42e11c6d1830c1"
+      sonar-org: "kurkkumopo-ndi-2026"
+    secrets:
+      SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
