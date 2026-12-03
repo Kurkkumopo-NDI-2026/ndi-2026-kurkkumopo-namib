@@ -1,5 +1,5 @@
-import type { MissionState, Takeover, VigilanceLevel } from "./state";
-import { BODY_TEMPERATURE, HEAT_STROKE } from "./survival";
+import type { MissionState, Reaction, Takeover, VigilanceLevel } from "./state";
+import { BODY_TEMPERATURE, HEAT_STROKE, isCooled } from "./survival";
 
 /** Crises remembered to judge how promptly the explorer reacts: the last three. */
 export const REACTIONS_KEPT = 3;
@@ -107,4 +107,53 @@ export function vigilanceLevel(state: MissionState): VigilanceLevel {
     return "alert";
   }
   return score >= TIRED_SCORE ? "tired" : "unresponsive";
+}
+
+/** The state of the explorer as sent to the QG: plain numbers and words, ready for JSON. */
+export interface VitalReport {
+  readonly day: number;
+  /** Whole minute of the day. */
+  readonly minute: number;
+  readonly vigilanceScore: number;
+  readonly vigilanceLevel: VigilanceLevel;
+  /** The last crises closed, oldest first, in seconds to the tenth. */
+  readonly reactions: readonly Reaction[];
+  /** Whole real seconds since his last order. */
+  readonly idleSeconds: number;
+  /** From 0 to 100, whole. */
+  readonly hydration: number;
+  /** Body temperature in degrees Celsius, to the tenth. */
+  readonly temperature: number;
+  /** Whether the air conditioning of the cockpit runs. */
+  readonly cooled: boolean;
+  /** Whether MIRA takes the crises left to run out in his place, as his vigilance is low. */
+  readonly miraInCharge: boolean;
+  /** The last crisis MIRA closed in his place, null if he closed it himself. */
+  readonly takeover: Takeover | null;
+}
+
+function tenths(value: number): number {
+  return Math.round(value * 10) / 10;
+}
+
+/**
+ * The vital report of the explorer for the QG, which checks that he still reacts promptly.
+ * This is the one place to call to send it: the server side turns it into JSON and sends it.
+ */
+export function vitalReport(state: MissionState): VitalReport {
+  const { vigilance, explorer } = state;
+  const level = vigilanceLevel(state);
+  return {
+    day: state.day,
+    minute: Math.floor(state.minute),
+    vigilanceScore: vigilanceScore(state),
+    vigilanceLevel: level,
+    reactions: vigilance.reactions.map(({ seconds, allowed }) => ({ seconds: tenths(seconds), allowed })),
+    idleSeconds: Math.floor(vigilance.idleSeconds),
+    hydration: Math.round(explorer.hydration),
+    temperature: tenths(explorer.temperature),
+    cooled: isCooled(state),
+    miraInCharge: level !== "alert",
+    takeover: vigilance.takeover,
+  };
 }

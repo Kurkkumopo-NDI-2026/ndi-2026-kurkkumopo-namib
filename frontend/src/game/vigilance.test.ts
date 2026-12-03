@@ -1,4 +1,6 @@
 import { describe, expect, it } from "vitest";
+import { applyCommand } from "./commands";
+import { openCrisis, runCountdown } from "./decisions";
 import { type MissionState, startMission } from "./state";
 import { HEAT_STROKE } from "./survival";
 import {
@@ -13,6 +15,7 @@ import {
   VIGILANCE_LABELS,
   vigilanceLevel,
   vigilanceScore,
+  vitalReport,
 } from "./vigilance";
 
 /** A mission where the explorer took these seconds out of 30 on the last crises, then stayed idle. */
@@ -120,5 +123,52 @@ describe("takeOver and countdownPace", () => {
     expect(countdownPace("alert")).toBe(1);
     expect(countdownPace("tired")).toBe(1);
     expect(countdownPace("unresponsive")).toBe(MIRA_HASTE);
+  });
+});
+
+describe("vitalReport", () => {
+  it("reports a fresh mission: an alert explorer, fit and cooled, deciding for himself", () => {
+    expect(vitalReport(startMission(2019))).toEqual({
+      day: 1,
+      minute: 300,
+      vigilanceScore: 100,
+      vigilanceLevel: "alert",
+      reactions: [],
+      idleSeconds: 0,
+      hydration: 100,
+      temperature: 37,
+      cooled: true,
+      miraInCharge: false,
+      takeover: null,
+    });
+  });
+
+  it("reports an explorer who missed two countdowns, the second one decided by MIRA", () => {
+    const first = runCountdown(runVigilance(openCrisis({ ...startMission(2019), minute: 700.4 }, "sandstorm"), 60), 30);
+    const second = runCountdown(runVigilance(openCrisis(first, "sandstorm"), 100), 10);
+    const hot = applyCommand(second, { type: "standby", device: "climate", standby: true });
+    const report = vitalReport({ ...runVigilance(hot, 30.7), explorer: { hydration: 81.6, temperature: 37.84 } });
+    expect(report).toEqual({
+      day: 1,
+      minute: 700,
+      vigilanceScore: 50,
+      vigilanceLevel: "tired",
+      reactions: [
+        { seconds: 30, allowed: 30 },
+        { seconds: 30, allowed: 30 },
+      ],
+      idleSeconds: 30,
+      hydration: 82,
+      temperature: 37.8,
+      cooled: false,
+      miraInCharge: true,
+      takeover: {
+        crisis: 2,
+        title: "Tempête de sable sur le camp",
+        option: "Tout mettre à l'abri : rappeler les robots, replier les panneaux, freiner les éoliennes",
+        level: "unresponsive",
+      },
+    });
+    expect(JSON.parse(JSON.stringify(report))).toEqual(report);
   });
 });
