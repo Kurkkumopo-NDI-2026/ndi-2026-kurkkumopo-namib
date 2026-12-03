@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { applyCommand } from "./commands";
+import { openCrisis } from "./decisions";
 import { type Machine, type MachineId, type MissionState, startMission } from "./state";
 
 function withMachine(id: MachineId, change: Partial<Machine>): MissionState {
@@ -74,6 +75,14 @@ describe("applyCommand", () => {
     const crisis = { kind: "sandstorm" as const, title: "Tempête", options: [], secondsLeft: 30 };
     const state: MissionState = { ...startMission(1), crises: [{ ...crisis, id: 1 }, { ...crisis, id: 2 }] };
     expect(applyCommand(state, { type: "choose", crisis: 1, option: 0 }).crises.map(({ id }) => id)).toEqual([2]);
+  });
+
+  it("carries out the option chosen: the safe one calls the robots back before the storm", () => {
+    const state = openCrisis(startMission(1), "sandstorm");
+    const chosen = applyCommand(state, { type: "choose", crisis: 1, option: 0 });
+    expect(chosen.crises).toEqual([]);
+    expect(chosen.machines.scout.deployed).toBe(false);
+    expect(chosen.storm).not.toBeNull();
   });
 
   it("ignores orders once the mission is over", () => {
