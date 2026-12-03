@@ -1,0 +1,114 @@
+import { describe, expect, it } from "vitest";
+import {
+  COLUMNS,
+  type Conversation,
+  isMinitelKey,
+  pressKey,
+  ROWS,
+  screenLines,
+  startConversation,
+  wrap,
+} from "./conversation";
+
+const MORNING = 5 * 60;
+/** A time when the cursor is shown. */
+const LATER = 100;
+
+function typeText(state: Conversation, text: string, now = LATER): Conversation {
+  return [...text].reduce((typed, key) => pressKey(typed, key, now, MORNING), state);
+}
+
+function sendText(state: Conversation, text: string, now = LATER): Conversation {
+  return pressKey(typeText(state, text, now), "Enter", now, MORNING);
+}
+
+describe("wrap", () => {
+  it("keeps short text on one line", () => {
+    expect(wrap("MIRA> BONJOUR", 6)).toEqual(["MIRA> BONJOUR"]);
+  });
+
+  it("cuts long text at spaces and indents the next lines", () => {
+    const rows = wrap("MIRA> " + "ABCDEFGHI ".repeat(9).trim(), 6);
+    expect(rows).toHaveLength(3);
+    expect(rows[1].startsWith("      ABCDEFGHI")).toBe(true);
+    for (const row of rows) {
+      expect(row.length).toBeLessThanOrEqual(COLUMNS);
+    }
+  });
+});
+
+describe("isMinitelKey", () => {
+  it("takes characters, Backspace and Enter only", () => {
+    expect(["a", " ", "é", "Backspace", "Enter"].every(isMinitelKey)).toBe(true);
+    expect(["Tab", "Escape", "Shift", "ArrowUp"].some(isMinitelKey)).toBe(false);
+  });
+});
+
+describe("a conversation", () => {
+  const opening = ["LIAISON QG ... OK", "", "MIRA> BONJOUR."];
+
+  it("types the opening out from the start", () => {
+    const state = startConversation(opening);
+    expect(screenLines(state, 0)).toEqual(["", "> _"]);
+    expect(screenLines(state, 0.1)[0]).toBe("LIAI");
+    expect(screenLines(state, LATER)).toEqual([...opening, "> _"]);
+  });
+
+  it("blinks the cursor of the prompt", () => {
+    const state = startConversation([]);
+    expect(screenLines(state, 0.6)).toEqual(["> "]);
+    expect(screenLines(state, 1.1)).toEqual(["> _"]);
+  });
+
+  it("writes what is typed in uppercase without accents, and deletes on Backspace", () => {
+    let state = typeText(startConversation([]), "Météo!");
+    expect(screenLines(state, LATER).at(-1)).toBe("> METEO!_");
+    state = pressKey(state, "Backspace", LATER, MORNING);
+    expect(state.draft).toBe("METEO");
+    expect(pressKey(startConversation([]), "Backspace", LATER, MORNING).draft).toBe("");
+  });
+
+  it("stops the prompt at the edge of the tube", () => {
+    const state = typeText(startConversation([]), "A".repeat(60));
+    expect(screenLines(state, LATER).at(-1)).toHaveLength(COLUMNS);
+  });
+
+  it("ignores an empty message", () => {
+    const state = sendText(startConversation(opening), "   ");
+    expect(state.lines).toHaveLength(opening.length);
+  });
+
+  it("echoes the message at once, then types the answer of MIRA out", () => {
+    const state = sendText(startConversation([]), "aide");
+    expect(state.draft).toBe("");
+    expect(screenLines(state, LATER)).toEqual(["> AIDE", "", "> _"]);
+    const done = screenLines(state, LATER + 10);
+    expect(done[0]).toBe("> AIDE");
+    expect(done[1]).toBe("MIRA> BONJOUR STEPHANE. DEMANDE-MOI :");
+    expect(done.every((line) => line.length <= COLUMNS)).toBe(true);
+  });
+
+  it("waits for MIRA to finish before writing the next exchange", () => {
+    let state = sendText(startConversation([]), "aide");
+    state = sendText(state, "robots", LATER + 0.1);
+    const echo = state.lines.find((line) => line.text === "> ROBOTS");
+    expect(echo?.from).toBeGreaterThan(LATER + 1);
+  });
+
+  it("remembers the last advice, to explain it", () => {
+    const state = sendText(sendText(startConversation([]), "alertes"), "pourquoi", LATER + 10);
+    expect(state.topic).toBe("alerts");
+    expect(screenLines(state, LATER + 20).join(" ")).toContain("SERPENT SUR LA ROUTE");
+  });
+
+  it("scrolls, keeping the last lines above the prompt", () => {
+    let state = startConversation([]);
+    for (let turn = 0; turn < 4; turn++) {
+      state = sendText(state, "robots", LATER + turn * 10);
+    }
+    const lines = screenLines(state, LATER + 60);
+    expect(lines).toHaveLength(ROWS + 1);
+    expect(lines.at(-3)).toContain("CONSEIL : GARDE LA MULE");
+    expect(lines.at(-2)).toBe("      SERPENT.");
+  });
+});
