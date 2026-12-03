@@ -29,9 +29,22 @@ jobs:
 
   docker-build:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
     strategy:
       matrix:
         app: [backend, frontend]
+    env:
+      IMAGE: ghcr.io/kurkkumopo-ndi-2026/${{ matrix.app }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - run: docker build -t "kurkkumopo-${{ matrix.app }}:${{ github.sha }}" "${{ matrix.app }}"
+      - run: docker build -t "$IMAGE:$GITHUB_SHA" -t "$IMAGE:latest" "${{ matrix.app }}"
+      - name: Push to GHCR
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker push "$IMAGE:$GITHUB_SHA"
+          docker push "$IMAGE:latest"
