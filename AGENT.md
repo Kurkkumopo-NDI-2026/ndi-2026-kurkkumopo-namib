@@ -1,34 +1,43 @@
-# AGENT.md — règles pour tout agent IA (et humain) sur ce repo
+# AGENT.md — rules for every AI agent (and human) on this repo
 
-Projet Nuit de l'Info 2026, équipe Kurkkumopo. Défi suivi : **« Développez façon TPS »** (Toyota).
-On est noté sur la *façon* de produire : Quality Gate SonarCloud, couverture, sécurité, régularité des commits.
-Référence : https://github.com/Haingue/nuitdelinfo2026
+Nuit de l'Info 2026, team Kurkkumopo. Challenge: **"Développez façon TPS"** (Toyota).
+We are scored on *how* we build: SonarCloud Quality Gate, coverage, security, commit regularity.
+Reference: https://github.com/Haingue/nuitdelinfo2026
+
+## Layout
+
+- `backend/` — Go HTTP API (`go test ./...`), Dockerfile.
+- `frontend/` — TypeScript + Vite, tests with Vitest (`npm test`), Dockerfile.
+- `.github/workflows/appeler-tps-challenge.yml` — Toyota quality factory (DO NOT TOUCH).
+- `.github/workflows/ci.yml` — our CI: Go tests + Docker builds of both apps.
 
 ## Commits
 
-- **Jamais de `Co-authored-by:`**, ni de trailer ou mention d'IA (« Generated with… », emoji robot, etc.). L'auteur est l'humain qui commit.
-- Conventional Commits : `feat:`, `fix:`, `test:`, `refactor:`, `chore:`, `docs:`, `ci:`. Sujet ≤ 72 caractères, impératif, en anglais ou français mais cohérent.
-- Petits commits fréquents, un sujet par commit. Le scoring récompense la régularité sur la nuit (Heijunka) : pas de gros commit final.
-- Chaque commit doit garder la CI verte : tests qui passent, pas de nouveau code smell ni de hotspot sécurité.
-- Ne pas commit / push sans qu'un humain l'ait demandé.
+- **Never commit or push unless a human explicitly asks for it.**
+- **No `Co-authored-by:` trailer**, and no AI mention (no "Generated with…", no robot emoji). The author is the human committing.
+- Conventional Commits: `feat:`, `fix:`, `test:`, `refactor:`, `chore:`, `docs:`, `ci:`. Subject ≤ 72 chars, imperative mood, English.
+- Small, frequent commits, one topic each. Scoring rewards a steady pace through the night (Heijunka): no big final commit.
+- Every commit keeps CI green: tests pass, no new code smell, no new security hotspot.
 
-## Fichiers intouchables
+## Untouchable
 
-- **Le workflow Toyota dans `.github/workflows/`** (fichier d'appel de 3 lignes généré à l'inscription) : ne jamais le modifier, le renommer ni le reformater. Toute modification = disqualification.
-- Pas de `sonar.exclusions`, `sonar.coverage.exclusions` ni autre exclusion SonarCloud : le scan doit couvrir tout le code.
-- Pas de secret dans le code (`SONAR_TOKEN` vit dans les secrets GitHub). Pas de `.env` commité.
+- **The Toyota workflow** `.github/workflows/appeler-tps-challenge.yml`: never edit, rename or reformat it. Any change = disqualification.
+- No `sonar.exclusions`, `sonar.coverage.exclusions` or any other SonarCloud exclusion: the whole codebase must be scanned.
+- No secrets in code (`SONAR_TOKEN` lives in GitHub secrets). Never commit `.env`.
 
-## Qualité (ce qui rapporte des points)
+## Quality (this is what scores points)
 
-- Quality Gate SonarCloud **vert** en permanence sur `main`. S'il passe rouge : le corriger dans le commit suivant, avant toute autre chose (Jidoka).
-- Couverture ≥ 60 % : tout code ajouté arrive avec ses tests dans le même commit.
-- Maintenabilité et sécurité notées A : pas de code mort, pas de duplication, pas de fonction géante, pas de `console.log`/`print` de debug, pas de TODO laissé traîner.
-- Dépendances : zéro vulnérabilité critique/haute. Ajouter une dépendance seulement si nécessaire, version récente, lockfile commité.
-- Le dernier scan ne doit jamais régresser par rapport au précédent.
+- SonarCloud Quality Gate **green** on `main` at all times. If it turns red, fix it in the very next commit, before anything else (Jidoka).
+- Coverage ≥ 60 %: new code ships with its tests in the same commit.
+- The Toyota factory only collects coverage for the **frontend** (Vitest LCOV). Go code is scanned but its coverage is not reported, so keep Go code lean and push business logic where it is measured, or accept the coverage cost knowingly.
+- Maintainability and security rated A: no dead code, no duplication, no huge functions, no debug `console.log`/`fmt.Println`, no lingering TODOs.
+- Pin GitHub Actions to a full commit SHA (with the tag as comment). Docker images run as non-root.
+- Dependencies: zero critical/high vulnerability. Add one only when needed, recent version, lockfile committed.
+- The last scan must never regress compared to the previous one.
 
 ## Code
 
-- Faire le plus simple qui marche. Pas d'abstraction « pour plus tard ».
-- Lire le code existant avant d'écrire, suivre ses conventions.
-- Lancer les tests en local avant de proposer un commit.
-- Valider les entrées utilisateur, ne jamais logger de données sensibles.
+- Simplest thing that works. No abstraction "for later".
+- Read existing code before writing, follow its conventions.
+- Run tests locally before proposing a commit: `cd backend && go test ./...`, `cd frontend && npm test`.
+- Validate user input, never log sensitive data.
