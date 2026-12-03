@@ -42,6 +42,15 @@ describe("buildOutdoor", () => {
     ]);
   });
 
+  it("lets the sun cast the shadow of everything that stands on the sand", () => {
+    const { scene, scout } = buildOutdoor(fakeModels());
+    const sun = scene.children.find((child) => child.type === "DirectionalLight");
+    expect(sun?.castShadow).toBe(true);
+    expect(scene.getObjectByName("Terrain")?.receiveShadow).toBe(true);
+    expect(scene.getObjectByName("tent-lab_Body")?.castShadow).toBe(true);
+    expect(scout.children[0].castShadow).toBe(true);
+  });
+
   it("fails clearly when a model is missing", () => {
     const models = fakeModels();
     models.delete("helipad");

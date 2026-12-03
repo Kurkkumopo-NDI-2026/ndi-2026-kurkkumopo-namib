@@ -18,6 +18,7 @@ const TERRAIN_SIZE = 420;
 const TERRAIN_CELLS = 84;
 const PATROL_RADIUS = 27;
 const PATROL_SPEED = 0.12;
+const SHADOW_REACH = 48;
 
 /** Radians per second for each moving part, keyed by its node name in the models. */
 const SPIN_SPEEDS: Readonly<Record<string, { axis: "y" | "z"; speed: number }>> = {
@@ -60,7 +61,30 @@ function buildTerrain(): Mesh {
   geometry.computeVertexNormals();
   const terrain = new Mesh(geometry, new MeshStandardMaterial({ color: SAND, roughness: 1 }));
   terrain.name = "Terrain";
+  terrain.receiveShadow = true;
   return terrain;
+}
+
+/** Low morning sun, casting long shadows that make the camp readable from above. */
+function buildSun(): DirectionalLight {
+  const sun = new DirectionalLight(0xffe2b8, 2.8);
+  sun.position.set(-70, 60, 45);
+  sun.castShadow = true;
+  sun.shadow.mapSize.set(2048, 2048);
+  const reach = sun.shadow.camera;
+  reach.left = -SHADOW_REACH;
+  reach.right = SHADOW_REACH;
+  reach.top = SHADOW_REACH;
+  reach.bottom = -SHADOW_REACH;
+  reach.far = 260;
+  return sun;
+}
+
+function castShadows(model: Object3D): void {
+  model.traverse((node) => {
+    node.castShadow = true;
+    node.receiveShadow = true;
+  });
 }
 
 function collectSpinners(root: Object3D): Spinner[] {
@@ -80,19 +104,19 @@ export function buildOutdoor(models: Models): Outdoor {
   scene.background = new Color(SKY);
   scene.fog = new Fog(SKY, 90, 260);
   scene.add(new HemisphereLight(0xfff1dc, 0x9a6a3c, 1.3));
-  const sun = new DirectionalLight(0xffe2b8, 2.6);
-  sun.position.set(-60, 90, 40);
-  scene.add(sun, buildTerrain());
+  scene.add(buildSun(), buildTerrain());
 
   for (const placement of CAMP_LAYOUT) {
     const model = pickModel(models, placement.model);
     model.position.set(...groundPosition(placement));
     model.rotation.y = placement.turn;
     model.scale.setScalar(placement.scale ?? 1);
+    castShadows(model);
     scene.add(model);
   }
 
   const scout = pickModel(models, "scout-ch2019");
+  castShadows(scout);
   scene.add(scout);
   const outdoor = { scene, scout, spinners: collectSpinners(scene) };
   animateOutdoor(outdoor, 0);
