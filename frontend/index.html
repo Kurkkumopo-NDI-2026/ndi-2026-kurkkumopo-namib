@@ -3,10 +3,29 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Kurkkumopo</title>
+    <title>MIRAGE · Kurkkumopo</title>
   </head>
   <body>
-    <main id="app"></main>
+    <canvas id="view"></canvas>
+    <div id="hud">
+      <section class="hud-panel hud-robots" aria-label="Robots">
+        <span>QrX16<small>Mule</small></span>
+        <span>CH2019<small>Ronde</small></span>
+        <span>Drone<small>En vol</small></span>
+      </section>
+      <section class="hud-panel hud-clock" aria-label="Heure">
+        <small>Jour 12 · Désert du Namib</small>
+        <output data-hud="clock">05:00</output>
+      </section>
+      <section class="hud-panel hud-weather" aria-label="Météo">
+        <div><small>Air</small><output data-hud="air"></output></div>
+        <div><small>Sol</small><output data-hud="ground"></output></div>
+        <div><small>Vent</small><output data-hud="wind"></output></div>
+        <div><small>Hygro</small><output data-hud="humidity"></output></div>
+      </section>
+      <div class="hud-reticle"></div>
+      <p class="hud-hint">Clic : prendre le regard · Échap : le lâcher</p>
+    </div>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

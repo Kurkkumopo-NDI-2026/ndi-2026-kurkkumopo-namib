@@ -1,0 +1,86 @@
+import { describe, expect, it } from "vitest";
+import { createPageTexture, PAGE_SIZE, paintPage, type Pen, SCREEN_NAMES, SCREEN_PAGES } from "./screens";
+
+interface Stroke {
+  readonly text: string;
+  readonly y: number;
+  readonly colour: unknown;
+}
+
+function fakePen(): { pen: Pen; texts: Stroke[]; rects: number[][] } {
+  const texts: Stroke[] = [];
+  const rects: number[][] = [];
+  const pen: Pen = {
+    fillStyle: "",
+    font: "",
+    textBaseline: "alphabetic",
+    fillRect: (...rect: number[]) => {
+      rects.push(rect);
+    },
+    fillText: (text: string, _x: number, y: number) => {
+      texts.push({ text, y, colour: pen.fillStyle });
+    },
+  };
+  return { pen, texts, rects };
+}
+
+describe("screen pages", () => {
+  it("has a page for every monitor except the drone feed", () => {
+    const tools = SCREEN_NAMES.filter((name) => name !== "Screen_Drone");
+    expect(Object.keys(SCREEN_PAGES).sort()).toEqual([...tools].sort());
+  });
+
+  it("keeps every line short enough for the tube", () => {
+    for (const page of Object.values(SCREEN_PAGES)) {
+      for (const line of [page.title, page.keys, ...page.lines]) {
+        expect(line.length).toBeLessThanOrEqual(44);
+      }
+      expect(page.lines.length).toBeLessThanOrEqual(11);
+    }
+  });
+});
+
+describe("paintPage", () => {
+  it("clears the tube before drawing", () => {
+    const { pen, rects } = fakePen();
+    paintPage(pen, SCREEN_PAGES.Screen_Alerts);
+    expect(rects[0]).toEqual([0, 0, PAGE_SIZE.width, PAGE_SIZE.height]);
+  });
+
+  it("writes the title in reverse video, then the lines in the page ink", () => {
+    const { pen, texts } = fakePen();
+    const page = SCREEN_PAGES.Screen_Minitel;
+    paintPage(pen, page);
+    expect(texts[0].text).toBe(page.title);
+    expect(texts[0].colour).not.toBe(page.ink);
+    expect(texts[1]).toMatchObject({ text: page.lines[0], colour: page.ink });
+    expect(texts.map((stroke) => stroke.text)).toEqual([page.title, ...page.lines, page.keys]);
+  });
+
+  it("stacks lines downwards and keeps the keys at the bottom", () => {
+    const { pen, texts } = fakePen();
+    paintPage(pen, SCREEN_PAGES.Screen_Checklist);
+    const ys = texts.map((stroke) => stroke.y);
+    expect([...ys].sort((a, b) => a - b)).toEqual(ys);
+    expect(ys.at(-1)).toBeLessThan(PAGE_SIZE.height);
+  });
+});
+
+describe("createPageTexture", () => {
+  function fakeCanvas(pen: Pen | null): HTMLCanvasElement {
+    return { width: 0, height: 0, getContext: () => pen } as unknown as HTMLCanvasElement;
+  }
+
+  it("paints the page on a canvas of the tube size", () => {
+    const { pen, texts } = fakePen();
+    const canvas = fakeCanvas(pen);
+    const texture = createPageTexture(SCREEN_PAGES.Screen_Metrics, canvas);
+    expect(texture.image).toBe(canvas);
+    expect([canvas.width, canvas.height]).toEqual([PAGE_SIZE.width, PAGE_SIZE.height]);
+    expect(texts[0].text).toBe(SCREEN_PAGES.Screen_Metrics.title);
+  });
+
+  it("fails clearly when the browser cannot draw", () => {
+    expect(() => createPageTexture(SCREEN_PAGES.Screen_Alerts, fakeCanvas(null))).toThrow("not available");
+  });
+});
