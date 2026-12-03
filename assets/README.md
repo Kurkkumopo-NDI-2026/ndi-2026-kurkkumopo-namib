@@ -1,6 +1,7 @@
 # 3D assets
 
-Low-poly models of the MIRAGE cockpit and of the Namib camp.
+Low-poly models of the MIRAGE cockpit and of the Namib camp, plus two realistic models made by others:
+the CRT TV of the monitor wall and the Minitel of the desk (see [CREDITS.md](CREDITS.md)).
 
 - `assets/blender/*.blend`: Blender sources, one file per group (`characters`, `camp`, `nature`, `cockpit`).
 - `frontend/public/models/*.glb`: the exported models, loaded by the viewer in `frontend/src`.
@@ -9,7 +10,9 @@ Low-poly models of the MIRAGE cockpit and of the Namib camp.
 
 - Units are metres. A model stands on the ground at its origin.
 - The front of a model points to -Y in Blender, which is +Z in three.js.
-- Flat shading and plain colour materials only: no texture, no image.
+- Our own models: flat shading and plain colour materials only, no texture, no image.
+- Models made by others keep their textures, at most 1024 px and stored as WebP (`EXT_texture_webp`).
+  No Draco or KTX2: they need extra decoder files.
 - Each model is one root empty with a merged body mesh, plus one separate object per moving part.
 - No animation is baked: the viewer moves the parts in code.
 
@@ -17,8 +20,10 @@ Low-poly models of the MIRAGE cockpit and of the Namib camp.
 
 | Model | Node | Used for |
 |---|---|---|
-| `cockpit` | `Screen_Drone`, `Screen_Checklist`, `Screen_Metrics`, `Screen_Alerts`, `Screen_Minitel`, `Screen_Aux_1`, `Screen_Aux_2` | Monitor glass. A quad with 0..1 UVs that receives a live picture. |
+| `cockpit` | `Mount_Drone`, `Mount_Checklist`, `Mount_Metrics`, `Mount_Alerts`, `Mount_Aux_1`, `Mount_Aux_2` | Empties of the TV wall: the viewer sets a copy of `crt-tv` on each, at its origin. |
+| `cockpit` | `Mount_Minitel` | Empty on the desk where the viewer sets the `minitel`. |
 | `cockpit` | `Seat_Camera` | Position of the head of the seated player. |
+| `crt-tv`, `minitel` | `Screen` | Glass of the tube, with 0..1 UVs, that receives a live picture. The viewer renames it after its mount: `Mount_Drone` gets `Screen_Drone`. |
 | `wind-turbine` | `Rotor` | Spins around its shaft. |
 | `antenna` | `Dish` | Sweeps around the mast. |
 | `weather-mast` | `Anemometer` | Spins. |
@@ -29,6 +34,7 @@ Low-poly models of the MIRAGE cockpit and of the Namib camp.
 | `helipad` | `Windsock` | Not animated yet. |
 | `viper` | `Head` | Not animated yet. |
 
+The TV is loaded once and shared: the six copies reuse its geometry and textures.
 Renaming one of the nodes used by the viewer breaks it: `frontend/src/scene/cockpit.ts` and
 `frontend/src/scene/outdoor.ts` look them up by name.
 
@@ -41,6 +47,23 @@ Renaming one of the nodes used by the viewer breaks it: `frontend/src/scene/cock
 4. Save as `frontend/public/models/<model>.glb`, the name listed in `frontend/src/scene/assets.ts`.
 
 A new model also needs an entry in `MODEL_NAMES`, and in `CAMP_LAYOUT` if it stands outdoors.
+
+## The CRT TV and the Minitel
+
+They come from Sketchfab downloads (see [CREDITS.md](CREDITS.md)), which are not kept in the repo: 30.7 MB for the TV
+and 10.5 MB for the Minitel. They were prepared in Blender, then exported as above with the image format set to WebP
+(quality 80):
+
+1. Import the glTF and apply the transforms of the Sketchfab root nodes to the meshes, then delete the empties.
+2. TV: keep the first UV map, drop the specular map, scale the textures down to 1024 px. Minitel: delete the power
+   cord and its plug, decimate the keys to a quarter (Decimate modifier, ratio 0.25), give the keys their single shared
+   material, join everything into one mesh, scale the 2048 px textures down to 1024 px and the 1024 px ones to 512 px.
+3. Turn the front to -Y, put the origin at the centre of the footprint on the floor. The TV is scaled by 1.8, a
+   28-inch set of 0.71 m by 0.60 m. The Minitel is scaled to 0.27 m high.
+4. Add the `Screen` object, child of the root: a grid facing -Y with 0..1 UVs, 2 to 3 mm in front of the glass.
+   On the TV it is 16 by 12 cells following the curve of the tube, its corners pulled in a little so they stay inside
+   the bezel. On the Minitel it is a flat quad of 0.208 m by 0.151 m.
+5. Export to `crt-tv.glb` and `minitel.glb`: 0.15 MB and 0.53 MB.
 
 ## Looking at the result
 
