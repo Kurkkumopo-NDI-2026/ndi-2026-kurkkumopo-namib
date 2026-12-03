@@ -23,7 +23,7 @@ describe("reply", () => {
   });
 
   it("answers each subject from the mission, ending with one advice", () => {
-    const subjects = ["etat", "meteo", "objectifs", "alertes", "robots"];
+    const subjects = ["etat", "meteo", "objectifs", "alertes", "robots", "energie", "nuit"];
     for (const subject of subjects) {
       const { lines } = reply(subject, DAWN);
       expect(lines.at(-1)).toMatch(/^CONSEIL : /);
@@ -33,6 +33,8 @@ describe("reply", () => {
     expect(answer("météo")).toContain("05:00 AIR 21 C, SOL 22 C.");
     expect(answer("meteo", { mission: { ...MISSION, minute: 14 * 60 }, topic: null })).toContain("14:00 AIR 47 C");
     expect(answer("check-list")).toContain("CARTOGRAPHIER LA DUNE 7 AU DRONE.");
+    expect(answer("la batterie du camp")).toContain("SOLAIRE 0 W, EOLIEN 225 W.");
+    expect(answer("et cette nuit ?")).toContain("STEPHANE BOIT 0.6 L, RESTE 11.4 L.");
     expect(answer("des alertes ?")).toContain("RIEN A SIGNALER.");
     expect(answer("et les robots")).toContain("ECLAIREUR CH2019 : 100 %, DEHORS, OK.");
   });
@@ -69,7 +71,7 @@ describe("reply", () => {
   });
 
   it("explains every kind of advice", () => {
-    const topics = ["status", "weather", "checklist", "alerts", "robots"] as const;
+    const topics = ["status", "weather", "checklist", "alerts", "robots", "energy", "night"] as const;
     for (const topic of topics) {
       const why = reply("pourquoi", { mission: MISSION, topic }).lines;
       expect(why.length).toBeGreaterThan(0);

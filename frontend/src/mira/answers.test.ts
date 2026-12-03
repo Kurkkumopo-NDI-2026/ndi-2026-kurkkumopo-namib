@@ -139,3 +139,75 @@ describe("robots", () => {
     expect(said("robots", degraded)).toContain("Drone 2 : 100 %, AU CAMP, DEGRADE. REPARE Drone 2.");
   });
 });
+
+/** A camp running only its antenna and its screens: the batteries carry it through the night. */
+function quiet(mission: MissionState): MissionState {
+  const off = (id: "climate" | "droneCharger" | "robotCharger" | "lab") => ({ ...mission.devices[id], standby: true });
+  const devices = {
+    ...mission.devices,
+    climate: off("climate"),
+    droneCharger: off("droneCharger"),
+    robotCharger: off("robotCharger"),
+    lab: off("lab"),
+  };
+  return { ...mission, devices };
+}
+
+describe("energy", () => {
+  it("gives production by source, consumption, and what the night would cut", () => {
+    expect(ANSWERS.energy(MISSION).lines).toEqual([
+      "SOLAIRE 0 W, EOLIEN 225 W.",
+      "CONSOMMATION 2600 W, DEFICIT 2375 W.",
+      "LA NUIT, JE COUPERAIS Labo, Recharge drones, Recharge robots, Mur d'écrans.",
+    ]);
+    expect(ANSWERS.energy(MISSION).advice.text).toBe("SURVEILLE LE STOCK.");
+    expect(why("energy", MISSION)).toBe("DEFICIT 2375 W, 8.0 KWH EN STOCK : VIDE DANS 3.4 H AU RYTHME ACTUEL.");
+  });
+
+  it("counts the generator and the devices on standby", () => {
+    const mission = quiet({ ...MISSION, camp: { ...MISSION.camp, generatorOn: true } });
+    expect(ANSWERS.energy(mission).lines).toEqual([
+      "SOLAIRE 0 W, EOLIEN 225 W, GROUPE ELECTROGENE 1000 W.",
+      "CONSOMMATION 450 W, SURPLUS 775 W.",
+      "EN VEILLE : Climatisation cockpit, Recharge drones, Recharge robots, Labo.",
+      "LA NUIT PASSERAIT SANS COUPURE.",
+    ]);
+    expect(ANSWERS.energy(mission).advice.text).toBe("SURPLUS : RECHARGE LES MACHINES AU CAMP.");
+    expect(why("energy", mission)).toBe("PRODUCTION 1225 W POUR 450 W : LE STOCK MONTE, JUSQU'A 12 KWH.");
+  });
+
+  it("warns when the batteries are about to run out", () => {
+    const low = { ...MISSION, resources: { ...MISSION.resources, energy: 1 } };
+    expect(ANSWERS.energy(low).advice.text).toBe("METS UN APPAREIL EN VEILLE OU DEMARRE LE GROUPE ELECTROGENE.");
+  });
+});
+
+describe("night", () => {
+  it("tells what the night would cost as things stand", () => {
+    expect(ANSWERS.night(MISSION).lines).toEqual([
+      "STEPHANE BOIT 0.6 L, RESTE 11.4 L.",
+      "JE COUPERAIS : Labo, Recharge drones, Recharge robots, Mur d'écrans.",
+      "PERDRAIENT 25 % DEHORS : Éclaireur CH2019, Drone 1.",
+    ]);
+    expect(ANSWERS.night(MISSION).advice.text).toBe("COUPE TOI-MEME AVANT 20:00.");
+    expect(why("night", MISSION)).toContain("9 H SANS SOLEIL A 2600 W DEMANDENT PLUS QUE LES 8.0 KWH EN STOCK.");
+  });
+
+  it("asks to bring the machines in once the batteries hold", () => {
+    const mission = quiet(MISSION);
+    expect(ANSWERS.night(mission).lines[1]).toBe("LES BATTERIES TIENDRAIENT.");
+    expect(ANSWERS.night(mission).advice.text).toBe("RENTRE Éclaireur CH2019, Drone 1 AVANT 20:00.");
+    expect(why("night", mission)).toContain("DEHORS, UNE MACHINE PERD 25 % LA NUIT.");
+  });
+
+  it("is ready when everything is in, even with the water gone", () => {
+    const docked = withMachine(withMachine(quiet(MISSION), "scout", { deployed: false }), "drone1", { deployed: false });
+    const dry = { ...docked, resources: { ...docked.resources, water: 0.3 } };
+    expect(ANSWERS.night(dry).lines).toEqual([
+      "STEPHANE BOIT 0.6 L, RESTE 0.0 L.",
+      "LES BATTERIES TIENDRAIENT.",
+      "TOUTES LES MACHINES SONT AU CAMP.",
+    ]);
+    expect(ANSWERS.night(dry).advice.text).toBe("LE CAMP EST PRET POUR LA NUIT.");
+  });
+});

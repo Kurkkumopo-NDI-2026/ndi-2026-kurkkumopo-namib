@@ -25,15 +25,18 @@ const KEYWORDS: readonly (readonly [Intent, readonly string[]])[] = [
   ["why", ["POURQUOI", "PKOI", "EXPLIQUE"]],
   ["help", ["BONJOUR", "SALUT", "AIDE", "HELP", "SOMMAIRE", "GUIDE", "MENU", "COUCOU"]],
   ["alerts", ["ALERTE", "ALERTES", "DANGER", "RISQUE", "PROBLEME"]],
-  ["status", ["ETAT", "STATUT", "EAU", "TEMP", "TEMPERATURE", "ENERGIE", "SANTE", "HYDRATATION", "BATTERIE"]],
+  ["status", ["ETAT", "STATUT", "EAU", "TEMP", "TEMPERATURE", "SANTE", "HYDRATATION"]],
   ["weather", ["METEO", "TEMPS", "VENT", "CHALEUR", "CHAUD", "SABLE"]],
   ["checklist", ["CHECK", "CHECKLIST", "LISTE", "OBJECTIF", "OBJECTIFS", "MISSION"]],
   ["robots", ["ROBOT", "ROBOTS", "MULE", "QRX16", "CH2019", "DRONE", "ECLAIREUR", "SCOUT"]],
+  ["energy", ["ENERGIE", "BATTERIE", "SOLAIRE", "EOLIEN", "EOLIENNE", "COURANT", "WATT", "WATTS", "ELECTRICITE"]],
+  ["night", ["NUIT", "SOIR", "NOCTURNE"]],
 ];
 
 const HELP = [
   "BONJOUR. DEMANDE-MOI :",
-  "ETAT, METEO, CHECK-LIST, ALERTES, ROBOTS,",
+  "ETAT, METEO, CHECK-LIST, ALERTES,",
+  "ROBOTS, ENERGIE, NUIT,",
   "OU POURQUOI APRES UN CONSEIL.",
 ];
 

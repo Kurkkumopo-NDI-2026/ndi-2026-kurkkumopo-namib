@@ -1,11 +1,20 @@
-import { DRONE_RETURN_BATTERY, HEAT_LIMIT } from "../game/machines";
-import { powerBalance } from "../game/power";
-import type { CrisisKind, DeviceId, MissionState } from "../game/state";
-import { isCooled } from "../game/survival";
+import { DRONE_RETURN_BATTERY, HEAT_LIMIT, NIGHT_DRAIN } from "../game/machines";
+import { NIGHT_HOURS, nightShedding, powerBalance } from "../game/power";
+import {
+  type CrisisKind,
+  DAY_END,
+  DEVICE_IDS,
+  type DeviceId,
+  ENERGY_CAPACITY,
+  type MissionState,
+} from "../game/state";
+import { isCooled, NIGHT_WATER } from "../game/survival";
 import { STORM_WIND, weatherOf } from "../game/weather";
 import { formatClock } from "../view/hud";
 import {
   type Advice,
+  drainWhy,
+  energyAdvice,
   feverish,
   HEAT_RULE,
   machineAdvice,
@@ -19,7 +28,7 @@ import {
 } from "./advice";
 
 /** Subjects on which MIRA gives advice, that "pourquoi" can explain afterwards. */
-export type Topic = "status" | "weather" | "checklist" | "alerts" | "robots";
+export type Topic = "status" | "weather" | "checklist" | "alerts" | "robots" | "energy" | "night";
 
 /** What MIRA says on a subject: facts first, then one piece of advice. */
 export interface Answer {
@@ -169,6 +178,71 @@ function robots(mission: MissionState): Answer {
   };
 }
 
+function energyTopicAdvice(mission: MissionState): Advice {
+  const { production, consumption, net } = powerBalance(mission);
+  if (net >= 0) {
+    return {
+      text: "SURPLUS : RECHARGE LES MACHINES AU CAMP.",
+      why: [`PRODUCTION ${production} W POUR ${consumption} W :`, `LE STOCK MONTE, JUSQU'A ${ENERGY_CAPACITY} KWH.`],
+    };
+  }
+  return energyAdvice(mission) ?? { text: "SURVEILLE LE STOCK.", why: drainWhy(mission) };
+}
+
+function energy(mission: MissionState): Answer {
+  const { solar, wind, generator, consumption, net } = powerBalance(mission);
+  const running = generator > 0 ? `, GROUPE ELECTROGENE ${generator} W` : "";
+  const standby = DEVICE_IDS.filter((id) => mission.devices[id].standby);
+  const shed = nightShedding(mission);
+  return {
+    lines: [
+      `SOLAIRE ${solar} W, EOLIEN ${wind} W${running}.`,
+      `CONSOMMATION ${consumption} W, ${balance(net)}.`,
+      ...(standby.length > 0 ? [`EN VEILLE : ${deviceLabels(mission, standby)}.`] : []),
+      shed.length > 0 ? `LA NUIT, JE COUPERAIS ${deviceLabels(mission, shed)}.` : "LA NUIT PASSERAIT SANS COUPURE.",
+    ],
+    advice: energyTopicAdvice(mission),
+  };
+}
+
+function nightAdvice(mission: MissionState, shed: readonly DeviceId[], out: string): Advice {
+  if (shed.length > 0) {
+    const { consumption } = powerBalance(mission);
+    return {
+      text: `COUPE TOI-MEME AVANT ${formatClock(DAY_END)}.`,
+      why: [
+        `${NIGHT_HOURS} H SANS SOLEIL A ${consumption} W DEMANDENT`,
+        `PLUS QUE LES ${mission.resources.energy.toFixed(1)} KWH EN STOCK.`,
+        "JE COUPE ALORS LE MOINS UTILE D'ABORD.",
+      ],
+    };
+  }
+  if (out !== "") {
+    return {
+      text: `RENTRE ${out} AVANT ${formatClock(DAY_END)}.`,
+      why: [`DEHORS, UNE MACHINE PERD ${NIGHT_DRAIN} % LA NUIT.`, "AU CAMP, SA RECHARGE LA REMPLIT SI ELLE TOURNE."],
+    };
+  }
+  return { text: "LE CAMP EST PRET POUR LA NUIT.", why: ["LES BATTERIES TIENNENT,", "LES MACHINES SONT AU CAMP."] };
+}
+
+function night(mission: MissionState): Answer {
+  const shed = nightShedding(mission);
+  const out = machineList(mission)
+    .filter((machine) => machine.deployed)
+    .map((machine) => machine.label)
+    .join(", ");
+  const water = Math.max(0, mission.resources.water - NIGHT_WATER);
+  return {
+    lines: [
+      `STEPHANE BOIT ${NIGHT_WATER} L, RESTE ${water.toFixed(1)} L.`,
+      shed.length > 0 ? `JE COUPERAIS : ${deviceLabels(mission, shed)}.` : "LES BATTERIES TIENDRAIENT.",
+      out === "" ? "TOUTES LES MACHINES SONT AU CAMP." : `PERDRAIENT ${NIGHT_DRAIN} % DEHORS : ${out}.`,
+    ],
+    advice: nightAdvice(mission, shed, out),
+  };
+}
+
 /** What MIRA answers on each subject, from the mission as it stands. */
 export const ANSWERS: Readonly<Record<Topic, (mission: MissionState) => Answer>> = {
   status,
@@ -176,4 +250,6 @@ export const ANSWERS: Readonly<Record<Topic, (mission: MissionState) => Answer>>
   checklist,
   alerts,
   robots,
+  energy,
+  night,
 };
