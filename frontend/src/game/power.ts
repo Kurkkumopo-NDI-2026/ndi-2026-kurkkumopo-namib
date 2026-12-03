@@ -3,9 +3,8 @@ import { DAY_MINUTES, weatherOf } from "./weather";
 
 /** Output of the solar panels when the sun is highest, in watts. */
 export const SOLAR_PEAK_WATTS = 2200;
-/** The panels see the sun from 06:00 to 19:00. */
-const SUNRISE = 6 * 60;
-const SUNSET = 19 * 60;
+/** Share of their output that panels covered with sand still give. */
+export const SANDED_SHARE = 0.6;
 /** Output of the wind turbines for each km/h of wind, in watts. */
 export const WIND_WATTS_PER_KMH = 25;
 /** Output of the backup generator while it runs, in watts. */
@@ -38,11 +37,10 @@ export interface PowerBalance {
 }
 
 function solarWatts(state: MissionState): number {
-  const minute = state.minute % DAY_MINUTES;
-  if (state.camp.panelsFolded || minute <= SUNRISE || minute >= SUNSET) {
+  if (state.camp.panelsFolded) {
     return 0;
   }
-  return Math.round(SOLAR_PEAK_WATTS * Math.sin((Math.PI * (minute - SUNRISE)) / (SUNSET - SUNRISE)));
+  return Math.round(SOLAR_PEAK_WATTS * weatherOf(state).sunlight * (state.camp.panelsSanded ? SANDED_SHARE : 1));
 }
 
 function windWatts(state: MissionState): number {

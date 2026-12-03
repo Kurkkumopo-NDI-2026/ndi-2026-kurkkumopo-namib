@@ -8,6 +8,7 @@ import {
   RESTORE_CLIMATE_KWH,
   RESTORE_KWH,
   runPower,
+  SANDED_SHARE,
   SHED_ORDER,
   SOLAR_PEAK_WATTS,
   WIND_WATTS_PER_KMH,
@@ -58,9 +59,15 @@ describe("powerBalance", () => {
   it("follows the sun over the day", () => {
     expect(powerBalance(camp(5 * 60)).solar).toBe(0);
     expect(powerBalance(camp(8 * 60)).solar).toBeLessThan(powerBalance(camp(NOON)).solar);
-    expect(powerBalance(camp(NOON + 30)).solar).toBe(SOLAR_PEAK_WATTS);
-    expect(powerBalance(camp(19 * 60)).solar).toBe(0);
+    expect(powerBalance(camp(NOON + 45)).solar).toBe(SOLAR_PEAK_WATTS);
+    expect(powerBalance(camp(19 * 60 + 30)).solar).toBe(0);
     expect(powerBalance(camp(24 * 60 + NOON)).solar).toBe(powerBalance(camp(NOON)).solar);
+  });
+
+  it("loses most of the sun in a sandstorm and part of it on sanded panels", () => {
+    const clear = powerBalance(camp(NOON)).solar;
+    expect(powerBalance({ ...camp(NOON), storm: { day: 1, until: NOON + 90 } }).solar).toBeLessThan(clear / 5);
+    expect(powerBalance(camp(NOON, { panelsSanded: true })).solar).toBe(Math.round(clear * SANDED_SHARE));
   });
 
   it("gets nothing from folded panels", () => {
