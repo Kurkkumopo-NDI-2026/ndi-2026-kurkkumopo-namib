@@ -15,6 +15,17 @@ export const SCREEN_NAMES = [
 export type ScreenName = (typeof SCREEN_NAMES)[number];
 export type ToolScreen = Exclude<ScreenName, "Screen_Drone">;
 
+/** The monitors that show the mission as it stands. */
+export const LIVE_SCREENS = [
+  "Screen_Checklist",
+  "Screen_Metrics",
+  "Screen_Alerts",
+  "Screen_Aux_1",
+  "Screen_Aux_2",
+] as const satisfies readonly ToolScreen[];
+
+export type LiveScreen = (typeof LIVE_SCREENS)[number];
+
 /** Short name of each monitor, shown when the player aims at it. */
 export const SCREEN_LABELS: Readonly<Record<ScreenName, string>> = {
   Screen_Drone: "Vue drone",
