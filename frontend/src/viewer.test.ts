@@ -389,3 +389,56 @@ describe("working the switchboard", () => {
     expect(orders).toHaveLength(1);
   });
 });
+
+describe("choosing on the Alerts screen", () => {
+  const storm = {
+    ...mission,
+    crises: [
+      {
+        id: 7,
+        kind: "sandstorm" as const,
+        title: "Tempête de sable",
+        options: [
+          { label: "Rappeler les robots", cost: "Objectif du jour en retard" },
+          { label: "Continuer", cost: "Robots exposés" },
+        ],
+        secondsLeft: 30,
+      },
+    ],
+  };
+
+  /** The Alerts screen open in full view, the drone TV out of the way. */
+  function setupAlerts() {
+    const models = fakeModels();
+    models.get("cockpit")?.getObjectByName("Mount_Drone")?.position.set(0, 5, -3);
+    models.get("cockpit")?.getObjectByName("Mount_Alerts")?.position.set(0, 1.25, -3);
+    const fake = setup(models);
+    fake.viewer.render(0, storm);
+    fake.viewer.click(0, 0);
+    return fake;
+  }
+
+  it("picks an option of the open crisis by its rank", () => {
+    const { viewer, orders } = setupAlerts();
+    expect(viewer.render(5, storm).focused).toBe("Screen_Alerts");
+    expect(viewer.type("2")).toBe(true);
+    expect(orders).toEqual([{ type: "choose", crisis: 7, option: 1 }]);
+  });
+
+  it("leaves alone the keys past the last option and the other keys", () => {
+    const { viewer, orders } = setupAlerts();
+    viewer.render(5, storm);
+    expect(viewer.type("3")).toBe(false);
+    expect(viewer.type("a")).toBe(false);
+    expect(orders).toEqual([]);
+  });
+
+  it("takes no key without an open crisis, nor before the screen fills the view", () => {
+    const { viewer, orders } = setupAlerts();
+    viewer.render(0.1, storm);
+    expect(viewer.type("1")).toBe(false);
+    viewer.render(5, mission);
+    expect(viewer.type("1")).toBe(false);
+    expect(orders).toEqual([]);
+  });
+});

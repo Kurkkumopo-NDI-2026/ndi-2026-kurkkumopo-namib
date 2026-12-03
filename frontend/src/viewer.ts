@@ -43,6 +43,8 @@ const FEED_WIDTH = 768;
 const FEED_HEIGHT = 576;
 /** Resting head tilt, so that the monitor wall fills the view. */
 const HOME_PITCH = 0.1;
+/** Keys that pick an option of the open crisis on the Alerts screen, by rank. */
+const OPTION_KEYS = ["1", "2", "3"];
 
 /** The part of the WebGL renderer the viewer draws with. */
 export interface Renderer {
@@ -91,7 +93,10 @@ export interface Viewer {
   click(x: number, y: number): void;
   /** Goes back to the seat. */
   leave(): void;
-  /** A key typed on the keyboard, by its `KeyboardEvent.key`. False when the monitor in view has no use for it. */
+  /**
+   * A key typed on the keyboard, by its `KeyboardEvent.key`. False when the monitor in view has no use for it.
+   * The Minitel takes text; the Alerts screen takes 1 to 3 to pick an option of the oldest open crisis.
+   */
   type(key: string): boolean;
 }
 
@@ -178,6 +183,16 @@ export function createViewer(
     }
   };
 
+  const choose = (key: string): boolean => {
+    const crisis = shown?.crises[0];
+    const option = OPTION_KEYS.indexOf(key);
+    if (!crisis || option < 0 || option >= crisis.options.length) {
+      return false;
+    }
+    dispatch({ type: "choose", crisis: crisis.id, option });
+    return true;
+  };
+
   placeEye(null);
 
   return {
@@ -205,7 +220,13 @@ export function createViewer(
       focus = moveFocus(focus, null, now);
     },
     type(key) {
-      return focus.to === "Screen_Minitel" && isSettled(focus, now) && minitel.press(key, now, minute);
+      if (!isSettled(focus, now)) {
+        return false;
+      }
+      if (focus.to === "Screen_Alerts") {
+        return choose(key);
+      }
+      return focus.to === "Screen_Minitel" && minitel.press(key, now, minute);
     },
     resize(newWidth, newHeight) {
       width = newWidth;
