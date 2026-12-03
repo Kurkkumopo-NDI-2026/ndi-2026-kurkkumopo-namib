@@ -2,10 +2,14 @@ import { describe, expect, it } from "vitest";
 import { type MissionState, startMission } from "./state";
 import { HEAT_STROKE } from "./survival";
 import {
+  countdownPace,
   heedOrder,
+  MIRA_HASTE,
   noteReaction,
   REACTIONS_KEPT,
   runVigilance,
+  TAKEOVER_NOTICE,
+  takeOver,
   VIGILANCE_LABELS,
   vigilanceLevel,
   vigilanceScore,
@@ -99,5 +103,22 @@ describe("heedOrder", () => {
   it("leaves the mission as it is when the explorer was not idle", () => {
     const fresh = startMission(1);
     expect(heedOrder(fresh)).toBe(fresh);
+  });
+});
+
+describe("takeOver and countdownPace", () => {
+  const takeover = { crisis: 1, title: "Tempête", option: "Tout mettre à l'abri", level: "tired" as const };
+
+  it("keeps the crisis MIRA closed in the explorer's place, until the next one is closed", () => {
+    const taken = takeOver(startMission(1), takeover);
+    expect(taken.vigilance.takeover).toEqual(takeover);
+    expect(noteReaction(taken, 3, 30).vigilance.takeover).toBeNull();
+    expect(TAKEOVER_NOTICE).toBe("MIRA a décidé à votre place");
+  });
+
+  it("hurries the countdown only for an unresponsive explorer", () => {
+    expect(countdownPace("alert")).toBe(1);
+    expect(countdownPace("tired")).toBe(1);
+    expect(countdownPace("unresponsive")).toBe(MIRA_HASTE);
   });
 });

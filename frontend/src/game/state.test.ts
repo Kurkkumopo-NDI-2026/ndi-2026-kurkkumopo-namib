@@ -58,7 +58,7 @@ describe("startMission", () => {
   });
 
   it("starts with nothing noted of the vigilance of the explorer", () => {
-    expect(startMission(1).vigilance).toEqual({ reactions: [], idleSeconds: 0 });
+    expect(startMission(1).vigilance).toEqual({ reactions: [], idleSeconds: 0, takeover: null });
   });
 
   it("keeps the seed it was given", () => {

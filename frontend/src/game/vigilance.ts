@@ -1,4 +1,4 @@
-import type { MissionState, VigilanceLevel } from "./state";
+import type { MissionState, Takeover, VigilanceLevel } from "./state";
 import { BODY_TEMPERATURE, HEAT_STROKE } from "./survival";
 
 /** Crises remembered to judge how promptly the explorer reacts: the last three. */
@@ -43,10 +43,29 @@ function ramp(value: number, from: number, to: number): number {
   return Math.min(1, Math.max(0, (value - from) / (to - from)));
 }
 
-/** Notes how long a crisis took to close, out of the seconds there were, keeping the last few. */
+/** How much faster the countdown runs for an unresponsive explorer: MIRA decides after 10 s of 30. */
+export const MIRA_HASTE = 3;
+
+/** What a screen tells the explorer once MIRA closed a crisis in his place. */
+export const TAKEOVER_NOTICE = "MIRA a décidé à votre place";
+
+/**
+ * Notes how long a crisis took to close, out of the seconds there were, keeping the last few.
+ * Whoever closed it, a takeover of MIRA noted before is about an older crisis: it is cleared.
+ */
 export function noteReaction(state: MissionState, seconds: number, allowed: number): MissionState {
   const reactions = [...state.vigilance.reactions, { seconds, allowed }].slice(-REACTIONS_KEPT);
-  return { ...state, vigilance: { ...state.vigilance, reactions } };
+  return { ...state, vigilance: { ...state.vigilance, reactions, takeover: null } };
+}
+
+/** Real seconds the countdown of a crisis runs for each real second, at a level of vigilance. */
+export function countdownPace(level: VigilanceLevel): number {
+  return level === "unresponsive" ? MIRA_HASTE : 1;
+}
+
+/** Keeps that MIRA closed a crisis in the explorer's place, so that a screen can tell him. */
+export function takeOver(state: MissionState, takeover: Takeover): MissionState {
+  return { ...state, vigilance: { ...state.vigilance, takeover } };
 }
 
 /** Any order from the cockpit shows the explorer is active: his idle time starts again from zero. */
