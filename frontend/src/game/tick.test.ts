@@ -57,6 +57,14 @@ describe("tick", () => {
     expect(tick(startMission(1), DAY).machines.scout.battery).toBeLessThan(100);
   });
 
+  it("runs the energy of the camp", () => {
+    expect(tick(startMission(1), 60).resources.energy).toBeLessThan(startMission(1).resources.energy);
+  });
+
+  it("sheds devices when the night is more than the batteries can carry", () => {
+    expect(tick(startMission(1), DAY).shed.length).toBeGreaterThan(0);
+  });
+
   it("leaves the seed alone", () => {
     expect(tick(startMission(2019), DAY).seed).toBe(2019);
   });
