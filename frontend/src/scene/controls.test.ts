@@ -112,9 +112,9 @@ it("paints a dark word in the middle of a light plate", () => {
   const calls: string[] = [];
   const pen = {
     fillRect: (...rect: number[]) => calls.push(`rect ${rect.join(",")}`),
-    fillText: (word: string, x: number, y: number) => calls.push(`text ${word} ${x},${y}`),
+    fillText: (word: string, x: number, y: number, most: number) => calls.push(`text ${word} ${x},${y} within ${most}`),
   } as unknown as PlatePen;
   paintPlate(pen, "LABO");
-  expect(calls).toEqual(["rect 0,0,256,64", "text LABO 128,32"]);
-  expect(pen).toMatchObject({ fillStyle: "#15181a", textAlign: "center", textBaseline: "middle" });
+  expect(calls).toEqual(["rect 0,0,512,144", "text LABO 256,72 within 480"]);
+  expect(pen).toMatchObject({ fillStyle: "#0b0d0e", textAlign: "center", textBaseline: "middle" });
 });

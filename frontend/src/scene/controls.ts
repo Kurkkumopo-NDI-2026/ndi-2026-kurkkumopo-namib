@@ -39,7 +39,10 @@ const BUTTON_GLOW = 0.55;
 /** Lamps sit behind the control, plates in front of it. */
 const LAMP_Z = -0.05;
 const PLATE_Z = 0.05;
-const PLATE = { width: 0.088, depth: 0.022, pixels: 256 } as const;
+/** A plate is as wide as the closest controls allow, and painted large enough to stay sharp from the seat. */
+const PLATE = { width: 0.108, depth: 0.03, pixels: 512, height: 144 } as const;
+/** Plates are read at a low angle: this keeps their text from smearing. */
+const PLATE_ANISOTROPY = 8;
 
 const LAMP_COLOURS: Readonly<Record<Lamp, number>> = { green: 0x35ff6a, amber: 0xffa21f, red: 0xff2a2a, off: 0x000000 };
 
@@ -105,21 +108,22 @@ export type PlatePen = Pen & Pick<CanvasRenderingContext2D, "textAlign">;
 
 /** Paints the short word of a control on a plate. */
 export function paintPlate(pen: PlatePen, word: string): void {
-  pen.fillStyle = "#cfc8b4";
-  pen.fillRect(0, 0, PLATE.pixels, PLATE.pixels / 4);
-  pen.fillStyle = "#15181a";
-  pen.font = "bold 38px monospace";
+  pen.fillStyle = "#f4efdc";
+  pen.fillRect(0, 0, PLATE.pixels, PLATE.height);
+  pen.fillStyle = "#0b0d0e";
+  pen.font = "bold 72px sans-serif";
   pen.textAlign = "center";
   pen.textBaseline = "middle";
-  pen.fillText(word, PLATE.pixels / 2, PLATE.pixels / 8);
+  pen.fillText(word, PLATE.pixels / 2, PLATE.height / 2, PLATE.pixels - 32);
 }
 
 function plate(word: string, canvas: HTMLCanvasElement): Mesh {
   canvas.width = PLATE.pixels;
-  canvas.height = PLATE.pixels / 4;
+  canvas.height = PLATE.height;
   paintPlate(penOf(canvas) as PlatePen, word);
   const texture = new CanvasTexture(canvas);
   texture.colorSpace = SRGBColorSpace;
+  texture.anisotropy = PLATE_ANISOTROPY;
   const mesh = new Mesh(new PlaneGeometry(PLATE.width, PLATE.depth), new MeshBasicMaterial({ map: texture }));
   mesh.rotation.x = -Math.PI / 2;
   mesh.position.set(0, 0.001, PLATE_Z);
