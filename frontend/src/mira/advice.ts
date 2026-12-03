@@ -75,11 +75,11 @@ function explorerAdvice(mission: MissionState): Advice | null {
   if (!isCooled(mission) && air > HOT_AIR) {
     return {
       text: "REMETS LA CLIMATISATION.",
-      why: [`AIR ${air} C : AU-DELA DE ${HOT_AIR} C SANS CLIMATISATION,`, "LE CORPS DE STEPHANE CHAUFFE.", body],
+      why: [`AIR ${air} C : AU-DELA DE ${HOT_AIR} C SANS CLIMATISATION,`, "TON CORPS CHAUFFE.", body],
     };
   }
   if (feverish(mission)) {
-    return { text: "GARDE STEPHANE AU FRAIS.", why: [body] };
+    return { text: "RESTE AU FRAIS.", why: [body] };
   }
   if (thirsty(mission)) {
     const water = mission.resources.water.toFixed(1);

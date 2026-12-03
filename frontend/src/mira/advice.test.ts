@@ -41,7 +41,7 @@ describe("urgentAdvice", () => {
 
   it("then watches a fever and the water", () => {
     const fever = { ...MISSION, explorer: { hydration: 100, temperature: HEAT_STROKE - 0.5 } };
-    expect(urgentAdvice(fever).text).toBe("GARDE STEPHANE AU FRAIS.");
+    expect(urgentAdvice(fever).text).toBe("RESTE AU FRAIS.");
     const dry = { ...MISSION, resources: { ...MISSION.resources, water: 1.24 } };
     expect(text(urgentAdvice(dry))).toContain("ECONOMISE L'EAU. IL RESTE 1.2 L, UNE NUIT EN BOIT 0.6 L.");
   });

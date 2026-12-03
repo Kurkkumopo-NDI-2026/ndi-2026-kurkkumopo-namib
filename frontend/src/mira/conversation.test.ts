@@ -86,7 +86,7 @@ describe("a conversation", () => {
     expect(screenLines(state, LATER)).toEqual(["> AIDE", "", "> _"]);
     const done = screenLines(state, LATER + 10);
     expect(done[0]).toBe("> AIDE");
-    expect(done[1]).toBe("MIRA> BONJOUR. DEMANDE-MOI :");
+    expect(done[1]).toBe("MIRA> BONJOUR STEPHANE. DEMANDE-MOI :");
     expect(done.every((line) => line.length <= COLUMNS)).toBe(true);
   });
 

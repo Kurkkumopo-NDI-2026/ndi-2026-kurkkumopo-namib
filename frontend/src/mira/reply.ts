@@ -34,7 +34,7 @@ const KEYWORDS: readonly (readonly [Intent, readonly string[]])[] = [
 ];
 
 const HELP = [
-  "BONJOUR. DEMANDE-MOI :",
+  "BONJOUR STEPHANE. DEMANDE-MOI :",
   "ETAT, METEO, CHECK-LIST, ALERTES,",
   "ROBOTS, ENERGIE, NUIT,",
   "OU POURQUOI APRES UN CONSEIL.",

@@ -185,7 +185,7 @@ describe("energy", () => {
 describe("night", () => {
   it("tells what the night would cost as things stand", () => {
     expect(ANSWERS.night(MISSION).lines).toEqual([
-      "STEPHANE BOIT 0.6 L, RESTE 11.4 L.",
+      "TU BOIS 0.6 L, RESTE 11.4 L.",
       "JE COUPERAIS : Labo, Recharge drones, Recharge robots, Mur d'écrans.",
       "PERDRAIENT 25 % DEHORS : Éclaireur CH2019, Drone 1.",
     ]);
@@ -204,7 +204,7 @@ describe("night", () => {
     const docked = withMachine(withMachine(quiet(MISSION), "scout", { deployed: false }), "drone1", { deployed: false });
     const dry = { ...docked, resources: { ...docked.resources, water: 0.3 } };
     expect(ANSWERS.night(dry).lines).toEqual([
-      "STEPHANE BOIT 0.6 L, RESTE 0.0 L.",
+      "TU BOIS 0.6 L, RESTE 0.0 L.",
       "LES BATTERIES TIENDRAIENT.",
       "TOUTES LES MACHINES SONT AU CAMP.",
     ]);

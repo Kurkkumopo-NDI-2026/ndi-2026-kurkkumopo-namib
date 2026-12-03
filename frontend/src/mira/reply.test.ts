@@ -34,7 +34,7 @@ describe("reply", () => {
     expect(answer("meteo", { mission: { ...MISSION, minute: 14 * 60 }, topic: null })).toContain("14:00 AIR 47 C");
     expect(answer("check-list")).toContain("CARTOGRAPHIER LA DUNE 7 AU DRONE.");
     expect(answer("la batterie du camp")).toContain("SOLAIRE 0 W, EOLIEN 225 W.");
-    expect(answer("et cette nuit ?")).toContain("STEPHANE BOIT 0.6 L, RESTE 11.4 L.");
+    expect(answer("et cette nuit ?")).toContain("TU BOIS 0.6 L, RESTE 11.4 L.");
     expect(answer("des alertes ?")).toContain("RIEN A SIGNALER.");
     expect(answer("et les robots")).toContain("ECLAIREUR CH2019 : 100 %, DEHORS, OK.");
   });

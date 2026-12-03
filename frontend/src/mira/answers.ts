@@ -150,7 +150,7 @@ function alertLines(mission: MissionState): string[] {
     ...flag(camp.panelsSanded, "PANNEAUX ENSABLES."),
     ...flag(camp.panelsFolded && !mission.storm, "PANNEAUX REPLIES SANS TEMPETE."),
     ...flag(thirsty(mission), `EAU BASSE : ${resources.water.toFixed(1)} L.`),
-    ...flag(feverish(mission), `STEPHANE A ${explorer.temperature.toFixed(1)} C.`),
+    ...flag(feverish(mission), `TON CORPS EST A ${explorer.temperature.toFixed(1)} C.`),
   ];
 }
 
@@ -235,7 +235,7 @@ function night(mission: MissionState): Answer {
   const water = Math.max(0, mission.resources.water - NIGHT_WATER);
   return {
     lines: [
-      `STEPHANE BOIT ${NIGHT_WATER} L, RESTE ${water.toFixed(1)} L.`,
+      `TU BOIS ${NIGHT_WATER} L, RESTE ${water.toFixed(1)} L.`,
       shed.length > 0 ? `JE COUPERAIS : ${deviceLabels(mission, shed)}.` : "LES BATTERIES TIENDRAIENT.",
       out === "" ? "TOUTES LES MACHINES SONT AU CAMP." : `PERDRAIENT ${NIGHT_DRAIN} % DEHORS : ${out}.`,
     ],
