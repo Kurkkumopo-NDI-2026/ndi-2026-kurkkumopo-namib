@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { PAGE_SIZE, paintPage, type Pen, SCREEN_NAMES, SCREEN_PAGES } from "./screens";
+import { createPageTexture, PAGE_SIZE, paintPage, type Pen, SCREEN_NAMES, SCREEN_PAGES } from "./screens";
 
 interface Stroke {
   readonly text: string;
@@ -63,5 +63,24 @@ describe("paintPage", () => {
     const ys = texts.map((stroke) => stroke.y);
     expect([...ys].sort((a, b) => a - b)).toEqual(ys);
     expect(ys.at(-1)).toBeLessThan(PAGE_SIZE.height);
+  });
+});
+
+describe("createPageTexture", () => {
+  function fakeCanvas(pen: Pen | null): HTMLCanvasElement {
+    return { width: 0, height: 0, getContext: () => pen } as unknown as HTMLCanvasElement;
+  }
+
+  it("paints the page on a canvas of the tube size", () => {
+    const { pen, texts } = fakePen();
+    const canvas = fakeCanvas(pen);
+    const texture = createPageTexture(SCREEN_PAGES.Screen_Metrics, canvas);
+    expect(texture.image).toBe(canvas);
+    expect([canvas.width, canvas.height]).toEqual([PAGE_SIZE.width, PAGE_SIZE.height]);
+    expect(texts[0].text).toBe(SCREEN_PAGES.Screen_Metrics.title);
+  });
+
+  it("fails clearly when the browser cannot draw", () => {
+    expect(() => createPageTexture(SCREEN_PAGES.Screen_Alerts, fakeCanvas(null))).toThrow("not available");
   });
 });

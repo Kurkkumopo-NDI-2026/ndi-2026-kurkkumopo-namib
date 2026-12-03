@@ -1,3 +1,5 @@
+import { CanvasTexture, SRGBColorSpace } from "three";
+
 /** The glass of each monitor in the cockpit model, by node name. */
 export const SCREEN_NAMES = [
   "Screen_Drone",
@@ -131,4 +133,18 @@ export function paintPage(pen: Pen, page: ScreenPage): void {
     pen.fillText(line, MARGIN, MARGIN + (index + 2) * LINE_HEIGHT);
   });
   pen.fillText(page.keys, MARGIN, PAGE_SIZE.height - MARGIN - LINE_HEIGHT);
+}
+
+/** Paints a page on a canvas and wraps it as a picture for a monitor. */
+export function createPageTexture(page: ScreenPage, canvas: HTMLCanvasElement): CanvasTexture {
+  canvas.width = PAGE_SIZE.width;
+  canvas.height = PAGE_SIZE.height;
+  const pen = canvas.getContext("2d");
+  if (!pen) {
+    throw new Error("Canvas 2D drawing is not available");
+  }
+  paintPage(pen, page);
+  const texture = new CanvasTexture(canvas);
+  texture.colorSpace = SRGBColorSpace;
+  return texture;
 }
