@@ -43,9 +43,14 @@ document.addEventListener("pointerlockchange", () => {
     viewer.leave();
   }
 });
-const BACK_KEYS = new Set(["Space", "Escape"]);
+/** Tab goes back from the Minitel, where Space types a space. */
+const BACK_KEYS = new Set(["Space", "Escape", "Tab"]);
 document.addEventListener("keydown", (event) => {
-  if (BACK_KEYS.has(event.code)) {
+  // AltGr reports Ctrl and Alt together: it types characters, it is no shortcut.
+  const shortcut = event.metaKey || (event.ctrlKey && !event.altKey);
+  if (!shortcut && viewer.type(event.key)) {
+    event.preventDefault();
+  } else if (BACK_KEYS.has(event.code)) {
     event.preventDefault();
     viewer.leave();
   }
@@ -63,6 +68,7 @@ const frame = (milliseconds: number): void => {
   const view = viewer.render(seconds);
   document.body.style.setProperty("--glitch", view.glitch.toFixed(3));
   document.body.classList.toggle("focused", view.focused !== null);
+  document.body.classList.toggle("typing", view.focused === "Screen_Minitel");
   aim.textContent = view.aimed ? SCREEN_LABELS[view.aimed] : "";
   const texts = hudReadouts(missionMinute(seconds));
   for (const [field, element] of readouts) {
