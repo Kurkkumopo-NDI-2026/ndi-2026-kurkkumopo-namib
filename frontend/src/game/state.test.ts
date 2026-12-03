@@ -22,7 +22,7 @@ describe("startMission", () => {
       expect(devices[id].watts).toBeGreaterThan(0);
     }
     for (const id of MACHINE_IDS) {
-      expect(machines[id]).toMatchObject({ battery: 100, status: "ok" });
+      expect(machines[id]).toMatchObject({ battery: 100, status: "ok", overheat: 0 });
     }
   });
 
