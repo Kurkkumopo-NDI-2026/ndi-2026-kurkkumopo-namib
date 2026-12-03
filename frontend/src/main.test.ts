@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import type { MissionState } from "./game/state";
 import { MODEL_NAMES } from "./scene/assets";
 
 interface FakeEvent {
@@ -321,4 +322,23 @@ it("shows the end screen with the outcome and the score once the mission is over
   expect(readouts.get("#ending")).toMatchObject({ hidden: false });
   expect(readouts.get('[data-ending="title"]')?.textContent).toBe("Mission accomplie");
   expect(readouts.get('[data-ending="score"]')?.textContent).toMatch(/^Score \d+$/);
+});
+
+it("stops the clock on the sandstorm of the demo, and lets its countdown run out in real time", async () => {
+  const { frames } = fakePage();
+  await import("./main");
+  const shown = () => viewer.render.mock.lastCall?.[1] as MissionState;
+
+  frames[0](1000);
+  frames[1](270000);
+  frames[2](390000);
+  expect(shown()).toMatchObject({ day: 2, minute: 700, crises: [{ kind: "sandstorm", secondsLeft: 30 }] });
+
+  frames[3](400000);
+  expect(shown()).toMatchObject({ minute: 700, crises: [{ secondsLeft: 20 }] });
+
+  frames[4](425000);
+  expect(shown().crises).toEqual([]);
+  expect(shown().storm).toEqual({ day: 2, until: 790 });
+  expect(shown().minute).toBeGreaterThan(700);
 });

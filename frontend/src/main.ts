@@ -1,6 +1,7 @@
 import "./style.css";
 import { WebGLRenderer } from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
+import { runCountdown } from "./game/decisions";
 import { MISSION_MINUTES_PER_SECOND, startMission } from "./game/state";
 import { tick } from "./game/tick";
 import { MODEL_NAMES, modelUrl } from "./scene/assets";
@@ -75,6 +76,7 @@ const ending = document.querySelector<HTMLElement>("#ending")!;
 const endingLines = ENDING_FIELDS.map((field) => [field, document.querySelector(`[data-ending="${field}"]`)!] as const);
 const frame = (milliseconds: number): void => {
   const seconds = milliseconds / 1000;
+  mission = runCountdown(mission, seconds - missionSeconds);
   mission = tick(mission, (seconds - missionSeconds) * MISSION_MINUTES_PER_SECOND);
   missionSeconds = seconds;
   const view = viewer.render(seconds, mission);
