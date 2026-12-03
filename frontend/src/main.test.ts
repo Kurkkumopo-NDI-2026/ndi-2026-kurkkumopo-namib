@@ -125,6 +125,19 @@ it("carries out the orders given from the cockpit on the mission", async () => {
   expect(viewer.render).toHaveBeenCalledWith(1, expect.objectContaining({ devices: asleep }));
 });
 
+it("counts the real seconds since the last order on each frame", async () => {
+  const { frames } = fakePage();
+  await import("./main");
+  const shown = () => viewer.render.mock.lastCall?.[1] as MissionState;
+
+  frames[0](40000);
+  expect(shown().vigilance.idleSeconds).toBe(40);
+  const dispatch = createViewer.mock.calls[0][3] as (command: unknown) => void;
+  dispatch({ type: "generator", on: true });
+  frames[1](45000);
+  expect(shown().vigilance.idleSeconds).toBe(5);
+});
+
 it("caps the pixel ratio and fits the view to the window", async () => {
   const { fire } = fakePage();
   await import("./main");

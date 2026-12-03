@@ -9,6 +9,7 @@ import {
   type MachineStatus,
   type MissionState,
 } from "./state";
+import { noteReaction } from "./vigilance";
 
 type Effect = (state: MissionState) => MissionState;
 
@@ -118,16 +119,20 @@ export function openCrisis(state: MissionState, kind: CrisisKind): MissionState 
   return { ...state, crisesOpened: id, crises: [...state.crises, crisis] };
 }
 
-/** Closes a crisis with one of its options, and carries out what follows. Unknown ones change nothing. */
+/**
+ * Closes a crisis with one of its options, notes how long it took, and carries out what follows.
+ * Unknown ones change nothing.
+ */
 export function decide(state: MissionState, crisisId: number, option: number): MissionState {
   const crisis = state.crises.find(({ id }) => id === crisisId);
-  const dilemma = crisis && DILEMMAS[crisis.kind];
-  const choice = dilemma?.choices[option];
-  if (!dilemma || !choice) {
+  const choice = crisis && DILEMMAS[crisis.kind].choices[option];
+  if (!crisis || !choice) {
     return state;
   }
-  const closed = { ...state, crises: state.crises.filter(({ id }) => id !== crisisId) };
-  return dilemma.then(choice.apply(closed));
+  const { seconds, then } = DILEMMAS[crisis.kind];
+  const noted = noteReaction(state, seconds - crisis.secondsLeft, seconds);
+  const closed = { ...noted, crises: state.crises.filter(({ id }) => id !== crisisId) };
+  return then(choice.apply(closed));
 }
 
 /**

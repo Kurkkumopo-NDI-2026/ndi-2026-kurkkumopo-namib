@@ -91,6 +91,11 @@ describe("decide", () => {
     expect(decide(stormAt(2019), 1, CARRY_ON).seed).not.toBe(2019);
   });
 
+  it("notes how many seconds the decision took out of the seconds allowed", () => {
+    const state = decide(runCountdown(stormAt(1), 4.5), 1, SAFE);
+    expect(state.vigilance.reactions).toEqual([{ seconds: 4.5, allowed: 30 }]);
+  });
+
   it("changes nothing for an unknown crisis or option", () => {
     const state = stormAt(1);
     expect(decide(state, 9, SAFE)).toBe(state);
@@ -108,7 +113,13 @@ describe("runCountdown", () => {
   it("takes the last option, the one that does nothing, when time is up", () => {
     const state = runCountdown(stormAt(2019), 31);
     expect(state.crises).toEqual([]);
-    expect(state).toEqual(decide(stormAt(2019), 1, CARRY_ON));
+    const late = stormAt(2019);
+    const timedOut = { ...late, crises: late.crises.map((crisis) => ({ ...crisis, secondsLeft: 0 })) };
+    expect(state).toEqual(decide(timedOut, 1, CARRY_ON));
+  });
+
+  it("notes a countdown that ran out as a reaction that took all its seconds", () => {
+    expect(runCountdown(stormAt(1), 31).vigilance.reactions).toEqual([{ seconds: 30, allowed: 30 }]);
   });
 
   it("only closes the crises whose time is up", () => {

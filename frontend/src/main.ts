@@ -5,6 +5,7 @@ import { applyCommand, type Command } from "./game/commands";
 import { runCountdown } from "./game/decisions";
 import { MISSION_MINUTES_PER_SECOND, startMission } from "./game/state";
 import { tick } from "./game/tick";
+import { runVigilance } from "./game/vigilance";
 import { MODEL_NAMES, modelUrl } from "./scene/assets";
 import { ENDING_FIELDS, endingTexts } from "./view/ending";
 import { HUD_FIELDS, hudReadouts } from "./view/hud";
@@ -80,6 +81,7 @@ const ending = document.querySelector<HTMLElement>("#ending")!;
 const endingLines = ENDING_FIELDS.map((field) => [field, document.querySelector(`[data-ending="${field}"]`)!] as const);
 const frame = (milliseconds: number): void => {
   const seconds = milliseconds / 1000;
+  mission = runVigilance(mission, seconds - missionSeconds);
   mission = runCountdown(mission, seconds - missionSeconds);
   mission = tick(mission, (seconds - missionSeconds) * MISSION_MINUTES_PER_SECOND);
   missionSeconds = seconds;

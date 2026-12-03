@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { applyCommand } from "./commands";
 import { openCrisis } from "./decisions";
 import { type Machine, type MachineId, type MissionState, startMission } from "./state";
+import { runVigilance } from "./vigilance";
 
 function withMachine(id: MachineId, change: Partial<Machine>): MissionState {
   const start = startMission(1);
@@ -83,6 +84,12 @@ describe("applyCommand", () => {
     expect(chosen.crises).toEqual([]);
     expect(chosen.machines.scout.deployed).toBe(false);
     expect(chosen.storm).not.toBeNull();
+  });
+
+  it("takes every order as a sign of activity, even one that changes nothing", () => {
+    const idle = runVigilance(startMission(1), 120);
+    expect(applyCommand(idle, { type: "generator", on: true }).vigilance.idleSeconds).toBe(0);
+    expect(applyCommand(idle, { type: "repair", machine: "scout" }).vigilance.idleSeconds).toBe(0);
   });
 
   it("ignores orders once the mission is over", () => {
