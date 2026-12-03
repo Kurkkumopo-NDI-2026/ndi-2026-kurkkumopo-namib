@@ -22,17 +22,24 @@ window.addEventListener("resize", fit);
 fit();
 
 const isLooking = (): boolean => document.pointerLockElement === canvas;
+/** Set once the pointer has been taken: from then on, a click without it only takes it back. */
+let hasLooked = false;
 canvas.addEventListener("click", (event) => {
   if (isLooking()) {
     viewer.click(0, 0);
-  } else {
-    viewer.click((event.clientX / window.innerWidth) * 2 - 1, 1 - (event.clientY / window.innerHeight) * 2);
-    canvas.requestPointerLock();
+    return;
   }
+  if (!hasLooked) {
+    viewer.click((event.clientX / window.innerWidth) * 2 - 1, 1 - (event.clientY / window.innerHeight) * 2);
+  }
+  // Refused right after Escape until the next click, which tries again.
+  Promise.resolve(canvas.requestPointerLock()).catch(() => undefined);
 });
 document.addEventListener("pointerlockchange", () => {
   document.body.classList.toggle("looking", isLooking());
-  if (!isLooking()) {
+  if (isLooking()) {
+    hasLooked = true;
+  } else {
     viewer.leave();
   }
 });

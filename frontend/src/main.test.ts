@@ -155,6 +155,33 @@ it("goes back to the seat when the pointer is released", async () => {
   expect(viewer.leave).toHaveBeenCalledOnce();
 });
 
+it("only takes the pointer back on the click after it was released, so as not to open a monitor", async () => {
+  const { canvas, page, fire } = fakePage();
+  await import("./main");
+
+  page.pointerLockElement = canvas;
+  fire("pointerlockchange");
+  page.pointerLockElement = null;
+  fire("pointerlockchange");
+  expect(viewer.leave).toHaveBeenCalledOnce();
+  fire("click", 960, 180);
+  expect(viewer.click).not.toHaveBeenCalled();
+  expect(canvas.requestPointerLock).toHaveBeenCalledOnce();
+});
+
+it("catches a refused pointer, and asks again on the next click", async () => {
+  const { canvas, fire } = fakePage();
+  const refusal = Promise.reject(new DOMException("exited the lock", "SecurityError"));
+  const caught = vi.spyOn(refusal, "catch");
+  canvas.requestPointerLock.mockReturnValueOnce(refusal);
+  await import("./main");
+
+  fire("click");
+  expect(caught).toHaveBeenCalledOnce();
+  fire("click");
+  expect(canvas.requestPointerLock).toHaveBeenCalledTimes(2);
+});
+
 it("goes back to the seat on Space, a key the browser leaves to the page", async () => {
   const { press, preventDefault } = fakePage();
   await import("./main");
