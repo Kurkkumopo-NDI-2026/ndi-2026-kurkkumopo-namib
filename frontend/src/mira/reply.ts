@@ -1,4 +1,5 @@
-import { formatClock, weatherAt } from "../view/hud";
+import { weatherAt } from "../game/weather";
+import { formatClock } from "../view/hud";
 
 /** Subjects on which MIRA gives advice, that "pourquoi" can explain afterwards. */
 export type Topic = "status" | "weather" | "checklist" | "alerts" | "robots";
