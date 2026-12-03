@@ -33,6 +33,8 @@ const SWITCH_THROW = 0.45;
 const LEVER_THROW = 0.6;
 const BUTTON_TOP = 0.01;
 const BUTTON_PRESS = 0.007;
+/** A push button lights up while engaged: a machine out, the generator running. */
+const BUTTON_GLOW = 0.55;
 
 /** Lamps sit behind the control, plates in front of it. */
 const LAMP_Z = -0.05;
@@ -71,18 +73,21 @@ const BUILD_MOVING: Readonly<Record<ControlKind, () => Object3D>> = {
   },
   brake: () => handle(box(0.014, 0.08, 0.014, red), box(0.06, 0.016, 0.016, red, 0.08)),
   button: () => {
-    const top = new Mesh(new CylinderGeometry(0.018, 0.018, 0.014, 16), cap);
+    const top = new Mesh(new CylinderGeometry(0.018, 0.018, 0.014, 16), cap.clone());
     top.position.y = BUTTON_TOP;
     return top;
   },
 };
 
-/** How each kind of control stands for an amount from 0 (off) to 1 (on): up, pulled, pushed in. */
+/** How each kind of control stands for an amount from 0 (off) to 1 (on): up, pulled, pushed in and lit. */
 const POSES: Readonly<Record<ControlKind, (moving: Object3D, amount: number) => void>> = {
   switch: (moving, amount) => moving.rotation.set(SWITCH_THROW * (1 - 2 * amount), 0, 0),
   lever: (moving, amount) => moving.rotation.set(LEVER_THROW * (1 - 2 * amount), 0, 0),
   brake: (moving, amount) => moving.rotation.set(LEVER_THROW * (2 * amount - 1), 0, 0),
-  button: (moving, amount) => moving.position.setY(BUTTON_TOP - BUTTON_PRESS * amount),
+  button: (moving, amount) => {
+    moving.position.setY(BUTTON_TOP - BUTTON_PRESS * amount);
+    ((moving as Mesh).material as MeshStandardMaterial).emissive.setScalar(BUTTON_GLOW * amount);
+  },
 };
 
 const BEZEL_DEPTH: Readonly<Record<ControlKind, number>> = { switch: 0.05, lever: 0.07, brake: 0.07, button: 0.045 };

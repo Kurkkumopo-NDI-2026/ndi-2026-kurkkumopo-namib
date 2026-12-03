@@ -62,8 +62,11 @@ describe("showing the mission", () => {
     expect(lab.lamp()).toBe(0x35ff6a);
     expect(control(board, "Control_panels").moving.rotation.x).toBeCloseTo(-0.6);
     expect(control(board, "Control_turbines").moving.rotation.x).toBeCloseTo(-0.6);
+    const glow = (name: string) => ((control(board, name).moving as Mesh).material as MeshStandardMaterial).emissive;
     expect(control(board, "Control_scout").moving.position.y).toBeCloseTo(0.003);
+    expect(glow("Control_scout").r).toBeCloseTo(0.55);
     expect(control(board, "Control_mule").moving.position.y).toBeCloseTo(0.01);
+    expect(glow("Control_mule").r).toBe(0);
     expect(control(board, "Control_generator").lamp()).toBe(0);
   });
 
