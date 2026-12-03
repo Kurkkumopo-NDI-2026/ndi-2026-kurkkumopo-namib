@@ -52,8 +52,8 @@ describe("urgentAdvice", () => {
     expect(advice.text).toContain("DEMARRE LE GROUPE");
     expect(advice.why).toEqual([
       "DEFICIT 2375 W, 1.0 KWH EN STOCK :",
-      "VIDE DANS 0.4 H.",
-      "PUIS MIRA COUPE, Labo D'ABORD.",
+      "VIDE DANS 0.4 H AU RYTHME ACTUEL.",
+      "PUIS JE COUPE, Labo D'ABORD.",
     ]);
   });
 
@@ -73,7 +73,7 @@ describe("energyAdvice", () => {
   it("names the next device MIRA would cut", () => {
     const lab = { ...MISSION.devices.lab, standby: true };
     const low = { ...MISSION, devices: { ...MISSION.devices, lab }, resources: { ...MISSION.resources, energy: 0 } };
-    expect(energyAdvice(low)?.why.at(-1)).toBe("PUIS MIRA COUPE, Recharge drones D'ABORD.");
+    expect(energyAdvice(low)?.why.at(-1)).toBe("PUIS JE COUPE, Recharge drones D'ABORD.");
   });
 });
 
@@ -113,7 +113,7 @@ describe("objectiveAdvice", () => {
     expect(objectiveAdvice(report).text).toBe("LAISSE LE TRAVAIL AVANCER.");
     const antenna = { ...MISSION.devices.antenna, standby: true };
     expect(text(objectiveAdvice({ ...report, devices: { ...MISSION.devices, antenna } }))).toContain(
-      "ALLUME L'ANTENNE. Envoyer le rapport au QG : 0 %. IL N'AVANCE QU'AVEC L'ANTENNE ALLUMEE.",
+      "ALLUME L'ANTENNE. OBJECTIF FAIT A 0 %. IL N'AVANCE QU'AVEC L'ANTENNE ALLUMEE.",
     );
     const flat = { ...report, resources: { ...MISSION.resources, energy: 0 } };
     expect(objectiveAdvice(flat).text).toBe("ALLUME L'ANTENNE.");

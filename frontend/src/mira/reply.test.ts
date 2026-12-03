@@ -32,7 +32,7 @@ describe("reply", () => {
     expect(answer("quel est mon état ?")).toContain("EAU 12.0 L, HYDRATATION 100 %.");
     expect(answer("météo")).toContain("05:00 AIR 21 C, SOL 22 C.");
     expect(answer("meteo", { mission: { ...MISSION, minute: 14 * 60 }, topic: null })).toContain("14:00 AIR 47 C");
-    expect(answer("check-list")).toContain("JOUR 1 : CARTOGRAPHIER LA DUNE 7 AU DRONE.");
+    expect(answer("check-list")).toContain("CARTOGRAPHIER LA DUNE 7 AU DRONE.");
     expect(answer("des alertes ?")).toContain("RIEN A SIGNALER.");
     expect(answer("et les robots")).toContain("ECLAIREUR CH2019 : 100 %, DEHORS, OK.");
   });

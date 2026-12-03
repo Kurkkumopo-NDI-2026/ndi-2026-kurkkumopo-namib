@@ -1,5 +1,4 @@
 import { DRONE_RETURN_BATTERY, HEAT_LIMIT } from "../game/machines";
-import { score } from "../game/mission";
 import { powerBalance } from "../game/power";
 import type { CrisisKind, DeviceId, MissionState } from "../game/state";
 import { isCooled } from "../game/survival";
@@ -30,10 +29,14 @@ export interface Answer {
 
 /** Above this many alerts, the last ones are only counted. */
 const MAX_ALERTS = 4;
-const KIND_TEXT: Readonly<Record<CrisisKind, string>> = { sandstorm: "TEMPETE DE SABLE" };
+const KIND_TEXT: Readonly<Record<CrisisKind, string>> = { sandstorm: "TEMPETE" };
 
-function sure(probability: number): string {
-  return `SURE A ${Math.round(probability * 100)} %`;
+function reliable(probability: number): string {
+  return `FIABLE A ${Math.round(probability * 100)} %`;
+}
+
+function balance(net: number): string {
+  return `${net < 0 ? "DEFICIT" : "SURPLUS"} ${Math.abs(net)} W`;
 }
 
 function deviceLabels(mission: MissionState, ids: readonly DeviceId[]): string {
@@ -48,7 +51,7 @@ function status(mission: MissionState): Answer {
     lines: [
       `EAU ${water.toFixed(1)} L, HYDRATATION ${Math.round(hydration)} %.`,
       `CORPS ${temperature.toFixed(1)} C, COCKPIT ${isCooled(mission) ? "" : "NON "}CLIMATISE.`,
-      `STOCK ${energy.toFixed(1)} KWH, ${net < 0 ? "DEFICIT" : "SURPLUS"} ${Math.abs(net)} W.`,
+      `ENERGIE ${energy.toFixed(1)} KWH, ${balance(net)}.`,
     ],
     advice: urgentAdvice(mission),
   };
@@ -59,7 +62,7 @@ function weatherAdvice(mission: MissionState): Advice {
   const forecast = mission.forecasts[0];
   if (mission.storm) {
     return {
-      text: `GARDE LES MACHINES AU CAMP JUSQU'A ${formatClock(mission.storm.until)}.`,
+      text: `TOUT AU CAMP JUSQU'A ${formatClock(mission.storm.until)}.`,
       why: [
         `VENT ${STORM_WIND} KM/H : LES DRONES RESTENT AU SOL,`,
         "LES EOLIENNES NON FREINEES CASSENT,",
@@ -72,7 +75,7 @@ function weatherAdvice(mission: MissionState): Advice {
     return {
       text: `PREPARE LE CAMP AVANT ${at}.`,
       why: [
-        `${KIND_TEXT[forecast.kind]} A ${at}, ${sure(forecast.probability)}.`,
+        `${KIND_TEXT[forecast.kind]} A ${at}, ${reliable(forecast.probability)}.`,
         "REPLIE LES PANNEAUX, FREINE LES EOLIENNES,",
         "RENTRE LES ROBOTS : LE SABLE LES ABIME.",
       ],
@@ -82,23 +85,23 @@ function weatherAdvice(mission: MissionState): Advice {
     return { text: "GARDE LES ROBOTS AU CAMP.", why: [`AIR ${air} C.`, ...HEAT_RULE] };
   }
   return {
-    text: "FAIS TRAVAILLER LES ROBOTS AU FRAIS.",
+    text: "SORS LES ROBOTS AU FRAIS.",
     why: [`AIR ${air} C, SOUS LES ${HEAT_LIMIT} C`, "OU LEURS MOTEURS SURCHAUFFENT."],
   };
 }
 
 function weather(mission: MissionState): Answer {
   const { air, ground, wind, humidity, sunlight } = weatherOf(mission);
-  const storm = mission.storm ? [`TEMPETE DE SABLE JUSQU'A ${formatClock(mission.storm.until)}.`] : [];
+  const storm = mission.storm ? `TEMPETE JUSQU'A ${formatClock(mission.storm.until)}` : "PAS DE TEMPETE";
   const forecasts = mission.forecasts.map(
-    ({ kind, minute, probability }) => `${KIND_TEXT[kind]} PREVUE A ${formatClock(minute)}, ${sure(probability)}.`,
+    ({ kind, minute, probability }) => `${KIND_TEXT[kind]} PREVUE A ${formatClock(minute)}, ${reliable(probability)}.`,
   );
-  const announced = [...storm, ...forecasts];
   return {
     lines: [
       `${formatClock(mission.minute)} AIR ${air} C, SOL ${ground} C.`,
-      `VENT ${wind} KM/H, HUMIDITE ${humidity} %, SOLEIL ${Math.round(sunlight * 100)} %.`,
-      ...(announced.length > 0 ? announced : ["AUCUNE TEMPETE ANNONCEE."]),
+      `VENT ${wind} KM/H, HUMIDITE ${humidity} %.`,
+      `SOLEIL ${Math.round(sunlight * 100)} %, ${storm}.`,
+      ...forecasts,
     ],
     advice: weatherAdvice(mission),
   };
@@ -106,17 +109,17 @@ function weather(mission: MissionState): Answer {
 
 function checklist(mission: MissionState): Answer {
   const done = mission.objectives.filter((objective) => objective.done).length;
-  const tally = `OBJECTIFS ATTEINTS : ${done} SUR ${mission.objectives.length}. SCORE ${score(mission)}.`;
+  const tally = `OBJECTIFS ATTEINTS : ${done} SUR ${mission.objectives.length}.`;
   const today = todayObjective(mission);
   if (!today) {
     return { lines: ["AUCUN OBJECTIF AUJOURD'HUI.", tally], advice: objectiveAdvice(mission) };
   }
   const need = needOf(today, mission);
-  const progress = `FAIT A ${Math.round(today.progress * 100)} %.`;
+  const progress = `FAIT A ${Math.round(today.progress * 100)} %`;
   return {
     lines: [
-      `JOUR ${today.day} : ${today.label}.`,
-      today.done ? `${progress} ATTEINT.` : `${progress} IL FAUT ${need.what}.`,
+      `${today.label}.`,
+      today.done ? `${progress}, ATTEINT.` : `${progress}, IL FAUT ${need.what}.`,
       tally,
     ],
     advice: objectiveAdvice(mission),
@@ -129,7 +132,7 @@ function alertLines(mission: MissionState): string[] {
   const flag = (on: boolean, text: string): string[] => (on ? [text] : []);
   return [
     ...mission.crises.map((crisis) => `${crisis.title} : ${Math.ceil(crisis.secondsLeft)} S.`),
-    ...flag(mission.shed.length > 0, `MIRA A COUPE : ${deviceLabels(mission, mission.shed)}.`),
+    ...flag(mission.shed.length > 0, `J'AI COUPE : ${deviceLabels(mission, mission.shed)}.`),
     ...machines.filter((machine) => machine.status !== "ok").map((m) => `${m.label} ${STATUS_TEXT[m.status]}.`),
     ...machines
       .filter((machine) => machine.battery < DRONE_RETURN_BATTERY)

@@ -50,7 +50,10 @@ export function drainWhy(mission: MissionState): string[] {
   const { net } = powerBalance(mission);
   const { energy } = mission.resources;
   const hours = (energy * 1000) / -net;
-  return [`DEFICIT ${Math.round(-net)} W, ${energy.toFixed(1)} KWH EN STOCK :`, `VIDE DANS ${hours.toFixed(1)} H.`];
+  return [
+    `DEFICIT ${Math.round(-net)} W, ${energy.toFixed(1)} KWH EN STOCK :`,
+    `VIDE DANS ${hours.toFixed(1)} H AU RYTHME ACTUEL.`,
+  ];
 }
 
 function crisisAdvice(mission: MissionState): Advice | null {
@@ -62,7 +65,7 @@ function crisisAdvice(mission: MissionState): Advice | null {
   const fallback = crisis.options[crisis.options.length - 1];
   return {
     text: `DECIDE : ${crisis.title}, ${seconds} S.`,
-    why: [`SANS CHOIX DANS ${seconds} S, MIRA PREND :`, `${fallback.label}.`, `${fallback.cost}.`],
+    why: [`SANS CHOIX DANS ${seconds} S, JE PRENDS :`, `${fallback.label}.`, `${fallback.cost}.`],
   };
 }
 
@@ -96,8 +99,8 @@ export function energyAdvice(mission: MissionState): Advice | null {
   }
   const next = SHED_ORDER.filter((id) => !mission.devices[id].standby)[0];
   return {
-    text: "METS UN APPAREIL EN VEILLE OU DEMARRE LE GROUPE.",
-    why: [...drainWhy(mission), `PUIS MIRA COUPE, ${mission.devices[next].label} D'ABORD.`],
+    text: "METS UN APPAREIL EN VEILLE OU DEMARRE LE GROUPE ELECTROGENE.",
+    why: [...drainWhy(mission), `PUIS JE COUPE, ${mission.devices[next].label} D'ABORD.`],
   };
 }
 
@@ -173,7 +176,7 @@ export function objectiveAdvice(mission: MissionState): Advice {
     return { text: "RIEN DE PLUS AUJOURD'HUI.", why };
   }
   const need = needOf(today, mission);
-  const progress = `${today.label} : ${Math.round(today.progress * 100)} %.`;
+  const progress = `OBJECTIF FAIT A ${Math.round(today.progress * 100)} %.`;
   if (need.met) {
     return { text: "LAISSE LE TRAVAIL AVANCER.", why: [progress, `IL AVANCE TANT QU'IL Y A ${need.what}.`] };
   }

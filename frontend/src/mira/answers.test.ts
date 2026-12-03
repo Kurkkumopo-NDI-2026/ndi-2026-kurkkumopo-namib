@@ -25,7 +25,7 @@ describe("status", () => {
     expect(ANSWERS.status(MISSION).lines).toEqual([
       "EAU 12.0 L, HYDRATATION 100 %.",
       "CORPS 37.0 C, COCKPIT CLIMATISE.",
-      "STOCK 8.0 KWH, DEFICIT 2375 W.",
+      "ENERGIE 8.0 KWH, DEFICIT 2375 W.",
     ]);
   });
 
@@ -42,17 +42,17 @@ describe("weather", () => {
   it("reads the sky at the mission clock, with no storm announced", () => {
     expect(ANSWERS.weather(MISSION).lines).toEqual([
       "05:00 AIR 21 C, SOL 22 C.",
-      "VENT 9 KM/H, HUMIDITE 30 %, SOLEIL 0 %.",
-      "AUCUNE TEMPETE ANNONCEE.",
+      "VENT 9 KM/H, HUMIDITE 30 %.",
+      "SOLEIL 0 %, PAS DE TEMPETE.",
     ]);
-    expect(ANSWERS.weather(MISSION).advice.text).toBe("FAIS TRAVAILLER LES ROBOTS AU FRAIS.");
+    expect(ANSWERS.weather(MISSION).advice.text).toBe("SORS LES ROBOTS AU FRAIS.");
     expect(ANSWERS.weather({ ...MISSION, minute: AFTERNOON }).advice.text).toBe("GARDE LES ROBOTS AU CAMP.");
   });
 
   it("gives the forecasts with their hour and how sure they are", () => {
     const forecast = { kind: "sandstorm" as const, day: 1, minute: 15 * 60 + 20, probability: 0.7 };
     const mission = { ...MISSION, minute: 13 * 60 + 30, forecasts: [forecast] };
-    expect(said("weather", mission)).toContain("TEMPETE DE SABLE PREVUE A 15:20, SURE A 70 %.");
+    expect(said("weather", mission)).toContain("TEMPETE PREVUE A 15:20, FIABLE A 70 %.");
     expect(said("weather", mission)).toContain("PREPARE LE CAMP AVANT 15:20.");
     expect(why("weather", mission)).toContain("REPLIE LES PANNEAUX");
   });
@@ -60,8 +60,8 @@ describe("weather", () => {
   it("tells a storm in progress and until when", () => {
     const mission = { ...MISSION, minute: 15 * 60, storm: { day: 1, until: 15 * 60 + STORM_MINUTES } };
     expect(said("weather", mission)).toContain(`VENT ${STORM_WIND} KM/H`);
-    expect(said("weather", mission)).toContain("TEMPETE DE SABLE JUSQU'A 16:30.");
-    expect(said("weather", mission)).toContain("GARDE LES MACHINES AU CAMP JUSQU'A 16:30.");
+    expect(said("weather", mission)).toContain("SOLEIL 9 %, TEMPETE JUSQU'A 16:30.");
+    expect(said("weather", mission)).toContain("TOUT AU CAMP JUSQU'A 16:30.");
     expect(why("weather", mission)).toContain("LES EOLIENNES NON FREINEES CASSENT");
   });
 });
@@ -70,16 +70,16 @@ describe("checklist", () => {
   it("gives the objective of the day, what it needs, and the tally", () => {
     const docked = withMachine(MISSION, "drone1", { deployed: false });
     expect(ANSWERS.checklist(docked).lines).toEqual([
-      "JOUR 1 : Cartographier la dune 7 au drone.",
-      "FAIT A 0 %. IL FAUT Drone 1 OU Drone 2 DEHORS.",
-      "OBJECTIFS ATTEINTS : 0 SUR 4. SCORE 479.",
+      "Cartographier la dune 7 au drone.",
+      "FAIT A 0 %, IL FAUT Drone 1 OU Drone 2 DEHORS.",
+      "OBJECTIFS ATTEINTS : 0 SUR 4.",
     ]);
   });
 
   it("ticks off a done objective, and copes with a day without one", () => {
     const objectives = MISSION.objectives.map((objective) => ({ ...objective, done: objective.day === 1, progress: 1 }));
     const text = said("checklist", { ...MISSION, objectives });
-    expect(text).toContain("FAIT A 100 %. ATTEINT. OBJECTIFS ATTEINTS : 1 SUR 4.");
+    expect(text).toContain("FAIT A 100 %, ATTEINT. OBJECTIFS ATTEINTS : 1 SUR 4.");
     expect(said("checklist", { ...MISSION, day: 5 })).toContain("AUCUN OBJECTIF AUJOURD'HUI.");
   });
 });
@@ -95,7 +95,7 @@ describe("alerts", () => {
     const crisis = openCrisis(broken, "sandstorm");
     const text = said("alerts", crisis);
     expect(text).toContain("Tempête de sable sur le camp : 30 S.");
-    expect(text).toContain("MIRA A COUPE : Labo.");
+    expect(text).toContain("J'AI COUPE : Labo.");
     expect(text).toContain("Mule QrX16 EN PANNE.");
     expect(text).toContain("Drone 2 : BATTERIE 10 %.");
     expect(text).toContain("DECIDE :");
