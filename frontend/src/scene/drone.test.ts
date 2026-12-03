@@ -12,14 +12,14 @@ describe("flyDrone", () => {
   it("stays high above the camp, at a constant distance", () => {
     for (const seconds of [0, 12, 77, 300]) {
       const { x, y, z } = droneAt(seconds).position;
-      expect(Math.hypot(x, z)).toBeCloseTo(46);
-      expect(y).toBeGreaterThan(33);
-      expect(y).toBeLessThan(35);
+      expect(Math.hypot(x, z)).toBeCloseTo(36);
+      expect(y).toBeGreaterThan(29);
+      expect(y).toBeLessThan(31);
     }
   });
 
   it("circles around the camp over time", () => {
-    expect(droneAt(0).position.distanceTo(droneAt(20).position)).toBeGreaterThan(20);
+    expect(droneAt(0).position.distanceTo(droneAt(20).position)).toBeGreaterThan(15);
   });
 
   it("keeps the camp in the middle of the picture", () => {

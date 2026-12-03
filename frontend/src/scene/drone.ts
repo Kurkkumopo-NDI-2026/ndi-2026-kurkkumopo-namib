@@ -1,8 +1,8 @@
 import { type PerspectiveCamera } from "three";
 
-const ORBIT_RADIUS = 46;
+const ORBIT_RADIUS = 36;
 const ORBIT_SPEED = 0.05;
-const ALTITUDE = 34;
+const ALTITUDE = 30;
 
 /** Flies the camera drone in a slow circle above the camp, never perfectly steady. */
 export function flyDrone(camera: PerspectiveCamera, seconds: number): void {
