@@ -20,10 +20,10 @@ the CRT TV of the monitor wall and the Minitel of the desk (see [CREDITS.md](CRE
 
 | Model | Node | Used for |
 |---|---|---|
-| `cockpit` | `Mount_Drone`, `Mount_Checklist`, `Mount_Metrics`, `Mount_Alerts`, `Mount_Aux_1`, `Mount_Aux_2` | Empties of the TV wall: the viewer sets a copy of `crt-tv` on each, at its origin. |
+| `cockpit` | `Mount_Drone`, `Mount_Checklist`, `Mount_Metrics`, `Mount_Alerts`, `Mount_Aux_1`, `Mount_Aux_2` | Empties of the TV wall: the viewer sets a TV on each, at its origin. `SCREEN_DEVICES` in `frontend/src/scene/cockpit.ts` says which of the three TV models goes where. |
 | `cockpit` | `Mount_Minitel` | Empty on the desk where the viewer sets the `minitel`. |
 | `cockpit` | `Seat_Camera` | Position of the head of the seated player. |
-| `crt-tv`, `minitel` | `Screen` | Glass of the tube, with 0..1 UVs, that receives a live picture. The viewer renames it after its mount: `Mount_Drone` gets `Screen_Drone`. |
+| `crt-tv`, `television-01`, `television-02`, `minitel` | `Screen` | Glass of the tube, with 0..1 UVs, that receives a live picture. The viewer renames it after its mount: `Mount_Drone` gets `Screen_Drone`. |
 | `wind-turbine` | `Rotor` | Spins around its shaft. |
 | `antenna` | `Dish` | Sweeps around the mast. |
 | `weather-mast` | `Anemometer` | Spins. |
@@ -64,6 +64,14 @@ and 10.5 MB for the Minitel. They were prepared in Blender, then exported as abo
    On the TV it is 16 by 12 cells following the curve of the tube, its corners pulled in a little so they stay inside
    the bezel. On the Minitel it is a flat quad of 0.208 m by 0.151 m.
 5. Export to `crt-tv.glb` and `minitel.glb`: 0.15 MB and 0.53 MB.
+
+`television-01` and `television-02` come from Poly Haven (CC0, glTF with 1024 px textures). They already face -Y with
+their origin on the floor, so they only need three steps:
+
+1. Scale them to fill a shelf of the wall, 0.71 m wide and 0.60 m high: 1.18 for Television 01, 1.46 for
+   Television 02. Move them back so that their front stands where the front of `crt-tv` stands.
+2. Add the `Screen` object as above, 16 by 12 cells following the glass, 3 mm in front of it.
+3. Export with the image format set to WebP (quality 75): 0.27 MB and 0.20 MB.
 
 ## Looking at the result
 
