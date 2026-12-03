@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
+import { startMission } from "../game/state";
 import { minitelText, type MiraContext, reply } from "./reply";
 
-const DAWN: MiraContext = { minute: 5 * 60, topic: null };
+const MISSION = startMission(2019);
+const DAWN: MiraContext = { mission: MISSION, topic: null };
 
 function answer(input: string, context: MiraContext = DAWN): string {
   return reply(input, context).lines.join(" ");
@@ -29,8 +31,8 @@ describe("reply", () => {
   it("reads the weather at the mission clock", () => {
     expect(answer("météo")).toContain("05:00 AIR 21 C, SOL 22 C.");
     expect(answer("meteo")).toContain("MARCHE AVANT LA CHALEUR");
-    expect(answer("meteo", { minute: 14 * 60, topic: null })).toContain("14:00 AIR 47 C, SOL 70 C.");
-    expect(answer("meteo", { minute: 14 * 60, topic: null })).toContain("RESTE A L'OMBRE");
+    expect(answer("meteo", { mission: { ...MISSION, minute: 14 * 60 }, topic: null })).toContain("14:00 AIR 47 C, SOL 70 C.");
+    expect(answer("meteo", { mission: { ...MISSION, minute: 14 * 60 }, topic: null })).toContain("RESTE A L'OMBRE");
   });
 
   it("tells what is left to pack", () => {
@@ -60,7 +62,7 @@ describe("reply", () => {
   });
 
   it("says it did not understand and gives examples", () => {
-    const result = reply("blabla", { minute: 300, topic: "robots" });
+    const result = reply("blabla", { mission: MISSION, topic: "robots" });
     expect(result.lines.join(" ")).toContain("PAS COMPRIS");
     expect(result.lines.join(" ")).toContain("ESSAIE");
     expect(result.topic).toBe("robots");
@@ -68,12 +70,12 @@ describe("reply", () => {
 
   it("remembers the subject of the last advice, and keeps it on a greeting", () => {
     expect(reply("meteo", DAWN).topic).toBe("weather");
-    expect(reply("bonjour", { minute: 300, topic: "alerts" }).topic).toBe("alerts");
+    expect(reply("bonjour", { mission: MISSION, topic: "alerts" }).topic).toBe("alerts");
   });
 
   it("explains the last advice on why", () => {
-    expect(answer("pourquoi ?", { minute: 300, topic: "checklist" })).toContain("SANS BALISE");
-    expect(reply("pourquoi", { minute: 300, topic: "status" }).topic).toBe("status");
+    expect(answer("pourquoi ?", { mission: MISSION, topic: "checklist" })).toContain("SANS BALISE");
+    expect(reply("pourquoi", { mission: MISSION, topic: "status" }).topic).toBe("status");
   });
 
   it("has nothing to explain before any advice", () => {
@@ -82,7 +84,7 @@ describe("reply", () => {
 
   it("explains every kind of advice", () => {
     const topics = ["status", "weather", "checklist", "alerts", "robots"] as const;
-    const reasons = topics.map((topic) => answer("pourquoi", { minute: 300, topic }));
+    const reasons = topics.map((topic) => answer("pourquoi", { mission: MISSION, topic }));
     expect(new Set(reasons).size).toBe(topics.length);
   });
 });

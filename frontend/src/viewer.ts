@@ -9,7 +9,7 @@ import {
   WebGLRenderTarget,
 } from "three";
 import type { Command } from "./game/commands";
-import { DAY_START, type MissionState } from "./game/state";
+import { type MissionState, startMission } from "./game/state";
 import { buildCockpitScene, facingPose, findScreen, fitScreens, mountDevices, seatPosition } from "./scene/cockpit";
 import { aimText, bindControl, type ControlSpec } from "./scene/controlLayout";
 import { buildSwitchboard } from "./scene/controls";
@@ -146,7 +146,8 @@ export function createViewer(
   let look: Look = { yaw: 0, pitch: 0 };
   let focus: FocusState = SEATED;
   let now = 0;
-  let minute = DAY_START;
+  /** The mission as last given: what MIRA answers from. */
+  let lastMission = startMission(0);
   /** The mission as last drawn: what the player sees when clicking. */
   let shown: MissionState | null = null;
   let width = 1;
@@ -226,7 +227,7 @@ export function createViewer(
       if (focus.to === "Screen_Alerts") {
         return choose(key);
       }
-      return focus.to === "Screen_Minitel" && minitel.press(key, now, minute);
+      return focus.to === "Screen_Minitel" && minitel.press(key, now, lastMission);
     },
     resize(newWidth, newHeight) {
       width = newWidth;
@@ -238,7 +239,7 @@ export function createViewer(
     },
     render(seconds, mission) {
       now = seconds;
-      minute = mission.minute;
+      lastMission = mission;
       shown = mission;
       const focused = shownTarget(focus, now);
       placeEye(focused);

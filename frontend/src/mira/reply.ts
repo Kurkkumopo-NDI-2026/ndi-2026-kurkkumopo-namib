@@ -1,4 +1,5 @@
-import { weatherAt } from "../game/weather";
+import type { MissionState } from "../game/state";
+import { weatherOf } from "../game/weather";
 import { formatClock } from "../view/hud";
 
 /** Subjects on which MIRA gives advice, that "pourquoi" can explain afterwards. */
@@ -6,8 +7,8 @@ export type Topic = "status" | "weather" | "checklist" | "alerts" | "robots";
 
 /** What MIRA knows of the mission when she answers. */
 export interface MiraContext {
-  /** Minute of the day on the mission clock. */
-  readonly minute: number;
+  /** The mission as it stands. */
+  readonly mission: MissionState;
   /** Subject of the last advice, or `null` before any. */
   readonly topic: Topic | null;
 }
@@ -75,10 +76,10 @@ const REASONS: Readonly<Record<Topic, readonly string[]>> = {
 
 const HOT_AIR = 40;
 
-function weatherLines(minute: number): string[] {
-  const weather = weatherAt(minute);
+function weatherLines(mission: MissionState): string[] {
+  const weather = weatherOf(mission);
   return [
-    `${formatClock(minute)} AIR ${weather.air} C, SOL ${weather.ground} C.`,
+    `${formatClock(mission.minute)} AIR ${weather.air} C, SOL ${weather.ground} C.`,
     `VENT ${weather.wind} KM/H, HYGRO ${weather.humidity} %.`,
     "VENT DE SABLE ATTENDU VERS 16:00.",
     weather.air > HOT_AIR ? "CONSEIL : RESTE A L'OMBRE." : "CONSEIL : MARCHE AVANT LA CHALEUR.",
@@ -129,5 +130,5 @@ export function reply(input: string, context: MiraContext): MiraReply {
   if (intent === "why") {
     return { lines: context.topic ? REASONS[context.topic] : NO_ADVICE, topic: context.topic };
   }
-  return { lines: intent === "weather" ? weatherLines(context.minute) : ANSWERS[intent], topic: intent };
+  return { lines: intent === "weather" ? weatherLines(context.mission) : ANSWERS[intent], topic: intent };
 }

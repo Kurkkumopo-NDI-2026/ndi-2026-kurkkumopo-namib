@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { startMission } from "../game/state";
 import {
   COLUMNS,
   type Conversation,
@@ -11,7 +12,7 @@ import {
   wrap,
 } from "./conversation";
 
-const MORNING = 5 * 60;
+const MORNING = startMission(2019);
 /** A time when the cursor is shown. */
 const LATER = 100;
 
