@@ -6,6 +6,7 @@ describe("heightAt", () => {
     expect(heightAt(0, 0)).toBe(0);
     expect(heightAt(6.5, 2.5)).toBe(0);
     expect(heightAt(-9, 9)).toBe(0);
+    expect(heightAt(19, 5)).toBe(0);
   });
 
   it("raises dunes away from the camp", () => {

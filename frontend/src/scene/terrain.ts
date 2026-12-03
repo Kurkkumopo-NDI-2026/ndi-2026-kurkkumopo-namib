@@ -1,4 +1,4 @@
-const CAMP_RADIUS = 14;
+const CAMP_RADIUS = 24;
 const DUNE_RAMP = 30;
 
 function clamp01(value: number): number {
