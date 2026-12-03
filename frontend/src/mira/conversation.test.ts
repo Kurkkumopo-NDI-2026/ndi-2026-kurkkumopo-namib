@@ -7,6 +7,7 @@ import {
   ROWS,
   screenLines,
   startConversation,
+  tick,
   wrap,
 } from "./conversation";
 
@@ -110,5 +111,41 @@ describe("a conversation", () => {
     expect(lines).toHaveLength(ROWS + 1);
     expect(lines.at(-3)).toContain("CONSEIL : GARDE LA MULE");
     expect(lines.at(-2)).toBe("      SERPENT.");
+  });
+});
+
+describe("the vigilance check", () => {
+  it("asks unprompted whether the explorer is still there", () => {
+    const quiet = tick(startConversation([]), 44);
+    expect(quiet.lines).toHaveLength(0);
+    const asked = tick(quiet, 45);
+    expect(screenLines(asked, 50).join(" ")).toContain("TOUJOURS LA ?");
+    expect(tick(asked, 46)).toBe(asked);
+  });
+
+  it("notes the reaction time of the answer, and plans the next check", () => {
+    const asked = tick(startConversation([]), 45);
+    const answered = sendText(asked, "oui", 50);
+    const text = screenLines(answered, 60).join(" ");
+    expect(text).toMatch(/PRESENCE CONFIRMEE EN 4 S\./);
+    expect(text).toContain("VIGILANCE OK.");
+    expect(answered.check).toBeNull();
+    expect(tick(answered, 229).lines).toHaveLength(answered.lines.length);
+    expect(tick(answered, 230).check).not.toBeNull();
+  });
+
+  it("worries about a slow answer", () => {
+    const asked = tick(startConversation([]), 45);
+    expect(screenLines(sendText(asked, "la", 80), 90).join(" ")).toContain("REPONSE LENTE");
+  });
+
+  it("counts an answer typed before the question is written as immediate", () => {
+    const asked = tick(startConversation([]), 45);
+    expect(screenLines(sendText(asked, "la", 45), 60).join(" ")).toContain("EN 0 S.");
+  });
+
+  it("keeps the subject of the last advice", () => {
+    const asked = tick(sendText(startConversation([]), "meteo", 10), 45);
+    expect(sendText(asked, "oui", 50).topic).toBe("weather");
   });
 });
