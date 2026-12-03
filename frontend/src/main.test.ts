@@ -19,12 +19,12 @@ type Listener = (event: FakeEvent) => void;
 
 const seatedFrame = { glitch: 0, focused: null as string | null, aimed: null as string | null };
 const viewer = {
-  render: vi.fn((_seconds: number) => seatedFrame),
+  render: vi.fn((_seconds: number, _mission: { day: number; minute: number }) => seatedFrame),
   look: vi.fn(),
   resize: vi.fn(),
   click: vi.fn(),
   leave: vi.fn(),
-  type: vi.fn((_key: string, _minute: number) => false),
+  type: vi.fn((_key: string) => false),
 };
 const createViewer = vi.fn((..._args: unknown[]) => viewer);
 const loadAsync = vi.fn(async (url: string) => ({ scene: { url } }));
@@ -215,7 +215,7 @@ it("goes back to the seat on Tab, the way back from the Minitel", async () => {
   await import("./main");
 
   press("Tab", "Tab");
-  expect(viewer.type).toHaveBeenCalledWith("Tab", 300);
+  expect(viewer.type).toHaveBeenCalledWith("Tab");
   expect(viewer.leave).toHaveBeenCalledOnce();
 });
 
@@ -225,7 +225,7 @@ it("types on the Minitel the keys it takes, Space included, without going back",
 
   viewer.type.mockReturnValueOnce(true);
   press("Space", " ");
-  expect(viewer.type).toHaveBeenCalledWith(" ", 300);
+  expect(viewer.type).toHaveBeenCalledWith(" ");
   expect(preventDefault).toHaveBeenCalledOnce();
   expect(viewer.leave).not.toHaveBeenCalled();
 });
@@ -238,7 +238,7 @@ it("leaves the shortcuts of the browser alone, but types with AltGr", async () =
   press("KeyC", "c", { metaKey: true });
   expect(viewer.type).not.toHaveBeenCalled();
   press("Digit0", "@", { ctrlKey: true, altKey: true });
-  expect(viewer.type).toHaveBeenCalledWith("@", 300);
+  expect(viewer.type).toHaveBeenCalledWith("@");
 });
 
 it("ignores the other keys", async () => {
@@ -288,7 +288,7 @@ it("draws every frame and keeps the visor readouts up to date", async () => {
 
   expect(frames).toHaveLength(1);
   frames[0](60000);
-  expect(viewer.render).toHaveBeenCalledWith(60);
+  expect(viewer.render).toHaveBeenCalledWith(60, expect.objectContaining({ day: 1, minute: 500 }));
   expect(readouts.get('[data-hud="day"]')?.textContent).toBe("Jour 1 / 4 · Désert du Namib");
   expect(readouts.get('[data-hud="clock"]')?.textContent).toBe("08:20");
   expect(readouts.get('[data-hud="air"]')?.textContent).toMatch(/^\d+ °C$/);
@@ -296,13 +296,12 @@ it("draws every frame and keeps the visor readouts up to date", async () => {
 });
 
 it("runs the mission clock: a day of watch in four and a half minutes, then the next dawn", async () => {
-  const { frames, readouts, press } = fakePage();
+  const { frames, readouts } = fakePage();
   await import("./main");
 
   frames[0](135000);
   expect(readouts.get('[data-hud="clock"]')?.textContent).toBe("12:30");
-  press("KeyA", "a");
-  expect(viewer.type).toHaveBeenLastCalledWith("a", 750);
+  expect(viewer.render).toHaveBeenLastCalledWith(135, expect.objectContaining({ day: 1, minute: 750 }));
 
   frames[1](270000);
   expect(readouts.get('[data-hud="day"]')?.textContent).toBe("Jour 2 / 4 · Désert du Namib");

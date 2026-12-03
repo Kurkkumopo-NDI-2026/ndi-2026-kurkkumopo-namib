@@ -7,6 +7,7 @@ import {
   Vector2,
   WebGLRenderTarget,
 } from "three";
+import { DAY_START, type MissionState } from "./game/state";
 import { buildCockpitScene, facingPose, findScreen, fitScreens, mountDevices, seatPosition } from "./scene/cockpit";
 import { createCrtMaterial, DRONE_FEED, TOOL_SCREEN, updateCrt } from "./scene/crt";
 import { flyDrone } from "./scene/drone";
@@ -53,8 +54,8 @@ export interface Frame {
 }
 
 export interface Viewer {
-  /** Draws one frame at a time since start, in seconds. */
-  render(seconds: number): Frame;
+  /** Draws one frame at a time since start, in seconds, of the mission as it stands. */
+  render(seconds: number, mission: MissionState): Frame;
   /** Turns the head by a pointer movement, in pixels. Ignored while a monitor fills the view. */
   look(dx: number, dy: number): void;
   resize(width: number, height: number): void;
@@ -65,11 +66,8 @@ export interface Viewer {
   click(x: number, y: number): void;
   /** Goes back to the seat. */
   leave(): void;
-  /**
-   * A key typed on the keyboard, by its `KeyboardEvent.key`, at a minute of the mission clock.
-   * False when the monitor in view has no use for it.
-   */
-  type(key: string, minute: number): boolean;
+  /** A key typed on the keyboard, by its `KeyboardEvent.key`. False when the monitor in view has no use for it. */
+  type(key: string): boolean;
 }
 
 /** The seated view of the command post, with the drone feed live on one TV of the monitor wall. */
@@ -108,6 +106,7 @@ export function createViewer(models: Models, renderer: Renderer, makeCanvas: () 
   let look: Look = { yaw: 0, pitch: 0 };
   let focus: FocusState = SEATED;
   let now = 0;
+  let minute = DAY_START;
   let width = 1;
   let height = 1;
 
@@ -146,7 +145,7 @@ export function createViewer(models: Models, renderer: Renderer, makeCanvas: () 
     leave() {
       focus = moveFocus(focus, null, now);
     },
-    type(key, minute) {
+    type(key) {
       return focus.to === "Screen_Minitel" && isSettled(focus, now) && minitel.press(key, now, minute);
     },
     resize(newWidth, newHeight) {
@@ -157,8 +156,9 @@ export function createViewer(models: Models, renderer: Renderer, makeCanvas: () 
       eye.aspect = width / height;
       eye.updateProjectionMatrix();
     },
-    render(seconds) {
+    render(seconds, mission) {
       now = seconds;
+      minute = mission.minute;
       const focused = shownTarget(focus, now);
       placeEye(focused);
       const seated = focused === null && isSettled(focus, now);

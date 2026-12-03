@@ -55,7 +55,7 @@ const BACK_KEYS = new Set(["Space", "Escape", "Tab"]);
 document.addEventListener("keydown", (event) => {
   // AltGr reports Ctrl and Alt together: it types characters, it is no shortcut.
   const shortcut = event.metaKey || (event.ctrlKey && !event.altKey);
-  if (!shortcut && viewer.type(event.key, mission.minute)) {
+  if (!shortcut && viewer.type(event.key)) {
     event.preventDefault();
   } else if (BACK_KEYS.has(event.code)) {
     event.preventDefault();
@@ -74,7 +74,7 @@ const frame = (milliseconds: number): void => {
   const seconds = milliseconds / 1000;
   mission = tick(mission, (seconds - missionSeconds) * MISSION_MINUTES_PER_SECOND);
   missionSeconds = seconds;
-  const view = viewer.render(seconds);
+  const view = viewer.render(seconds, mission);
   document.body.style.setProperty("--glitch", view.glitch.toFixed(3));
   document.body.classList.toggle("focused", view.focused !== null);
   document.body.classList.toggle("typing", view.focused === "Screen_Minitel");
