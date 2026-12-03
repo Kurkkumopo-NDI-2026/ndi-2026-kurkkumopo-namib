@@ -33,7 +33,8 @@ export const SCREEN_DEVICES: Readonly<Record<ScreenName, ModelName>> = {
 
 export type ScreenMaterials = Readonly<Record<ScreenName, Material>>;
 
-function findNode(model: Object3D, name: string): Object3D {
+/** A node of a model, by name. */
+export function findNode(model: Object3D, name: string): Object3D {
   const node = model.getObjectByName(name);
   if (!node) {
     throw new Error(`Model ${model.name} has no node named ${name}`);

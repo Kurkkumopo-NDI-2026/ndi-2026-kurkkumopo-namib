@@ -64,6 +64,10 @@ const MACHINE_PLATES: Readonly<Record<MachineId, string>> = {
 
 const STATUS_LAMPS: Readonly<Record<MachineStatus, Lamp>> = { ok: "green", degraded: "amber", down: "red" };
 
+/** Each panel has two rows of controls. */
+const BACK_ROW = -0.065;
+const FRONT_ROW = 0.07;
+
 /** Every control of the switchboard: the power switches on the left, energy and machines on the right. */
 export const CONTROLS: readonly ControlSpec[] = [
   ...DEVICE_IDS.map(
@@ -73,13 +77,13 @@ export const CONTROLS: readonly ControlSpec[] = [
       target: { kind: "device", device },
       plate: DEVICE_PLATES[device],
       side: -1,
-      x: (index - 2.5) * 0.095,
-      z: 0,
+      x: ((index % 3) - 1) * 0.15,
+      z: index < 3 ? BACK_ROW : FRONT_ROW,
     }),
   ),
-  { name: "Control_panels", kind: "lever", target: { kind: "panels" }, plate: "SOLAIRE", side: 1, x: -0.17, z: -0.065 },
-  { name: "Control_turbines", kind: "brake", target: { kind: "turbines" }, plate: "ÉOLIENNES", side: 1, x: 0, z: -0.065 },
-  { name: "Control_generator", kind: "button", target: { kind: "generator" }, plate: "GROUPE", side: 1, x: 0.17, z: -0.065 },
+  { name: "Control_panels", kind: "lever", target: { kind: "panels" }, plate: "SOLAIRE", side: 1, x: -0.15, z: BACK_ROW },
+  { name: "Control_turbines", kind: "brake", target: { kind: "turbines" }, plate: "ÉOLIENNES", side: 1, x: 0, z: BACK_ROW },
+  { name: "Control_generator", kind: "button", target: { kind: "generator" }, plate: "GROUPE", side: 1, x: 0.15, z: BACK_ROW },
   ...MACHINE_IDS.map(
     (machine, index): ControlSpec => ({
       name: `Control_${machine}`,
@@ -87,8 +91,8 @@ export const CONTROLS: readonly ControlSpec[] = [
       target: { kind: "machine", machine },
       plate: MACHINE_PLATES[machine],
       side: 1,
-      x: (index - 1.5) * 0.13,
-      z: 0.07,
+      x: (index - 1.5) * 0.115,
+      z: FRONT_ROW,
     }),
   ),
 ];

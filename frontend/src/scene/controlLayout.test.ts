@@ -28,7 +28,7 @@ describe("CONTROLS", () => {
     expect(new Set(CONTROLS.map((control) => control.name)).size).toBe(CONTROLS.length);
     const places = CONTROLS.map((control) => `${control.side} ${control.x.toFixed(3)} ${control.z}`);
     expect(new Set(places).size).toBe(CONTROLS.length);
-    expect(CONTROLS.every((control) => Math.abs(control.x) < 0.27 && Math.abs(control.z) < 0.12)).toBe(true);
+    expect(CONTROLS.every((control) => Math.abs(control.x) < 0.2 && Math.abs(control.z) < 0.12)).toBe(true);
   });
 });
 

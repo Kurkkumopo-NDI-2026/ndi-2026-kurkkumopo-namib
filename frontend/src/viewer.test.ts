@@ -1,4 +1,4 @@
-import { type Camera, type Mesh, type PerspectiveCamera, type Scene, type ShaderMaterial } from "three";
+import { type Camera, type Mesh, type Object3D, type PerspectiveCamera, type Scene, type ShaderMaterial } from "three";
 import { describe, expect, it } from "vitest";
 import { SCREEN_NAMES } from "./scene/screens";
 import { fakeModels } from "./scene/testModels";
@@ -114,6 +114,14 @@ describe("createViewer", () => {
     expect(eye.rotation.y).toBe(LOOK_LIMITS.yaw);
     expect(eye.rotation.x).toBeCloseTo(0.1 - LOOK_LIMITS.pitch);
     expect(eye.position.toArray()).toEqual([0, 1.25, 0]);
+  });
+
+  it("shows the mission on the switchboard of the desk", () => {
+    const { viewer, passes } = setup();
+    const asleep = { ...mission, devices: { ...mission.devices, lab: { ...mission.devices.lab, standby: true } } };
+    viewer.render(0, asleep);
+    const lab = passes[1].scene.getObjectByName("Control_lab") as Object3D;
+    expect(lab.children[2].rotation.x).toBeCloseTo(0.45);
   });
 
   it("resizes the picture with the window", () => {

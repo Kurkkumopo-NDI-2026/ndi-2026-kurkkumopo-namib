@@ -9,6 +9,7 @@ import {
 } from "three";
 import { DAY_START, type MissionState } from "./game/state";
 import { buildCockpitScene, facingPose, findScreen, fitScreens, mountDevices, seatPosition } from "./scene/cockpit";
+import { buildSwitchboard } from "./scene/controls";
 import { createCrtMaterial, DRONE_FEED, TOOL_SCREEN, updateCrt } from "./scene/crt";
 import { flyDrone } from "./scene/drone";
 import { createGlitchPass, setGlitch } from "./scene/glitch";
@@ -93,6 +94,7 @@ export function createViewer(models: Models, renderer: Renderer, makeCanvas: () 
     Screen_Drone: droneScreen,
     ...(Object.fromEntries(tools) as Record<ToolScreen, ShaderMaterial>),
   });
+  const board = buildSwitchboard(cockpit, makeCanvas);
   const room = buildCockpitScene(cockpit);
   const glasses = SCREEN_NAMES.map((name) => findScreen(cockpit, name));
   const seat = seatPosition(cockpit);
@@ -168,6 +170,7 @@ export function createViewer(models: Models, renderer: Renderer, makeCanvas: () 
       flyDrone(drone, seconds);
       spinHolograms(holograms, seconds);
       minitel.update(seconds);
+      board.show(mission, seconds);
       for (const screen of screens) {
         updateCrt(screen, seconds);
       }
