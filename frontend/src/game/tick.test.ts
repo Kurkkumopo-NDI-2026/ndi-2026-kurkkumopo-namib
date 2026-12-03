@@ -65,6 +65,10 @@ describe("tick", () => {
     expect(tick(startMission(1), DAY).shed.length).toBeGreaterThan(0);
   });
 
+  it("lets Stéphane drink as time goes by", () => {
+    expect(tick(startMission(1), 60).resources.water).toBeLessThan(startMission(1).resources.water);
+  });
+
   it("leaves the seed alone", () => {
     expect(tick(startMission(2019), DAY).seed).toBe(2019);
   });
