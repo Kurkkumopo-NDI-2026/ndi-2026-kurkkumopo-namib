@@ -10,7 +10,7 @@ interface FakeEvent {
 }
 type Listener = (event: FakeEvent) => void;
 
-const seatedFrame = { fog: 0, focused: null as string | null, aimed: null as string | null };
+const seatedFrame = { glitch: 0, focused: null as string | null, aimed: null as string | null };
 const viewer = {
   render: vi.fn((_seconds: number) => seatedFrame),
   look: vi.fn(),
@@ -40,20 +40,20 @@ function fakePage() {
   const listeners = new Map<string, Listener>();
   const listen = (type: string, listener: Listener) => listeners.set(type, listener);
   const canvas = { addEventListener: listen, requestPointerLock: vi.fn() };
-  const readouts = new Map<string, { textContent: string; style: { setProperty: typeof setProperty } }>();
+  const readouts = new Map<string, { textContent: string }>();
   const setProperty = vi.fn();
   const toggle = vi.fn();
   const frames: ((milliseconds: number) => void)[] = [];
   const page = {
     pointerLockElement: null as unknown,
-    body: { classList: { toggle } },
+    body: { classList: { toggle }, style: { setProperty } },
     addEventListener: listen,
     createElement: vi.fn((tag: string) => ({ tag })),
     querySelector: (selector: string) => {
       if (selector === "#view") {
         return canvas;
       }
-      const readout = readouts.get(selector) ?? { textContent: "", style: { setProperty } };
+      const readout = readouts.get(selector) ?? { textContent: "" };
       readouts.set(selector, readout);
       return readout;
     },
@@ -142,17 +142,17 @@ it("goes back to the seat when the pointer is released", async () => {
   expect(viewer.leave).toHaveBeenCalledOnce();
 });
 
-it("shows the fog, the focused state and the aimed monitor of each frame", async () => {
+it("shows the glitch, the focused state and the aimed monitor of each frame", async () => {
   const { frames, readouts, toggle, setProperty } = fakePage();
   await import("./main");
 
-  viewer.render.mockReturnValueOnce({ fog: 0.5, focused: null, aimed: "Screen_Minitel" });
+  viewer.render.mockReturnValueOnce({ glitch: 0.5, focused: null, aimed: "Screen_Minitel" });
   frames[0](1000);
-  expect(setProperty).toHaveBeenLastCalledWith("--fog", "0.500");
+  expect(setProperty).toHaveBeenLastCalledWith("--glitch", "0.500");
   expect(toggle).toHaveBeenLastCalledWith("focused", false);
   expect(readouts.get('[data-hud="aim"]')?.textContent).toBe("Minitel");
 
-  viewer.render.mockReturnValueOnce({ fog: 0, focused: "Screen_Minitel", aimed: null });
+  viewer.render.mockReturnValueOnce({ glitch: 0, focused: "Screen_Minitel", aimed: null });
   frames[1](2000);
   expect(toggle).toHaveBeenLastCalledWith("focused", true);
   expect(readouts.get('[data-hud="aim"]')?.textContent).toBe("");

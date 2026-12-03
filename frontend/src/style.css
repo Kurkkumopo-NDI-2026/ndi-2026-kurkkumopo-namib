@@ -30,7 +30,11 @@ body {
   font-size: 12px;
   letter-spacing: 0.14em;
   text-transform: uppercase;
-  text-shadow: 0 0 8px var(--holo-dim);
+  text-shadow:
+    calc(var(--glitch, 0) * 9px) 0 #ff3b6b,
+    calc(var(--glitch, 0) * -9px) 0 #3bf0ff,
+    0 0 8px var(--holo-dim);
+  transform: translateX(calc(var(--glitch, 0) * 26px)) skewX(calc(var(--glitch, 0) * -9deg));
 }
 
 #hud small {
@@ -136,16 +140,4 @@ body {
 
 .focused .hud-hint-screen {
   display: block;
-}
-
-#fog {
-  position: fixed;
-  inset: 0;
-  pointer-events: none;
-  opacity: var(--fog, 0);
-  background:
-    radial-gradient(ellipse 60% 45% at 30% 40%, rgb(214 228 240 / 90%), transparent),
-    radial-gradient(ellipse 55% 50% at 72% 62%, rgb(196 214 230 / 90%), transparent),
-    rgb(150 172 192 / 96%);
-  backdrop-filter: blur(calc(var(--fog, 0) * 16px));
 }

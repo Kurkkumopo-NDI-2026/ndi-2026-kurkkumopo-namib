@@ -3,7 +3,7 @@ import { type ScreenName } from "../scene/screens";
 /** What fills the view: a monitor, or `null` for the seat of the command post. */
 export type FocusTarget = ScreenName | null;
 
-/** A move of the view from one target to another, hidden behind a bank of fog. */
+/** A move of the view from one target to another, hidden behind a burst of glitch. */
 export interface FocusState {
   readonly from: FocusTarget;
   readonly to: FocusTarget;
@@ -13,17 +13,17 @@ export interface FocusState {
 
 export const SEATED: FocusState = { from: null, to: null, since: -Infinity };
 
-/** Seconds for the fog to close in, then to clear. The view changes while it is thickest. */
-const FOG_IN = 0.4;
-const FOG_OUT = 0.6;
+/** Seconds for the picture to break up, then to settle. The view changes while it is at its worst. */
+const GLITCH_IN = 0.12;
+const GLITCH_OUT = 0.18;
 
 function ease(value: number): number {
   return value * value * (3 - 2 * value);
 }
 
-/** True once the fog of the last move has cleared. */
+/** True once the picture has settled after the last move. */
 export function isSettled(state: FocusState, now: number): boolean {
-  return now - state.since >= FOG_IN + FOG_OUT;
+  return now - state.since >= GLITCH_IN + GLITCH_OUT;
 }
 
 /** Starts a move to a new target. Ignored while a move is under way, or when already there. */
@@ -34,16 +34,16 @@ export function moveFocus(state: FocusState, to: FocusTarget, now: number): Focu
   return { from: state.to, to, since: now };
 }
 
-/** What the view shows right now: the old target until the fog is thickest, the new one after. */
+/** What the view shows right now: the old target until the glitch is at its worst, the new one after. */
 export function shownTarget(state: FocusState, now: number): FocusTarget {
-  return now - state.since < FOG_IN ? state.from : state.to;
+  return now - state.since < GLITCH_IN ? state.from : state.to;
 }
 
-/** Thickness of the fog, from 0 (clear) to 1 (nothing else visible). */
-export function fogAmount(state: FocusState, now: number): number {
+/** How broken the picture is, from 0 (intact) to 1 (signal lost). */
+export function glitchAmount(state: FocusState, now: number): number {
   const elapsed = now - state.since;
   if (elapsed < 0 || isSettled(state, now)) {
     return 0;
   }
-  return elapsed < FOG_IN ? ease(elapsed / FOG_IN) : ease(1 - (elapsed - FOG_IN) / FOG_OUT);
+  return elapsed < GLITCH_IN ? ease(elapsed / GLITCH_IN) : ease(1 - (elapsed - GLITCH_IN) / GLITCH_OUT);
 }

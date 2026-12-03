@@ -44,11 +44,10 @@ document.addEventListener("pointermove", (event) => {
 
 const readouts = HUD_FIELDS.map((field) => [field, document.querySelector(`[data-hud="${field}"]`)!] as const);
 const aim = document.querySelector('[data-hud="aim"]')!;
-const fog = document.querySelector<HTMLElement>("#fog")!;
 const frame = (milliseconds: number): void => {
   const seconds = milliseconds / 1000;
   const view = viewer.render(seconds);
-  fog.style.setProperty("--fog", view.fog.toFixed(3));
+  document.body.style.setProperty("--glitch", view.glitch.toFixed(3));
   document.body.classList.toggle("focused", view.focused !== null);
   aim.textContent = view.aimed ? SCREEN_LABELS[view.aimed] : "";
   const texts = hudReadouts(missionMinute(seconds));

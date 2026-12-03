@@ -10,13 +10,14 @@ import {
 import { buildCockpitScene, facingPose, findScreen, fitScreens, seatPosition } from "./scene/cockpit";
 import { createCrtMaterial, DRONE_FEED, TOOL_SCREEN, updateCrt } from "./scene/crt";
 import { flyDrone } from "./scene/drone";
+import { createGlitchPass, setGlitch } from "./scene/glitch";
 import { buildHolograms, hologramViewport, spinHolograms } from "./scene/hologram";
 import { animateOutdoor, buildOutdoor, type Models, pickModel } from "./scene/outdoor";
 import { createPageTexture, SCREEN_NAMES, SCREEN_PAGES, type ScreenName, type ToolScreen } from "./scene/screens";
 import {
-  fogAmount,
   type FocusState,
   type FocusTarget,
+  glitchAmount,
   isSettled,
   moveFocus,
   SEATED,
@@ -41,8 +42,8 @@ export interface Renderer {
 
 /** What the page needs to know about the frame just drawn. */
 export interface Frame {
-  /** Thickness of the fog hiding a change of view, from 0 to 1. */
-  readonly fog: number;
+  /** How broken the picture is while the view changes, from 0 to 1. */
+  readonly glitch: number;
   /** The monitor filling the view, or `null` when seated. */
   readonly focused: FocusTarget;
   /** The monitor under the centre of the view, when seated. */
@@ -89,6 +90,8 @@ export function createViewer(models: Models, renderer: Renderer, makeCanvas: () 
   eye.rotation.order = "YXZ";
 
   const holograms = buildHolograms(models);
+  const broken = new WebGLRenderTarget(1, 1);
+  const glitchPass = createGlitchPass(broken.texture);
   const ray = new Raycaster();
   let look: Look = { yaw: 0, pitch: 0 };
   let focus: FocusState = SEATED;
@@ -135,6 +138,7 @@ export function createViewer(models: Models, renderer: Renderer, makeCanvas: () 
       width = newWidth;
       height = newHeight;
       renderer.setSize(width, height);
+      broken.setSize(width, height);
       eye.aspect = width / height;
       eye.updateProjectionMatrix();
     },
@@ -143,6 +147,7 @@ export function createViewer(models: Models, renderer: Renderer, makeCanvas: () 
       const focused = shownTarget(focus, now);
       placeEye(focused);
       const seated = focused === null && isSettled(focus, now);
+      const glitch = glitchAmount(focus, now);
 
       animateOutdoor(outdoor, seconds);
       flyDrone(drone, seconds);
@@ -153,11 +158,15 @@ export function createViewer(models: Models, renderer: Renderer, makeCanvas: () 
 
       renderer.setRenderTarget(feed);
       renderer.render(outdoor.scene, drone);
-      renderer.setRenderTarget(null);
+      renderer.setRenderTarget(glitch > 0 ? broken : null);
       renderer.setViewport(0, 0, width, height);
       renderer.render(room, eye);
 
-      if (focused === null) {
+      if (glitch > 0) {
+        setGlitch(glitchPass, glitch, seconds);
+        renderer.setRenderTarget(null);
+        renderer.render(glitchPass.scene, glitchPass.camera);
+      } else if (focused === null) {
         const corner = hologramViewport(height);
         renderer.autoClear = false;
         renderer.clearDepth();
@@ -165,7 +174,7 @@ export function createViewer(models: Models, renderer: Renderer, makeCanvas: () 
         renderer.render(holograms.scene, holograms.camera);
         renderer.autoClear = true;
       }
-      return { fog: fogAmount(focus, now), focused, aimed: seated ? screenAt(0, 0) : null };
+      return { glitch, focused, aimed: seated ? screenAt(0, 0) : null };
     },
   };
 }

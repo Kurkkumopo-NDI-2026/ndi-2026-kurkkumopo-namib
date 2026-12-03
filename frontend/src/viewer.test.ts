@@ -22,7 +22,7 @@ function fakeRenderer(): { renderer: Renderer; passes: Pass[]; log: string[] } {
     autoClear: true,
     setSize: (width, height) => log.push(`size ${width}x${height}`),
     setRenderTarget: (renderTarget) => {
-      target = renderTarget ? `feed ${renderTarget.width}x${renderTarget.height}` : "screen";
+      target = renderTarget ? `target ${renderTarget.width}x${renderTarget.height}` : "screen";
     },
     setViewport: (...rect) => {
       viewport = rect.join(",");
@@ -59,7 +59,7 @@ describe("createViewer", () => {
   it("films the camp with the drone, then draws the cockpit, then the holograms on top", () => {
     const { viewer, passes, log } = setup();
     viewer.render(1);
-    expect(passes.map((pass) => pass.target)).toEqual(["feed 1024x576", "screen", "screen"]);
+    expect(passes.map((pass) => pass.target)).toEqual(["target 1024x576", "screen", "screen"]);
     expect(passes[1].viewport).toBe("0,0,1600,900");
     expect(passes[2].viewport).toBe("24,760,348,116");
     expect(passes.map((pass) => pass.autoClear)).toEqual([true, true, false]);
@@ -136,18 +136,42 @@ describe("focusing a monitor", () => {
     expect(viewer.render(1).aimed).toBeNull();
   });
 
-  it("opens the clicked monitor behind a bank of fog", () => {
+  it("opens the clicked monitor behind a burst of glitch", () => {
     const { viewer, passes } = setup();
     viewer.render(10);
     viewer.click(0, 0);
-    expect(viewer.render(10.2)).toMatchObject({ focused: null, aimed: null });
-    expect(viewer.render(10.2).fog).toBeCloseTo(0.5);
-    expect(viewer.render(10.4)).toMatchObject({ focused: "Screen_Drone", aimed: null });
-    expect(viewer.render(10.4).fog).toBeCloseTo(1);
-    expect(viewer.render(12)).toEqual({ fog: 0, focused: "Screen_Drone", aimed: null });
+    expect(viewer.render(10.06)).toMatchObject({ focused: null, aimed: null });
+    expect(viewer.render(10.06).glitch).toBeCloseTo(0.5);
+    expect(viewer.render(10.13)).toMatchObject({ focused: "Screen_Drone", aimed: null });
+    expect(viewer.render(10.13).glitch).toBeGreaterThan(0.95);
+    expect(viewer.render(12)).toEqual({ glitch: 0, focused: "Screen_Drone", aimed: null });
     passes.length = 0;
     viewer.render(12);
-    expect(passes.map((pass) => pass.target)).toEqual(["feed 1024x576", "screen"]);
+    expect(passes.map((pass) => pass.target)).toEqual(["target 1024x576", "screen"]);
+  });
+
+  it("draws the cockpit off screen and tears it apart while the view changes", () => {
+    const { viewer, passes } = setup();
+    viewer.render(10);
+    viewer.click(0, 0);
+    passes.length = 0;
+    viewer.render(10.06);
+    expect(passes.map((pass) => pass.target)).toEqual(["target 1024x576", "target 1600x900", "screen"]);
+    const tear = passes[2].scene.children[0] as Mesh;
+    const { uAmount, uPicture, uTime } = (tear.material as ShaderMaterial).uniforms;
+    expect(uAmount.value).toBeCloseTo(0.5);
+    expect(uTime.value).toBe(10.06);
+    expect(uPicture.value.isRenderTargetTexture).toBe(true);
+  });
+
+  it("drops the holograms while the picture is broken", () => {
+    const { viewer, passes } = setup();
+    viewer.render(10);
+    viewer.click(-0.9, -0.9);
+    viewer.click(0, 0);
+    passes.length = 0;
+    viewer.render(10.2);
+    expect(passes.every((pass) => pass.autoClear)).toBe(true);
   });
 
   it("fills the view with the monitor, seen straight on", () => {
@@ -173,7 +197,7 @@ describe("focusing a monitor", () => {
     const { viewer } = setup();
     viewer.render(0);
     viewer.click(-0.9, -0.9);
-    expect(viewer.render(5)).toEqual({ fog: 0, focused: null, aimed: "Screen_Drone" });
+    expect(viewer.render(5)).toEqual({ glitch: 0, focused: null, aimed: "Screen_Drone" });
   });
 
   it("keeps the head still while a monitor fills the view", () => {
@@ -187,14 +211,14 @@ describe("focusing a monitor", () => {
     expect(eyeOf(passes).rotation.y).toBe(0);
   });
 
-  it("goes back to the seat on the next click, through the fog again", () => {
+  it("goes back to the seat on the next click, through the glitch again", () => {
     const { viewer, passes } = setup();
     viewer.render(0);
     viewer.click(0, 0);
     viewer.render(5);
     viewer.click(0, 0);
-    expect(viewer.render(5.2).focused).toBe("Screen_Drone");
-    expect(viewer.render(7)).toEqual({ fog: 0, focused: null, aimed: "Screen_Drone" });
+    expect(viewer.render(5.05).focused).toBe("Screen_Drone");
+    expect(viewer.render(7)).toEqual({ glitch: 0, focused: null, aimed: "Screen_Drone" });
     expect(eyeOf(passes).position.toArray()).toEqual([0, 1.25, 0]);
     expect(passes.slice(-3).map((pass) => pass.autoClear)).toEqual([true, true, false]);
   });
@@ -208,11 +232,11 @@ describe("focusing a monitor", () => {
     expect(viewer.render(7).focused).toBeNull();
   });
 
-  it("ignores clicks while the fog is up", () => {
+  it("ignores clicks while the picture is broken", () => {
     const { viewer } = setup();
     viewer.render(0);
     viewer.click(0, 0);
-    viewer.render(0.5);
+    viewer.render(0.2);
     viewer.click(0, 0);
     expect(viewer.render(5).focused).toBe("Screen_Drone");
   });
