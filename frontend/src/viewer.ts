@@ -1,5 +1,6 @@
 import {
   type Camera,
+  type Mesh,
   PerspectiveCamera,
   Raycaster,
   type Scene,
@@ -7,8 +8,10 @@ import {
   Vector2,
   WebGLRenderTarget,
 } from "three";
+import type { Command } from "./game/commands";
 import { DAY_START, type MissionState } from "./game/state";
 import { buildCockpitScene, facingPose, findScreen, fitScreens, mountDevices, seatPosition } from "./scene/cockpit";
+import { bindControl, type ControlSpec } from "./scene/controlLayout";
 import { buildSwitchboard } from "./scene/controls";
 import { createCrtMaterial, DRONE_FEED, TOOL_SCREEN, updateCrt } from "./scene/crt";
 import { flyDrone } from "./scene/drone";
@@ -54,6 +57,9 @@ export interface Frame {
   readonly aimed: FocusTarget;
 }
 
+/** What lies under a point of the seated view: a monitor, a control of the switchboard, or nothing. */
+type Aim = { readonly screen: ScreenName } | { readonly control: ControlSpec } | null;
+
 export interface Viewer {
   /** Draws one frame at a time since start, in seconds, of the mission as it stands. */
   render(seconds: number, mission: MissionState): Frame;
@@ -62,7 +68,8 @@ export interface Viewer {
   resize(width: number, height: number): void;
   /**
    * A click at a point of the view, from -1 to 1 on both axes with y up.
-   * Seated, it opens the monitor under that point. On a monitor, it goes back to the seat.
+   * Seated, it works the control under that point, or else opens the monitor there. On a monitor, it goes back
+   * to the seat.
    */
   click(x: number, y: number): void;
   /** Goes back to the seat. */
@@ -71,8 +78,16 @@ export interface Viewer {
   type(key: string): boolean;
 }
 
-/** The seated view of the command post, with the drone feed live on one TV of the monitor wall. */
-export function createViewer(models: Models, renderer: Renderer, makeCanvas: () => HTMLCanvasElement): Viewer {
+/**
+ * The seated view of the command post, with the drone feed live on one TV of the monitor wall.
+ * The orders given from the cockpit go to `dispatch`.
+ */
+export function createViewer(
+  models: Models,
+  renderer: Renderer,
+  makeCanvas: () => HTMLCanvasElement,
+  dispatch: (command: Command) => void,
+): Viewer {
   const outdoor = buildOutdoor(models);
   const feed = new WebGLRenderTarget(FEED_WIDTH, FEED_HEIGHT);
   const drone = new PerspectiveCamera(50, FEED_WIDTH / FEED_HEIGHT, 1, 400);
@@ -97,6 +112,7 @@ export function createViewer(models: Models, renderer: Renderer, makeCanvas: () 
   const board = buildSwitchboard(cockpit, makeCanvas);
   const room = buildCockpitScene(cockpit);
   const glasses = SCREEN_NAMES.map((name) => findScreen(cockpit, name));
+  const aimables = [...glasses, board.root];
   const seat = seatPosition(cockpit);
   const eye = new PerspectiveCamera(58, 1, 0.05, 30);
   eye.rotation.order = "YXZ";
@@ -109,6 +125,8 @@ export function createViewer(models: Models, renderer: Renderer, makeCanvas: () 
   let focus: FocusState = SEATED;
   let now = 0;
   let minute = DAY_START;
+  /** The mission as last drawn: what the player sees when clicking. */
+  let shown: MissionState | null = null;
   let width = 1;
   let height = 1;
 
@@ -123,11 +141,24 @@ export function createViewer(models: Models, renderer: Renderer, makeCanvas: () 
     eye.quaternion.copy(pose.quaternion);
   };
 
-  const screenAt = (x: number, y: number): FocusTarget => {
+  const aimAt = (x: number, y: number): Aim => {
     eye.updateMatrixWorld();
     ray.setFromCamera(new Vector2(x, y), eye);
-    const hit = ray.intersectObjects(glasses, false).at(0);
-    return hit ? (hit.object.name as ScreenName) : null;
+    const hit = ray.intersectObjects(aimables, true).at(0)?.object;
+    if (!hit) {
+      return null;
+    }
+    const control = board.controlOf(hit);
+    if (control) {
+      return { control };
+    }
+    return glasses.includes(hit as Mesh) ? { screen: hit.name as ScreenName } : null;
+  };
+
+  const work = (control: ControlSpec): void => {
+    if (shown) {
+      dispatch(bindControl(control.target, shown).order);
+    }
   };
 
   placeEye(null);
@@ -142,7 +173,16 @@ export function createViewer(models: Models, renderer: Renderer, makeCanvas: () 
       if (!isSettled(focus, now)) {
         return;
       }
-      focus = moveFocus(focus, focus.to === null ? screenAt(x, y) : null, now);
+      if (focus.to !== null) {
+        focus = moveFocus(focus, null, now);
+        return;
+      }
+      const aim = aimAt(x, y);
+      if (aim && "control" in aim) {
+        work(aim.control);
+        return;
+      }
+      focus = moveFocus(focus, aim?.screen ?? null, now);
     },
     leave() {
       focus = moveFocus(focus, null, now);
@@ -161,6 +201,7 @@ export function createViewer(models: Models, renderer: Renderer, makeCanvas: () 
     render(seconds, mission) {
       now = seconds;
       minute = mission.minute;
+      shown = mission;
       const focused = shownTarget(focus, now);
       placeEye(focused);
       const seated = focused === null && isSettled(focus, now);
@@ -193,7 +234,8 @@ export function createViewer(models: Models, renderer: Renderer, makeCanvas: () 
         renderer.render(holograms.scene, holograms.camera);
         renderer.autoClear = true;
       }
-      return { glitch, focused, aimed: seated ? screenAt(0, 0) : null };
+      const aim = seated ? aimAt(0, 0) : null;
+      return { glitch, focused, aimed: aim && "screen" in aim ? aim.screen : null };
     },
   };
 }

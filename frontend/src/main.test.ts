@@ -114,6 +114,17 @@ it("loads every model and hands them to the viewer", async () => {
   expect(canvas.requestPointerLock).not.toHaveBeenCalled();
 });
 
+it("carries out the orders given from the cockpit on the mission", async () => {
+  const { frames } = fakePage();
+  await import("./main");
+
+  const dispatch = createViewer.mock.calls[0][3] as (command: unknown) => void;
+  dispatch({ type: "standby", device: "lab", standby: true });
+  frames[0](1000);
+  const asleep = expect.objectContaining({ lab: expect.objectContaining({ standby: true }) });
+  expect(viewer.render).toHaveBeenCalledWith(1, expect.objectContaining({ devices: asleep }));
+});
+
 it("caps the pixel ratio and fits the view to the window", async () => {
   const { fire } = fakePage();
   await import("./main");

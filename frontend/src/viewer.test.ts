@@ -1,9 +1,18 @@
-import { type Camera, type Mesh, type Object3D, type PerspectiveCamera, type Scene, type ShaderMaterial } from "three";
+import {
+  type Camera,
+  type Mesh,
+  type Object3D,
+  type PerspectiveCamera,
+  type Scene,
+  type ShaderMaterial,
+  Vector3,
+} from "three";
 import { describe, expect, it } from "vitest";
 import { SCREEN_NAMES } from "./scene/screens";
 import { fakeModels } from "./scene/testModels";
 import { LOOK_LIMITS } from "./view/look";
 import { createViewer, type Renderer } from "./viewer";
+import type { Command } from "./game/commands";
 import { startMission } from "./game/state";
 
 interface Pass {
@@ -49,11 +58,12 @@ function wall() {
   return models;
 }
 
-function setup() {
+function setup(models = wall()) {
   const fake = fakeRenderer();
-  const viewer = createViewer(wall(), fake.renderer, fakeCanvas);
+  const orders: Command[] = [];
+  const viewer = createViewer(models, fake.renderer, fakeCanvas, (command) => orders.push(command));
   viewer.resize(1600, 900);
-  return { ...fake, viewer };
+  return { ...fake, viewer, orders };
 }
 
 const mission = startMission(1);
@@ -267,7 +277,7 @@ describe("typing on the Minitel", () => {
     const texts: string[] = [];
     const pen = { fillRect: () => undefined, fillText: (text: string) => texts.push(text) };
     const canvas = () => ({ getContext: () => pen }) as unknown as HTMLCanvasElement;
-    const viewer = createViewer(wall(), fakeRenderer().renderer, canvas);
+    const viewer = createViewer(wall(), fakeRenderer().renderer, canvas, () => undefined);
     viewer.resize(1600, 900);
     viewer.render(0, mission);
     viewer.click(0.92, 0);
@@ -298,5 +308,73 @@ describe("typing on the Minitel", () => {
     viewer.render(52, mission);
     expect(texts.join(" ")).toContain("TOUJOURS LA ?");
     expect(viewer.type("a")).toBe(false);
+  });
+});
+
+describe("working the switchboard", () => {
+  /**
+   * Fake models with the Minitel on the desk, as in the cockpit, and its glass shrunk to the size of a real one.
+   * The other TVs hang high on the wall, out of the way.
+   */
+  function desk() {
+    const models = fakeModels();
+    for (const name of ["Checklist", "Metrics", "Alerts", "Aux_1", "Aux_2"]) {
+      models.get("cockpit")?.getObjectByName(`Mount_${name}`)?.position.set(0, 5, -3);
+    }
+    models.get("cockpit")?.getObjectByName("Mount_Drone")?.position.set(0, 1.25, -3);
+    models.get("cockpit")?.getObjectByName("Mount_Minitel")?.position.set(0, 0.75, -0.8);
+    models.get("minitel")?.getObjectByName("Screen")?.scale.setScalar(0.2);
+    return models;
+  }
+
+  /** Where a point of the room falls in the view, from -1 to 1 on both axes. */
+  function pointOf(passes: Pass[], name: string, offset = new Vector3()) {
+    const room = passes[1].scene;
+    const point = (room.getObjectByName(name) as Object3D).localToWorld(offset);
+    return point.project(passes[1].camera);
+  }
+
+  function setupDesk() {
+    const fake = setup(desk());
+    fake.viewer.look(0, 200);
+    fake.viewer.render(0, mission);
+    return fake;
+  }
+
+  it("works the control under the pointer instead of opening a monitor", () => {
+    const { viewer, passes, orders } = setupDesk();
+    const climate = pointOf(passes, "Control_climate");
+    viewer.click(climate.x, climate.y);
+    expect(orders).toEqual([{ type: "standby", device: "climate", standby: true }]);
+    expect(viewer.render(5, mission).focused).toBeNull();
+  });
+
+  it("sends the order for the mission as last drawn", () => {
+    const { viewer, passes, orders } = setupDesk();
+    const asleep = { ...mission, devices: { ...mission.devices, climate: { ...mission.devices.climate, standby: true } } };
+    viewer.render(1, asleep);
+    const climate = pointOf(passes, "Control_climate");
+    viewer.click(climate.x, climate.y);
+    expect(orders).toEqual([{ type: "standby", device: "climate", standby: false }]);
+  });
+
+  it("does nothing on the panel between the controls", () => {
+    const { viewer, passes, orders } = setupDesk();
+    const bare = pointOf(passes, "Switchboard_Power", new Vector3(-0.22, 0.03, -0.03));
+    viewer.click(bare.x, bare.y);
+    expect(orders).toEqual([]);
+    expect(viewer.render(5, mission).focused).toBeNull();
+  });
+
+  it("sends nothing before the mission was ever drawn", () => {
+    const drawn = setup(desk());
+    drawn.viewer.render(0, mission);
+    const climate = pointOf(drawn.passes, "Control_climate");
+    const { viewer, orders } = setup(desk());
+    viewer.click(climate.x, climate.y);
+    expect(orders).toEqual([]);
+    viewer.render(0, mission);
+    viewer.click(climate.x, climate.y);
+    expect(orders).toHaveLength(1);
   });
 });
