@@ -14,6 +14,9 @@ export const GENERATOR_WATTS = 1000;
 export const GENERATOR_LITRES_PER_HOUR = 1;
 /** What MIRA puts on standby when the batteries run out, least important first: the cockpit stays cool. */
 export const SHED_ORDER: readonly DeviceId[] = ["lab", "droneCharger", "robotCharger", "monitors", "antenna", "climate"];
+/** MIRA gives a shed device back once the batteries hold this much, in kWh: the air conditioning first and early. */
+export const RESTORE_CLIMATE_KWH = 1.5;
+export const RESTORE_KWH = 6;
 /** The night between dusk and dawn, gone by at once: nine hours without sun. */
 export const NIGHT_HOURS = (DAY_MINUTES - (DAY_END - DAY_START)) / 60;
 /** The wind of the night is the wind halfway between dusk and dawn. */
@@ -96,6 +99,19 @@ function shedUntilCarried(state: MissionState, hours: number): MissionState {
 }
 
 /**
+ * MIRA switches back on the most important device she shed, once the batteries have recovered.
+ * A device the player put on standby is not hers to switch.
+ */
+function restoreDevice(state: MissionState): MissionState {
+  const id = SHED_ORDER.filter((shed) => state.shed.includes(shed)).at(-1);
+  if (id === undefined || state.resources.energy < (id === "climate" ? RESTORE_CLIMATE_KWH : RESTORE_KWH)) {
+    return state;
+  }
+  const device = { ...state.devices[id], standby: false };
+  return { ...state, devices: { ...state.devices, [id]: device }, shed: state.shed.filter((shed) => shed !== id) };
+}
+
+/**
  * The camp over a few hours at a given minute of the day, the clock left alone.
  * Consumption never goes beyond production and what the batteries hold: MIRA sheds the rest.
  */
@@ -116,7 +132,7 @@ function runDay(state: MissionState, from: number, minutes: number): MissionStat
   let current = state;
   for (let done = 0; done < minutes; done += SLICE_MINUTES) {
     const length = Math.min(SLICE_MINUTES, minutes - done);
-    current = runSlice(current, from + done + length / 2, length / 60);
+    current = runSlice(restoreDevice(current), from + done + length / 2, length / 60);
   }
   return current;
 }

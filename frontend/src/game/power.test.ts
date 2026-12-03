@@ -5,6 +5,8 @@ import {
   NIGHT_HOURS,
   nightShedding,
   powerBalance,
+  RESTORE_CLIMATE_KWH,
+  RESTORE_KWH,
   runPower,
   SHED_ORDER,
   SOLAR_PEAK_WATTS,
@@ -175,6 +177,46 @@ describe("automatic load shedding", () => {
 
   it("cuts the cockpit air conditioning last", () => {
     expect(run(stocked(camp(5 * 60), { energy: 0 }), 1).shed).toEqual(SHED_ORDER);
+  });
+});
+
+describe("giving shed devices back", () => {
+  function shedAll(state: MissionState): MissionState {
+    const devices = Object.fromEntries(
+      SHED_ORDER.map((id) => [id, { ...state.devices[id], standby: true }]),
+    ) as MissionState["devices"];
+    return { ...state, devices, shed: [...SHED_ORDER] };
+  }
+
+  it("switches the air conditioning back on first, as soon as the batteries hold a little", () => {
+    const dark = shedAll(stocked(camp(NOON), { energy: RESTORE_CLIMATE_KWH }));
+    const after = runPower({ ...dark, minute: NOON + 15 }, 15, dark);
+    expect(after.devices.climate.standby).toBe(false);
+    expect(after.shed).not.toContain("climate");
+    expect(after.devices.antenna.standby).toBe(true);
+  });
+
+  it("waits for half-full batteries before the rest, most important first", () => {
+    const start = stocked(camp(NOON), { energy: RESTORE_KWH - 1 });
+    const low: MissionState = { ...shedAll(start), devices: { ...shedAll(start).devices, climate: start.devices.climate } };
+    const waiting = { ...low, shed: low.shed.filter((id) => id !== "climate") };
+    expect(runPower({ ...waiting, minute: NOON + 15 }, 15, waiting).devices.antenna.standby).toBe(true);
+    const full = stocked(waiting, { energy: RESTORE_KWH + 1 });
+    const after = runPower({ ...full, minute: NOON + 15 }, 15, full);
+    expect(after.devices.antenna.standby).toBe(false);
+    expect(after.devices.monitors.standby).toBe(true);
+  });
+
+  it("leaves alone what the player put on standby", () => {
+    const start = stocked(camp(NOON), { energy: ENERGY_CAPACITY });
+    const chosen: MissionState = { ...start, devices: { ...start.devices, lab: { ...start.devices.lab, standby: true } } };
+    expect(runPower({ ...chosen, minute: NOON + 15 }, 15, chosen).devices.lab.standby).toBe(true);
+  });
+
+  it("gives back one device at a time, so the night does not undo the shedding", () => {
+    const dark = shedAll(stocked(camp(DAY_END - 1), { energy: ENERGY_CAPACITY }));
+    const morning = runPower({ ...dark, day: 2, minute: DAY_START }, 1, dark);
+    expect(morning.shed).toContain("lab");
   });
 });
 
