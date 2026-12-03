@@ -17,16 +17,10 @@ import { createCrtMaterial, DRONE_FEED, TOOL_SCREEN, updateCrt } from "./scene/c
 import { flyDrone } from "./scene/drone";
 import { createGlitchPass, setGlitch } from "./scene/glitch";
 import { buildHolograms, hologramViewport, spinHolograms } from "./scene/hologram";
+import { createLiveMonitor } from "./scene/liveMonitor";
 import { createMinitel } from "./scene/minitel";
 import { animateOutdoor, buildOutdoor, type Models, pickModel } from "./scene/outdoor";
-import {
-  createPageTexture,
-  SCREEN_LABELS,
-  SCREEN_NAMES,
-  SCREEN_PAGES,
-  type ScreenName,
-  type ToolScreen,
-} from "./scene/screens";
+import { LIVE_SCREENS, SCREEN_LABELS, SCREEN_NAMES, type ScreenName, type ToolScreen } from "./scene/screens";
 import {
   type FocusState,
   type FocusTarget,
@@ -115,13 +109,11 @@ export function createViewer(
   const drone = new PerspectiveCamera(50, FEED_WIDTH / FEED_HEIGHT, 1, 400);
 
   const minitel = createMinitel(makeCanvas());
-  const tools = Object.entries(SCREEN_PAGES).map(([name, page]): [ToolScreen, ShaderMaterial] => [
-    name as ToolScreen,
-    createCrtMaterial(
-      name === "Screen_Minitel" ? minitel.texture : createPageTexture(page, makeCanvas()),
-      TOOL_SCREEN,
-    ),
-  ]);
+  const monitors = LIVE_SCREENS.map((name) => createLiveMonitor(name, makeCanvas()));
+  const tools: [ToolScreen, ShaderMaterial][] = [
+    ["Screen_Minitel", createCrtMaterial(minitel.texture, TOOL_SCREEN)],
+    ...monitors.map(({ name, texture }): [ToolScreen, ShaderMaterial] => [name, createCrtMaterial(texture, TOOL_SCREEN)]),
+  ];
   const droneScreen = createCrtMaterial(feed.texture, DRONE_FEED);
   const screens = [droneScreen, ...tools.map(([, material]) => material)];
 
@@ -250,6 +242,9 @@ export function createViewer(
       flyDrone(drone, seconds);
       spinHolograms(holograms, seconds);
       minitel.update(seconds);
+      for (const monitor of monitors) {
+        monitor.update(mission);
+      }
       board.show(mission, seconds);
       for (const screen of screens) {
         updateCrt(screen, seconds);

@@ -418,6 +418,17 @@ describe("choosing on the Alerts screen", () => {
     return fake;
   }
 
+  it("shows the open crisis on the Alerts screen, and the mission on the other tools", () => {
+    const texts: string[] = [];
+    const pen = { fillRect: () => undefined, fillText: (text: string) => texts.push(text) };
+    const canvas = () => ({ getContext: () => pen }) as unknown as HTMLCanvasElement;
+    const viewer = createViewer(wall(), fakeRenderer().renderer, canvas, () => undefined);
+    viewer.render(0, storm);
+    expect(texts).toEqual(expect.arrayContaining(["CRISE  TEMPETE DE SABLE", "1 RAPPELER LES ROBOTS", "MACHINES"]));
+    viewer.render(0.5, storm);
+    expect(texts.filter((text) => text === "MACHINES")).toHaveLength(1);
+  });
+
   it("picks an option of the open crisis by its rank", () => {
     const { viewer, orders } = setupAlerts();
     expect(viewer.render(5, storm).focused).toBe("Screen_Alerts");
