@@ -13,15 +13,31 @@ import {
 import { SCREEN_NAMES, type ScreenName } from "./screens";
 
 const SEAT_NAME = "Seat_Camera";
+/** The glass of the CRT TV and of the Minitel models. */
+const DEVICE_GLASS = "Screen";
 
 export type ScreenMaterials = Readonly<Record<ScreenName, Material>>;
 
-function findNode(cockpit: Object3D, name: string): Object3D {
-  const node = cockpit.getObjectByName(name);
+function findNode(model: Object3D, name: string): Object3D {
+  const node = model.getObjectByName(name);
   if (!node) {
-    throw new Error(`Cockpit model has no node named ${name}`);
+    throw new Error(`Model ${model.name} has no node named ${name}`);
   }
   return node;
+}
+
+/**
+ * Sets a copy of the CRT TV on the mount of every monitor of the cockpit, and the Minitel on its own.
+ * The copies share the geometry and the textures of the loaded models. The glass of each copy takes the
+ * name of its monitor, `Mount_Drone` getting `Screen_Drone`.
+ */
+export function mountDevices(cockpit: Object3D, tv: Object3D, minitel: Object3D): void {
+  for (const name of SCREEN_NAMES) {
+    const mount = findNode(cockpit, name.replace("Screen_", "Mount_"));
+    const device = (name === "Screen_Minitel" ? minitel : tv).clone();
+    findNode(device, DEVICE_GLASS).name = name;
+    mount.add(device);
+  }
 }
 
 /** The glass of a monitor. */

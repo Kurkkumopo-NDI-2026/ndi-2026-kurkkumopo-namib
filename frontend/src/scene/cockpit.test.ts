@@ -1,17 +1,66 @@
 import { type Material, Mesh, MeshBasicMaterial, type Object3D, PlaneGeometry, Vector3 } from "three";
 import { describe, expect, it } from "vitest";
-import { buildCockpitScene, facingPose, findScreen, fitScreens, type ScreenMaterials, seatPosition } from "./cockpit";
+import {
+  buildCockpitScene,
+  facingPose,
+  findScreen,
+  fitScreens,
+  mountDevices,
+  type ScreenMaterials,
+  seatPosition,
+} from "./cockpit";
 import { SCREEN_NAMES } from "./screens";
 import { fakeModels } from "./testModels";
 
+function fakeDevices(): { cockpit: Object3D; tv: Object3D; minitel: Object3D } {
+  const models = fakeModels();
+  const pick = (name: "cockpit" | "crt-tv" | "minitel") => models.get(name) as Object3D;
+  return { cockpit: pick("cockpit"), tv: pick("crt-tv"), minitel: pick("minitel") };
+}
+
+/** The fake cockpit with its TVs and Minitel in place. */
 function fakeCockpit(): Object3D {
-  return fakeModels().get("cockpit") as Object3D;
+  const { cockpit, tv, minitel } = fakeDevices();
+  mountDevices(cockpit, tv, minitel);
+  return cockpit;
 }
 
 function fakeMaterials(): ScreenMaterials {
   const entries = SCREEN_NAMES.map((name): [string, Material] => [name, new MeshBasicMaterial({ name })]);
   return Object.fromEntries(entries) as ScreenMaterials;
 }
+
+describe("mountDevices", () => {
+  it("sets a TV on every monitor mount and the Minitel on its own", () => {
+    const cockpit = fakeCockpit();
+    for (const name of SCREEN_NAMES) {
+      const device = cockpit.getObjectByName(name)?.parent;
+      expect(device?.parent?.name).toBe(name.replace("Screen_", "Mount_"));
+      expect(device?.name).toBe(name === "Screen_Minitel" ? "minitel" : "crt-tv");
+    }
+  });
+
+  it("shares one TV model between all the monitors", () => {
+    const { cockpit, tv, minitel } = fakeDevices();
+    mountDevices(cockpit, tv, minitel);
+    const glass = tv.getObjectByName("Screen") as Mesh;
+    expect(glass.name).toBe("Screen");
+    expect(findScreen(cockpit, "Screen_Drone").geometry).toBe(glass.geometry);
+    expect(findScreen(cockpit, "Screen_Aux_2").geometry).toBe(glass.geometry);
+  });
+
+  it("fails clearly when a mount is missing from the cockpit", () => {
+    const { cockpit, tv, minitel } = fakeDevices();
+    cockpit.getObjectByName("Mount_Alerts")?.removeFromParent();
+    expect(() => mountDevices(cockpit, tv, minitel)).toThrow("Model cockpit has no node named Mount_Alerts");
+  });
+
+  it("fails clearly when a device has no glass", () => {
+    const { cockpit, tv, minitel } = fakeDevices();
+    minitel.getObjectByName("Screen")?.removeFromParent();
+    expect(() => mountDevices(cockpit, tv, minitel)).toThrow("Model minitel has no node named Screen");
+  });
+});
 
 describe("fitScreens", () => {
   it("gives each monitor its own picture", () => {
