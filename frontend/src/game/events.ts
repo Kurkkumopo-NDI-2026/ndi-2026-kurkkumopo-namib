@@ -96,16 +96,20 @@ function planDay(state: MissionState): MissionState {
   return { ...state, seed, plannedDay: state.day, upcoming: [...state.upcoming, ...planned] };
 }
 
-/** The night blows the storm away and leaves the forecasts of the day before behind. */
+/**
+ * The night blows the storm away and leaves the forecasts of the day before behind.
+ * Once a storm has died down, MIRA puts the camp back to work: panels unfolded, turbines released.
+ */
 function forgetPast(state: MissionState): MissionState {
   const today = (forecast: Forecast): boolean => forecast.day === state.day;
-  const { storm } = state;
+  const { storm, camp } = state;
   const blowing = storm !== null && storm.day === state.day && state.minute < storm.until;
   return {
     ...state,
     upcoming: state.upcoming.filter(today),
     forecasts: state.forecasts.filter(today),
     storm: blowing ? storm : null,
+    camp: storm !== null && !blowing ? { ...camp, panelsFolded: false, turbinesBraked: false } : camp,
   };
 }
 

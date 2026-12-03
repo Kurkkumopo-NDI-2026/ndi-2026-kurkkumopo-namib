@@ -132,6 +132,15 @@ describe("events", () => {
     expect(run({ ...blowing, day: 2, plannedDay: 2, minute: 5 * 60 }).storm).toBeNull();
   });
 
+  it("puts the camp back to work once the storm has died down", () => {
+    const start = planned(14 * 60);
+    const sheltered = { ...start, camp: { ...start.camp, panelsFolded: true, turbinesBraked: true } };
+    const blowing = { ...sheltered, storm: { day: 1, until: 15 * 60 } };
+    expect(run(blowing).camp).toMatchObject({ panelsFolded: true, turbinesBraked: true });
+    expect(run({ ...blowing, minute: 15 * 60 }).camp).toMatchObject({ panelsFolded: false, turbinesBraked: false });
+    expect(run(sheltered).camp).toMatchObject({ panelsFolded: true, turbinesBraked: true });
+  });
+
   it("breaks the wind turbines left unbraked in the gusts of a storm, and keeps the drones down", () => {
     const blowing = { ...planned(14 * 60), storm: { day: 1, until: 15 * 60 } };
     const state = run(blowing);
