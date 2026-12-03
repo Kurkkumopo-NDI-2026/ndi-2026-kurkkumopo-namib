@@ -235,10 +235,10 @@ describe("focusing a monitor", () => {
   it("takes no key while seated or on another monitor than the Minitel", () => {
     const { viewer } = setup();
     viewer.render(0);
-    expect(viewer.type("a")).toBe(false);
+    expect(viewer.type("a", 300)).toBe(false);
     viewer.click(0, 0);
     viewer.render(5);
-    expect(viewer.type("a")).toBe(false);
+    expect(viewer.type("a", 300)).toBe(false);
   });
 
   it("ignores clicks while the picture is broken", () => {
@@ -266,15 +266,15 @@ describe("typing on the Minitel", () => {
   it("waits for the Minitel to fill the view", () => {
     const { viewer } = setupMinitel();
     viewer.render(0.1);
-    expect(viewer.type("a")).toBe(false);
+    expect(viewer.type("a", 300)).toBe(false);
   });
 
   it("writes the typed keys on its tube, and leaves the other keys alone", () => {
     const { viewer, texts } = setupMinitel();
     viewer.render(5);
-    expect(viewer.type("a")).toBe(true);
-    expect(viewer.type(" ")).toBe(true);
-    expect(viewer.type("Tab")).toBe(false);
+    expect(viewer.type("a", 300)).toBe(true);
+    expect(viewer.type(" ", 300)).toBe(true);
+    expect(viewer.type("Tab", 300)).toBe(false);
     viewer.render(5);
     expect(texts.at(-2)).toBe("> A _");
   });
@@ -286,6 +286,6 @@ describe("typing on the Minitel", () => {
     viewer.render(50);
     viewer.render(52);
     expect(texts.join(" ")).toContain("TOUJOURS LA ?");
-    expect(viewer.type("a")).toBe(false);
+    expect(viewer.type("a", 300)).toBe(false);
   });
 });

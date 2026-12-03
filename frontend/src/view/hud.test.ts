@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatClock, HUD_FIELDS, hudReadouts, missionMinute, weatherAt } from "./hud";
+import { formatClock, HUD_FIELDS, hudReadouts, weatherAt } from "./hud";
 
 describe("formatClock", () => {
   it("pads hours and minutes", () => {
@@ -39,26 +39,17 @@ describe("weatherAt", () => {
 
 describe("hudReadouts", () => {
   it("gives a text for every field of the visor", () => {
-    expect(Object.keys(hudReadouts(300)).sort()).toEqual([...HUD_FIELDS].sort());
+    expect(Object.keys(hudReadouts({ day: 1, minute: 300 })).sort()).toEqual([...HUD_FIELDS].sort());
   });
 
   it("writes values with their units", () => {
-    expect(hudReadouts(14 * 60)).toEqual({
+    expect(hudReadouts({ day: 3, minute: 14 * 60 })).toEqual({
+      day: "Jour 3 / 4 · Désert du Namib",
       clock: "14:00",
       air: "47 °C",
       ground: "70 °C",
       wind: "28 km/h",
       humidity: "8 %",
     });
-  });
-});
-
-describe("missionMinute", () => {
-  it("starts the day at 05:00", () => {
-    expect(formatClock(missionMinute(0))).toBe("05:00");
-  });
-
-  it("runs one mission minute every two seconds", () => {
-    expect(formatClock(missionMinute(60))).toBe("05:30");
   });
 });

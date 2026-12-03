@@ -47,14 +47,14 @@ describe("createMinitel", () => {
   it("takes the keys of a message and answers it", () => {
     const { canvas, texts } = fakeCanvas();
     const minitel = createMinitel(canvas);
-    expect([..."meteo", "Enter"].every((key) => minitel.press(key, 10))).toBe(true);
+    expect([..."meteo", "Enter"].every((key) => minitel.press(key, 10, 305))).toBe(true);
     minitel.update(20);
     expect(lastPaint(texts).join(" ")).toContain("MIRA> 05:05 AIR");
   });
 
   it("leaves the other keys alone", () => {
     const minitel = createMinitel(fakeCanvas().canvas);
-    expect(minitel.press("Tab", 10)).toBe(false);
+    expect(minitel.press("Tab", 10, 305)).toBe(false);
   });
 
   it("asks unprompted whether the explorer is still there", () => {

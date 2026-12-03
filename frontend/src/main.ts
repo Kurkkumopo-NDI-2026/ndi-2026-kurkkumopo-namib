@@ -1,9 +1,11 @@
 import "./style.css";
 import { WebGLRenderer } from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
+import { MISSION_MINUTES_PER_SECOND, startMission } from "./game/state";
+import { tick } from "./game/tick";
 import { MODEL_NAMES, modelUrl } from "./scene/assets";
 import { SCREEN_LABELS } from "./scene/screens";
-import { HUD_FIELDS, hudReadouts, missionMinute } from "./view/hud";
+import { HUD_FIELDS, hudReadouts } from "./view/hud";
 import { createViewer } from "./viewer";
 
 const canvas = document.querySelector<HTMLCanvasElement>("#view")!;
@@ -20,6 +22,11 @@ const viewer = createViewer(new Map(loaded), renderer, () => document.createElem
 const fit = (): void => viewer.resize(window.innerWidth, window.innerHeight);
 window.addEventListener("resize", fit);
 fit();
+
+/** The demo always replays the same mission. */
+const DEMO_SEED = 2019;
+let mission = startMission(DEMO_SEED);
+let missionSeconds = 0;
 
 const isLooking = (): boolean => document.pointerLockElement === canvas;
 /** Set once the pointer has been taken: from then on, a click without it only takes it back. */
@@ -48,7 +55,7 @@ const BACK_KEYS = new Set(["Space", "Escape", "Tab"]);
 document.addEventListener("keydown", (event) => {
   // AltGr reports Ctrl and Alt together: it types characters, it is no shortcut.
   const shortcut = event.metaKey || (event.ctrlKey && !event.altKey);
-  if (!shortcut && viewer.type(event.key)) {
+  if (!shortcut && viewer.type(event.key, mission.minute)) {
     event.preventDefault();
   } else if (BACK_KEYS.has(event.code)) {
     event.preventDefault();
@@ -65,12 +72,14 @@ const readouts = HUD_FIELDS.map((field) => [field, document.querySelector(`[data
 const aim = document.querySelector('[data-hud="aim"]')!;
 const frame = (milliseconds: number): void => {
   const seconds = milliseconds / 1000;
+  mission = tick(mission, (seconds - missionSeconds) * MISSION_MINUTES_PER_SECOND);
+  missionSeconds = seconds;
   const view = viewer.render(seconds);
   document.body.style.setProperty("--glitch", view.glitch.toFixed(3));
   document.body.classList.toggle("focused", view.focused !== null);
   document.body.classList.toggle("typing", view.focused === "Screen_Minitel");
   aim.textContent = view.aimed ? SCREEN_LABELS[view.aimed] : "";
-  const texts = hudReadouts(missionMinute(seconds));
+  const texts = hudReadouts(mission);
   for (const [field, element] of readouts) {
     element.textContent = texts[field];
   }

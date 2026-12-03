@@ -65,8 +65,11 @@ export interface Viewer {
   click(x: number, y: number): void;
   /** Goes back to the seat. */
   leave(): void;
-  /** A key typed on the keyboard, by its `KeyboardEvent.key`. False when the monitor in view has no use for it. */
-  type(key: string): boolean;
+  /**
+   * A key typed on the keyboard, by its `KeyboardEvent.key`, at a minute of the mission clock.
+   * False when the monitor in view has no use for it.
+   */
+  type(key: string, minute: number): boolean;
 }
 
 /** The seated view of the command post, with the drone feed live on one TV of the monitor wall. */
@@ -143,8 +146,8 @@ export function createViewer(models: Models, renderer: Renderer, makeCanvas: () 
     leave() {
       focus = moveFocus(focus, null, now);
     },
-    type(key) {
-      return focus.to === "Screen_Minitel" && isSettled(focus, now) && minitel.press(key, now);
+    type(key, minute) {
+      return focus.to === "Screen_Minitel" && isSettled(focus, now) && minitel.press(key, now, minute);
     },
     resize(newWidth, newHeight) {
       width = newWidth;
