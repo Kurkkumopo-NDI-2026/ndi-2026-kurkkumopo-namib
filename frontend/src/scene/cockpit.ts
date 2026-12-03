@@ -17,15 +17,18 @@ const SEAT_NAME = "Seat_Camera";
 /** The glass of the TV and Minitel models. */
 const DEVICE_GLASS = "Screen";
 
-/** The device behind each picture. The wall mixes three TV models, like a post fitted out with what was at hand. */
+/**
+ * The device behind each picture. The wall mixes three TV models, like a post fitted out with what was at hand.
+ * The dark set fills the middle column: the metal ones glare right under the light of the wall.
+ */
 export const SCREEN_DEVICES: Readonly<Record<ScreenName, ModelName>> = {
   Screen_Drone: "crt-tv",
   Screen_Checklist: "television-01",
   Screen_Metrics: "television-02",
-  Screen_Alerts: "television-01",
+  Screen_Alerts: "crt-tv",
   Screen_Minitel: "minitel",
   Screen_Aux_1: "television-02",
-  Screen_Aux_2: "crt-tv",
+  Screen_Aux_2: "television-01",
 };
 
 export type ScreenMaterials = Readonly<Record<ScreenName, Material>>;

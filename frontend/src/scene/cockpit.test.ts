@@ -54,7 +54,7 @@ describe("mountDevices", () => {
     const glass = models.get("crt-tv")?.getObjectByName("Screen") as Mesh;
     expect(glass.name).toBe("Screen");
     expect(findScreen(cockpit, "Screen_Drone").geometry).toBe(glass.geometry);
-    expect(findScreen(cockpit, "Screen_Aux_2").geometry).toBe(glass.geometry);
+    expect(findScreen(cockpit, "Screen_Alerts").geometry).toBe(glass.geometry);
   });
 
   it("fails clearly when a mount is missing from the cockpit", () => {
