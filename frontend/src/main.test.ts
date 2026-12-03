@@ -7,6 +7,8 @@ interface FakeEvent {
   pointerType: string;
   clientX: number;
   clientY: number;
+  code: string;
+  preventDefault: () => void;
 }
 type Listener = (event: FakeEvent) => void;
 
@@ -61,9 +63,20 @@ function fakePage() {
   vi.stubGlobal("document", page);
   vi.stubGlobal("window", { devicePixelRatio: 3, innerWidth: 1280, innerHeight: 720, addEventListener: listen });
   vi.stubGlobal("requestAnimationFrame", (frame: (milliseconds: number) => void) => frames.push(frame));
+  const preventDefault = vi.fn();
+  const event = (movementX: number, movementY: number, pointerType: string, code: string): FakeEvent => ({
+    movementX,
+    movementY,
+    pointerType,
+    clientX: movementX,
+    clientY: movementY,
+    code,
+    preventDefault,
+  });
   const fire = (type: string, movementX = 0, movementY = 0, pointerType = "mouse") =>
-    listeners.get(type)?.({ movementX, movementY, pointerType, clientX: movementX, clientY: movementY });
-  return { page, canvas, readouts, toggle, setProperty, frames, fire };
+    listeners.get(type)?.(event(movementX, movementY, pointerType, ""));
+  const press = (code: string) => listeners.get("keydown")?.(event(0, 0, "", code));
+  return { page, canvas, readouts, toggle, setProperty, frames, fire, press, preventDefault };
 }
 
 beforeEach(() => {
@@ -140,6 +153,32 @@ it("goes back to the seat when the pointer is released", async () => {
   page.pointerLockElement = null;
   fire("pointerlockchange");
   expect(viewer.leave).toHaveBeenCalledOnce();
+});
+
+it("goes back to the seat on Space, a key the browser leaves to the page", async () => {
+  const { press, preventDefault } = fakePage();
+  await import("./main");
+
+  press("Space");
+  expect(viewer.leave).toHaveBeenCalledOnce();
+  expect(preventDefault).toHaveBeenCalledOnce();
+});
+
+it("goes back to the seat on Escape when the browser lets the page see it", async () => {
+  const { press } = fakePage();
+  await import("./main");
+
+  press("Escape");
+  expect(viewer.leave).toHaveBeenCalledOnce();
+});
+
+it("ignores the other keys", async () => {
+  const { press, preventDefault } = fakePage();
+  await import("./main");
+
+  press("KeyA");
+  expect(viewer.leave).not.toHaveBeenCalled();
+  expect(preventDefault).not.toHaveBeenCalled();
 });
 
 it("shows the glitch, the focused state and the aimed monitor of each frame", async () => {

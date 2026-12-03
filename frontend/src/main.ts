@@ -36,6 +36,13 @@ document.addEventListener("pointerlockchange", () => {
     viewer.leave();
   }
 });
+const BACK_KEYS = new Set(["Space", "Escape"]);
+document.addEventListener("keydown", (event) => {
+  if (BACK_KEYS.has(event.code)) {
+    event.preventDefault();
+    viewer.leave();
+  }
+});
 document.addEventListener("pointermove", (event) => {
   if (isLooking() || event.pointerType === "touch") {
     viewer.look(event.movementX, event.movementY);
