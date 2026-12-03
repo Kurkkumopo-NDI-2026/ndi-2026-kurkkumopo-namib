@@ -106,9 +106,10 @@ Python script:
 3. All meshes of a model unwrapped together (Smart UV Project) and baked with Cycles into one colour map and one
    normal map: 512 px for the mule, the field lab, the solar array and the helipad, 256 px for the others. Only the
    models with tread, panel lines or matting get a normal map. The materials then keep only these maps, with their
-   roughness and metalness as plain values, and an emission for the lights.
+   roughness and metalness as plain values, and an emission for the lights. Metalness stays at 0.35 at most: the
+   drone feed has no environment map, and a fully metallic surface would render almost black.
 4. Some carry Poly Haven props (CC0, see [CREDITS.md](CREDITS.md)), decimated and joined to their body with their
-   own 256 px textures: jerrycans and a crate on the mule, crates and a drum by the field lab, jerrycans by the water
+   own 256 px colour and 128 px normal maps, their ARM map dropped: jerrycans and a crate on the mule, crates and a drum by the field lab, jerrycans by the water
    tank, a generator by the batteries.
 5. Export as above, WebP quality 78.
 
