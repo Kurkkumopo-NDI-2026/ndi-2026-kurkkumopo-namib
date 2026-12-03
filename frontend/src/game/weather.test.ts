@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { weatherAt } from "./weather";
+import { startMission } from "./state";
+import { weatherAt, weatherOf } from "./weather";
 
 describe("weatherAt", () => {
   it("matches the conditions of the mission brief at the hottest hour", () => {
@@ -18,5 +19,12 @@ describe("weatherAt", () => {
 
   it("repeats every day", () => {
     expect(weatherAt(26 * 60)).toEqual(weatherAt(2 * 60));
+  });
+});
+
+describe("weatherOf", () => {
+  it("reads the weather at the time of the mission", () => {
+    expect(weatherOf(startMission(1))).toEqual(weatherAt(5 * 60));
+    expect(weatherOf({ minute: 14 * 60 })).toEqual(weatherAt(14 * 60));
   });
 });

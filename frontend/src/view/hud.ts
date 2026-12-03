@@ -1,5 +1,5 @@
 import { type MissionState, RAID_DAYS } from "../game/state";
-import { DAY_MINUTES, weatherAt } from "../game/weather";
+import { DAY_MINUTES, weatherOf } from "../game/weather";
 
 /** Clock time of a minute of the day, as HH:MM. */
 export function formatClock(minutes: number): string {
@@ -14,7 +14,7 @@ export type HudField = (typeof HUD_FIELDS)[number];
 
 /** Text of each readout of the visor at a moment of the mission. */
 export function hudReadouts(mission: Pick<MissionState, "day" | "minute">): Readonly<Record<HudField, string>> {
-  const weather = weatherAt(mission.minute);
+  const weather = weatherOf(mission);
   return {
     day: `Jour ${mission.day} / ${RAID_DAYS} · Désert du Namib`,
     clock: formatClock(mission.minute),

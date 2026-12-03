@@ -1,3 +1,5 @@
+import type { MissionState } from "./state";
+
 export const DAY_MINUTES = 24 * 60;
 const HOTTEST_MINUTE = 14 * 60;
 
@@ -25,4 +27,9 @@ export function weatherAt(minutes: number): Weather {
     wind: Math.round(6 + heat * 22),
     humidity: Math.round(34 - heat * 26),
   };
+}
+
+/** The weather over the camp as the mission stands. */
+export function weatherOf(state: Pick<MissionState, "minute">): Weather {
+  return weatherAt(state.minute);
 }

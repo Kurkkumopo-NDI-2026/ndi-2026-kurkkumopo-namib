@@ -1,7 +1,10 @@
 import { DAY_END, DAY_START, type MissionState, RAID_DAYS } from "./state";
 
-/** One thing that changes as mission time goes by. */
-type System = (state: MissionState, minutes: number) => MissionState;
+/**
+ * One thing that changes as mission time goes by. `before` is the mission when the step started:
+ * a day that differs from it means the night went by.
+ */
+export type System = (state: MissionState, minutes: number, before: MissionState) => MissionState;
 
 /**
  * The night goes by at once: the day that ends at dusk hands over to the next one at dawn,
@@ -29,5 +32,5 @@ export function tick(state: MissionState, minutes: number): MissionState {
   if (state.outcome !== "running" || state.crises.length > 0 || minutes <= 0) {
     return state;
   }
-  return SYSTEMS.reduce((current, system) => system(current, minutes), state);
+  return SYSTEMS.reduce((current, system) => system(current, minutes, state), state);
 }
