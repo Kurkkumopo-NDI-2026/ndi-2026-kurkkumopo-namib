@@ -49,3 +49,11 @@ export function hudReadouts(minutes: number): Readonly<Record<HudField, string>>
     humidity: `${weather.humidity} %`,
   };
 }
+
+const MISSION_START = 5 * 60;
+const SECONDS_PER_MINUTE = 2;
+
+/** Minute of the day shown on the visor, a number of seconds after the viewer started. */
+export function missionMinute(seconds: number): number {
+  return MISSION_START + seconds / SECONDS_PER_MINUTE;
+}

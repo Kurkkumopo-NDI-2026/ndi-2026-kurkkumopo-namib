@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatClock, HUD_FIELDS, hudReadouts, weatherAt } from "./hud";
+import { formatClock, HUD_FIELDS, hudReadouts, missionMinute, weatherAt } from "./hud";
 
 describe("formatClock", () => {
   it("pads hours and minutes", () => {
@@ -50,5 +50,15 @@ describe("hudReadouts", () => {
       wind: "28 km/h",
       humidity: "8 %",
     });
+  });
+});
+
+describe("missionMinute", () => {
+  it("starts the day at 05:00", () => {
+    expect(formatClock(missionMinute(0))).toBe("05:00");
+  });
+
+  it("runs one mission minute every two seconds", () => {
+    expect(formatClock(missionMinute(60))).toBe("05:30");
   });
 });
