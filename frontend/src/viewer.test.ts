@@ -22,7 +22,7 @@ function fakeRenderer(): { renderer: Renderer; passes: Pass[]; log: string[] } {
     autoClear: true,
     setSize: (width, height) => log.push(`size ${width}x${height}`),
     setRenderTarget: (renderTarget) => {
-      target = renderTarget ? `feed ${renderTarget.width}x${renderTarget.height}` : "screen";
+      target = renderTarget ? `target ${renderTarget.width}x${renderTarget.height}` : "screen";
     },
     setViewport: (...rect) => {
       viewport = rect.join(",");
@@ -40,9 +40,17 @@ function fakeCanvas(): HTMLCanvasElement {
   return { getContext: () => pen } as unknown as HTMLCanvasElement;
 }
 
+/** Fake models, with the drone monitor in front of the seat and the minitel off to the right. */
+function wall() {
+  const models = fakeModels();
+  models.get("cockpit")?.getObjectByName("Screen_Drone")?.position.set(0, 1.25, -3);
+  models.get("cockpit")?.getObjectByName("Screen_Minitel")?.position.set(2, 1.25, -3);
+  return models;
+}
+
 function setup() {
   const fake = fakeRenderer();
-  const viewer = createViewer(fakeModels(), fake.renderer, fakeCanvas);
+  const viewer = createViewer(wall(), fake.renderer, fakeCanvas);
   viewer.resize(1600, 900);
   return { ...fake, viewer };
 }
@@ -51,7 +59,7 @@ describe("createViewer", () => {
   it("films the camp with the drone, then draws the cockpit, then the holograms on top", () => {
     const { viewer, passes, log } = setup();
     viewer.render(1);
-    expect(passes.map((pass) => pass.target)).toEqual(["feed 1024x576", "screen", "screen"]);
+    expect(passes.map((pass) => pass.target)).toEqual(["target 1024x576", "screen", "screen"]);
     expect(passes[1].viewport).toBe("0,0,1600,900");
     expect(passes[2].viewport).toBe("24,760,348,116");
     expect(passes.map((pass) => pass.autoClear)).toEqual([true, true, false]);
@@ -112,5 +120,124 @@ describe("createViewer", () => {
     expect(log).toContain("size 800x800");
     expect((passes[1].camera as PerspectiveCamera).aspect).toBe(1);
     expect(passes[2].viewport).toBe("24,660,348,116");
+  });
+});
+
+describe("focusing a monitor", () => {
+  function eyeOf(passes: Pass[]): PerspectiveCamera {
+    const cockpitPasses = passes.filter((pass) => pass.target === "screen" && pass.autoClear);
+    return cockpitPasses.at(-1)?.camera as PerspectiveCamera;
+  }
+
+  it("tells which monitor is under the centre of the view", () => {
+    const { viewer } = setup();
+    expect(viewer.render(0).aimed).toBe("Screen_Drone");
+    viewer.look(0, -100000);
+    expect(viewer.render(1).aimed).toBeNull();
+  });
+
+  it("opens the clicked monitor behind a burst of glitch", () => {
+    const { viewer, passes } = setup();
+    viewer.render(10);
+    viewer.click(0, 0);
+    expect(viewer.render(10.06)).toMatchObject({ focused: null, aimed: null });
+    expect(viewer.render(10.06).glitch).toBeCloseTo(0.5);
+    expect(viewer.render(10.13)).toMatchObject({ focused: "Screen_Drone", aimed: null });
+    expect(viewer.render(10.13).glitch).toBeGreaterThan(0.95);
+    expect(viewer.render(12)).toEqual({ glitch: 0, focused: "Screen_Drone", aimed: null });
+    passes.length = 0;
+    viewer.render(12);
+    expect(passes.map((pass) => pass.target)).toEqual(["target 1024x576", "screen"]);
+  });
+
+  it("draws the cockpit off screen and tears it apart while the view changes", () => {
+    const { viewer, passes } = setup();
+    viewer.render(10);
+    viewer.click(0, 0);
+    passes.length = 0;
+    viewer.render(10.06);
+    expect(passes.map((pass) => pass.target)).toEqual(["target 1024x576", "target 1600x900", "screen"]);
+    const tear = passes[2].scene.children[0] as Mesh;
+    const { uAmount, uPicture, uTime } = (tear.material as ShaderMaterial).uniforms;
+    expect(uAmount.value).toBeCloseTo(0.5);
+    expect(uTime.value).toBe(10.06);
+    expect(uPicture.value.isRenderTargetTexture).toBe(true);
+  });
+
+  it("drops the holograms while the picture is broken", () => {
+    const { viewer, passes } = setup();
+    viewer.render(10);
+    viewer.click(-0.9, -0.9);
+    viewer.click(0, 0);
+    passes.length = 0;
+    viewer.render(10.2);
+    expect(passes.every((pass) => pass.autoClear)).toBe(true);
+  });
+
+  it("fills the view with the monitor, seen straight on", () => {
+    const { viewer, passes } = setup();
+    viewer.render(0);
+    viewer.click(0, 0);
+    viewer.render(5);
+    const eye = eyeOf(passes);
+    expect(eye.position.x).toBeCloseTo(0);
+    expect(eye.position.y).toBeCloseTo(1.25);
+    expect(eye.position.z).toBeCloseTo(-2.5 + 1 / Math.tan((58 * Math.PI) / 360));
+    expect(eye.rotation.x).toBeCloseTo(0);
+  });
+
+  it("opens the monitor under the pointer when the click is off centre", () => {
+    const { viewer } = setup();
+    viewer.render(0);
+    viewer.click(0.92, 0);
+    expect(viewer.render(5).focused).toBe("Screen_Minitel");
+  });
+
+  it("does nothing when the click misses every monitor", () => {
+    const { viewer } = setup();
+    viewer.render(0);
+    viewer.click(-0.9, -0.9);
+    expect(viewer.render(5)).toEqual({ glitch: 0, focused: null, aimed: "Screen_Drone" });
+  });
+
+  it("keeps the head still while a monitor fills the view", () => {
+    const { viewer, passes } = setup();
+    viewer.render(0);
+    viewer.click(0, 0);
+    viewer.look(-500, 0);
+    viewer.render(5);
+    viewer.leave();
+    viewer.render(10);
+    expect(eyeOf(passes).rotation.y).toBe(0);
+  });
+
+  it("goes back to the seat on the next click, through the glitch again", () => {
+    const { viewer, passes } = setup();
+    viewer.render(0);
+    viewer.click(0, 0);
+    viewer.render(5);
+    viewer.click(0, 0);
+    expect(viewer.render(5.05).focused).toBe("Screen_Drone");
+    expect(viewer.render(7)).toEqual({ glitch: 0, focused: null, aimed: "Screen_Drone" });
+    expect(eyeOf(passes).position.toArray()).toEqual([0, 1.25, 0]);
+    expect(passes.slice(-3).map((pass) => pass.autoClear)).toEqual([true, true, false]);
+  });
+
+  it("goes back to the seat when asked to leave", () => {
+    const { viewer } = setup();
+    viewer.render(0);
+    viewer.click(0, 0);
+    viewer.render(5);
+    viewer.leave();
+    expect(viewer.render(7).focused).toBeNull();
+  });
+
+  it("ignores clicks while the picture is broken", () => {
+    const { viewer } = setup();
+    viewer.render(0);
+    viewer.click(0, 0);
+    viewer.render(0.2);
+    viewer.click(0, 0);
+    expect(viewer.render(5).focused).toBe("Screen_Drone");
   });
 });

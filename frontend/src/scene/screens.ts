@@ -14,6 +14,17 @@ export const SCREEN_NAMES = [
 export type ScreenName = (typeof SCREEN_NAMES)[number];
 export type ToolScreen = Exclude<ScreenName, "Screen_Drone">;
 
+/** Short name of each monitor, shown when the player aims at it. */
+export const SCREEN_LABELS: Readonly<Record<ScreenName, string>> = {
+  Screen_Drone: "Vue drone",
+  Screen_Checklist: "Check-list",
+  Screen_Metrics: "Cockpit",
+  Screen_Alerts: "Alertes",
+  Screen_Minitel: "Minitel",
+  Screen_Aux_1: "Liaison QG",
+  Screen_Aux_2: "Caméra mule",
+};
+
 export interface ScreenPage {
   readonly title: string;
   /** Phosphor colour of the text. */

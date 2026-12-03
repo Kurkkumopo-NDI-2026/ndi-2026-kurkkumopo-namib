@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { createPageTexture, PAGE_SIZE, paintPage, type Pen, SCREEN_NAMES, SCREEN_PAGES } from "./screens";
+import {
+  createPageTexture,
+  PAGE_SIZE,
+  paintPage,
+  type Pen,
+  SCREEN_LABELS,
+  SCREEN_NAMES,
+  SCREEN_PAGES,
+} from "./screens";
 
 interface Stroke {
   readonly text: string;
@@ -23,6 +31,13 @@ function fakePen(): { pen: Pen; texts: Stroke[]; rects: number[][] } {
   };
   return { pen, texts, rects };
 }
+
+describe("screen labels", () => {
+  it("names every monitor", () => {
+    expect(Object.keys(SCREEN_LABELS).sort()).toEqual([...SCREEN_NAMES].sort());
+    expect(new Set(Object.values(SCREEN_LABELS)).size).toBe(SCREEN_NAMES.length);
+  });
+});
 
 describe("screen pages", () => {
   it("has a page for every monitor except the drone feed", () => {

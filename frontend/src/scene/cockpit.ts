@@ -1,4 +1,15 @@
-import { AmbientLight, type Material, Mesh, type Object3D, PointLight, Scene, Vector3 } from "three";
+import {
+  AmbientLight,
+  Box3,
+  type BufferAttribute,
+  type Material,
+  Mesh,
+  type Object3D,
+  PointLight,
+  Quaternion,
+  Scene,
+  Vector3,
+} from "three";
 import { SCREEN_NAMES, type ScreenName } from "./screens";
 
 const SEAT_NAME = "Seat_Camera";
@@ -13,15 +24,42 @@ function findNode(cockpit: Object3D, name: string): Object3D {
   return node;
 }
 
+/** The glass of a monitor. */
+export function findScreen(cockpit: Object3D, name: ScreenName): Mesh {
+  const glass = findNode(cockpit, name);
+  if (!(glass instanceof Mesh)) {
+    throw new TypeError(`Cockpit node ${name} is not a mesh`);
+  }
+  return glass;
+}
+
 /** Puts a picture on the glass of every monitor. */
 export function fitScreens(cockpit: Object3D, materials: ScreenMaterials): void {
   for (const name of SCREEN_NAMES) {
-    const glass = findNode(cockpit, name);
-    if (!(glass instanceof Mesh)) {
-      throw new TypeError(`Cockpit node ${name} is not a mesh`);
-    }
-    glass.material = materials[name];
+    findScreen(cockpit, name).material = materials[name];
   }
+}
+
+export interface Pose {
+  readonly position: Vector3;
+  readonly quaternion: Quaternion;
+}
+
+/**
+ * Where to put a camera so that a monitor fills the view: straight in front of the glass,
+ * just far enough to see all of it. `fov` is the vertical field of view, in degrees.
+ */
+export function facingPose(glass: Mesh, fov: number, aspect: number): Pose {
+  glass.updateWorldMatrix(true, false);
+  const bounds = new Box3().setFromBufferAttribute(glass.geometry.getAttribute("position") as BufferAttribute);
+  const size = bounds.getSize(new Vector3()).multiply(glass.getWorldScale(new Vector3()));
+  const halfTan = Math.tan((fov * Math.PI) / 360);
+  const distance = Math.max(size.y / 2 / halfTan, size.x / 2 / (halfTan * aspect)) + size.z / 2;
+
+  const quaternion = glass.getWorldQuaternion(new Quaternion());
+  const outwards = new Vector3(0, 0, 1).applyQuaternion(quaternion);
+  const centre = glass.localToWorld(bounds.getCenter(new Vector3()));
+  return { position: centre.addScaledVector(outwards, distance), quaternion };
 }
 
 /** Where the head of the seated player is. */
