@@ -1,0 +1,67 @@
+import { describe, expect, it } from "vitest";
+import { createMinitel } from "./minitel";
+import { type Pen, SCREEN_PAGES } from "./screens";
+
+function fakeCanvas() {
+  const texts: string[] = [];
+  const pen: Pen = {
+    fillStyle: "",
+    font: "",
+    textBaseline: "alphabetic",
+    fillRect: () => undefined,
+    fillText: (text: string) => {
+      texts.push(text);
+    },
+  };
+  const canvas = { width: 0, height: 0, getContext: () => pen } as unknown as HTMLCanvasElement;
+  return { canvas, texts };
+}
+
+/** Text of the last paint of the tube, between the title and the keys. */
+function lastPaint(texts: string[]): string[] {
+  const start = texts.lastIndexOf(SCREEN_PAGES.Screen_Minitel.title);
+  return texts.slice(start + 1, -1);
+}
+
+describe("createMinitel", () => {
+  it("shows the opening page until the first frame", () => {
+    const { canvas, texts } = fakeCanvas();
+    const minitel = createMinitel(canvas);
+    expect(minitel.texture.image).toBe(canvas);
+    expect(lastPaint(texts)).toEqual(SCREEN_PAGES.Screen_Minitel.lines);
+  });
+
+  it("types the conversation out and repaints only when the text changes", () => {
+    const { canvas, texts } = fakeCanvas();
+    const minitel = createMinitel(canvas);
+    const version = minitel.texture.version;
+    minitel.update(10);
+    expect(lastPaint(texts).at(-1)).toBe("> _");
+    expect(minitel.texture.version).toBe(version + 1);
+    const painted = texts.length;
+    minitel.update(10.1);
+    expect(texts).toHaveLength(painted);
+    expect(minitel.texture.version).toBe(version + 1);
+  });
+
+  it("takes the keys of a message and answers it", () => {
+    const { canvas, texts } = fakeCanvas();
+    const minitel = createMinitel(canvas);
+    expect([..."meteo", "Enter"].every((key) => minitel.press(key, 10))).toBe(true);
+    minitel.update(20);
+    expect(lastPaint(texts).join(" ")).toContain("MIRA> 05:05 AIR");
+  });
+
+  it("leaves the other keys alone", () => {
+    const minitel = createMinitel(fakeCanvas().canvas);
+    expect(minitel.press("Tab", 10)).toBe(false);
+  });
+
+  it("asks unprompted whether the explorer is still there", () => {
+    const { canvas, texts } = fakeCanvas();
+    const minitel = createMinitel(canvas);
+    minitel.update(45);
+    minitel.update(50);
+    expect(lastPaint(texts).join(" ")).toContain("TOUJOURS LA ?");
+  });
+});

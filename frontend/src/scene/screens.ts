@@ -101,8 +101,6 @@ export const SCREEN_PAGES: Readonly<Record<ToolScreen, ScreenPage>> = {
       "",
       "MIRA> BONJOUR STEPHANE.",
       "MIRA> TU AS DORMI 5 H. PRET ?",
-      "",
-      "> _",
     ],
     keys: "SOMMAIRE   GUIDE   ENVOI",
   },
@@ -146,15 +144,20 @@ export function paintPage(pen: Pen, page: ScreenPage): void {
   pen.fillText(page.keys, MARGIN, PAGE_SIZE.height - MARGIN - LINE_HEIGHT);
 }
 
-/** Paints a page on a canvas and wraps it as a picture for a monitor. */
-export function createPageTexture(page: ScreenPage, canvas: HTMLCanvasElement): CanvasTexture {
-  canvas.width = PAGE_SIZE.width;
-  canvas.height = PAGE_SIZE.height;
+/** The 2D pen of a canvas. */
+export function penOf(canvas: HTMLCanvasElement): Pen {
   const pen = canvas.getContext("2d");
   if (!pen) {
     throw new Error("Canvas 2D drawing is not available");
   }
-  paintPage(pen, page);
+  return pen;
+}
+
+/** Paints a page on a canvas and wraps it as a picture for a monitor. */
+export function createPageTexture(page: ScreenPage, canvas: HTMLCanvasElement): CanvasTexture {
+  canvas.width = PAGE_SIZE.width;
+  canvas.height = PAGE_SIZE.height;
+  paintPage(penOf(canvas), page);
   const texture = new CanvasTexture(canvas);
   texture.colorSpace = SRGBColorSpace;
   return texture;

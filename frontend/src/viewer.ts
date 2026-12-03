@@ -12,6 +12,7 @@ import { createCrtMaterial, DRONE_FEED, TOOL_SCREEN, updateCrt } from "./scene/c
 import { flyDrone } from "./scene/drone";
 import { createGlitchPass, setGlitch } from "./scene/glitch";
 import { buildHolograms, hologramViewport, spinHolograms } from "./scene/hologram";
+import { createMinitel } from "./scene/minitel";
 import { animateOutdoor, buildOutdoor, type Models, pickModel } from "./scene/outdoor";
 import { createPageTexture, SCREEN_NAMES, SCREEN_PAGES, type ScreenName, type ToolScreen } from "./scene/screens";
 import {
@@ -63,6 +64,8 @@ export interface Viewer {
   click(x: number, y: number): void;
   /** Goes back to the seat. */
   leave(): void;
+  /** A key typed on the keyboard, by its `KeyboardEvent.key`. False when the monitor in view has no use for it. */
+  type(key: string): boolean;
 }
 
 /** The seated view of the command post, with the drone feed live on the main monitor. */
@@ -71,9 +74,13 @@ export function createViewer(models: Models, renderer: Renderer, makeCanvas: () 
   const feed = new WebGLRenderTarget(FEED_WIDTH, FEED_HEIGHT);
   const drone = new PerspectiveCamera(50, FEED_WIDTH / FEED_HEIGHT, 1, 400);
 
+  const minitel = createMinitel(makeCanvas());
   const tools = Object.entries(SCREEN_PAGES).map(([name, page]): [ToolScreen, ShaderMaterial] => [
     name as ToolScreen,
-    createCrtMaterial(createPageTexture(page, makeCanvas()), TOOL_SCREEN),
+    createCrtMaterial(
+      name === "Screen_Minitel" ? minitel.texture : createPageTexture(page, makeCanvas()),
+      TOOL_SCREEN,
+    ),
   ]);
   const droneScreen = createCrtMaterial(feed.texture, DRONE_FEED);
   const screens = [droneScreen, ...tools.map(([, material]) => material)];
@@ -134,6 +141,9 @@ export function createViewer(models: Models, renderer: Renderer, makeCanvas: () 
     leave() {
       focus = moveFocus(focus, null, now);
     },
+    type(key) {
+      return focus.to === "Screen_Minitel" && isSettled(focus, now) && minitel.press(key, now);
+    },
     resize(newWidth, newHeight) {
       width = newWidth;
       height = newHeight;
@@ -152,6 +162,7 @@ export function createViewer(models: Models, renderer: Renderer, makeCanvas: () 
       animateOutdoor(outdoor, seconds);
       flyDrone(drone, seconds);
       spinHolograms(holograms, seconds);
+      minitel.update(seconds);
       for (const screen of screens) {
         updateCrt(screen, seconds);
       }
