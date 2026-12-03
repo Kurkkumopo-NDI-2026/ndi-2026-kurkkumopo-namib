@@ -114,6 +114,10 @@ Python script:
 The moving parts (wheels, propellers, sensor head, rotor, dish, anemometer, windsock) keep their pivot where the old
 models had it, so the viewer and its tests do not change.
 
+`explorer` (bush hat, field shirt, cargo trousers, trekking pack) and `viper` (a Peringuey's adder, its body swept
+along an S curve, dark blotches from a Voronoi pattern) are built the same way, with a 256 px colour map and no normal
+map. The arms of the explorer now pivot at his real shoulders, 0.2 m from his axis.
+
 ## Looking at the result
 
 ```sh
