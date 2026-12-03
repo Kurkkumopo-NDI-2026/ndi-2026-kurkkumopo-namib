@@ -104,9 +104,13 @@ export interface Objective {
   /** Day of the raid it belongs to. */
   readonly day: number;
   readonly done: boolean;
+  /** Share of the work done, from 0 to 1. */
+  readonly progress: number;
 }
 
 export type Outcome = "running" | "won" | "lost";
+/** Why a lost mission was lost: the water ran out, or a heat stroke. */
+export type LossReason = "water" | "heat";
 
 /** Everything the game knows about the mission. Screens and MIRA only read it. */
 export interface MissionState {
@@ -117,6 +121,8 @@ export interface MissionState {
   /** Minute of the day. */
   readonly minute: number;
   readonly outcome: Outcome;
+  /** Set when the mission is lost, null otherwise. */
+  readonly lossReason: LossReason | null;
   readonly resources: Resources;
   readonly explorer: Explorer;
   readonly camp: Camp;
@@ -147,10 +153,10 @@ const MACHINES: Readonly<Record<MachineId, Machine>> = {
 };
 
 const OBJECTIVES: readonly Objective[] = [
-  { id: "survey", label: "Cartographier la dune 7 au drone", day: 1, done: false },
-  { id: "panels", label: "Nettoyer les panneaux solaires", day: 2, done: false },
-  { id: "samples", label: "Rapporter les relevés de la mule", day: 3, done: false },
-  { id: "report", label: "Envoyer le rapport au QG", day: 4, done: false },
+  { id: "survey", label: "Cartographier la dune 7 au drone", day: 1, done: false, progress: 0 },
+  { id: "panels", label: "Nettoyer les panneaux solaires", day: 2, done: false, progress: 0 },
+  { id: "samples", label: "Rapporter les relevés de la mule", day: 3, done: false, progress: 0 },
+  { id: "report", label: "Envoyer le rapport au QG", day: 4, done: false, progress: 0 },
 ];
 
 /** The mission at the first briefing. The same seed replays the same mission. */
@@ -160,6 +166,7 @@ export function startMission(seed: number): MissionState {
     day: 1,
     minute: DAY_START,
     outcome: "running",
+    lossReason: null,
     resources: { energy: 8, water: 12, fuel: 10, parts: 3 },
     explorer: { hydration: 100, temperature: 37 },
     camp: { panelsFolded: false, turbinesBraked: false, turbinesBroken: false, generatorOn: false },
