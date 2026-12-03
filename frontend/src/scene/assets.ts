@@ -19,6 +19,8 @@ export const MODEL_NAMES = [
   "rock-c",
   "dead-acacia",
   "cockpit",
+  "crt-tv",
+  "minitel",
 ] as const;
 
 export type ModelName = (typeof MODEL_NAMES)[number];
