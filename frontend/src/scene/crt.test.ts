@@ -37,6 +37,11 @@ describe("createCrtMaterial", () => {
   it("leaves tool screens in their own colours", () => {
     expect(createCrtMaterial(new Texture(), TOOL_SCREEN).uniforms.uGrade.value).toBe(0);
   });
+
+  it("draws the targeting overlay on the drone feed only", () => {
+    expect(createCrtMaterial(new Texture(), DRONE_FEED).uniforms.uOverlay.value).toBe(1);
+    expect(createCrtMaterial(new Texture(), TOOL_SCREEN).uniforms.uOverlay.value).toBe(0);
+  });
 });
 
 describe("updateCrt", () => {
