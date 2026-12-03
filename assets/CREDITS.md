@@ -1,6 +1,7 @@
 # Third-party 3D models
 
-Models made by other people, shipped in `frontend/public/models/`. Every other model is our own.
+Models made by other people, shipped in `frontend/public/models/`, whole or as a prop inside one of our models.
+Every other model is our own.
 
 | File | Title | Author | Source | Licence | Changes |
 |---|---|---|---|---|---|
@@ -12,3 +13,5 @@ Models made by other people, shipped in `frontend/public/models/`. Every other m
 | `rock-b.glb` | Namaqualand Boulder 06 | Greg Zaal, Jenelle van Heerden | https://polyhaven.com/a/namaqualand_boulder_06 | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | Modified: decimated to 600 triangles, ambient occlusion baked into the colour map, textures resized (512 px colour, 256 px normal) and compressed to WebP, scaled to 1.9 m, sunk a little into the sand. |
 | `rock-c.glb` | Namaqualand Boulder 03 | Jenelle van Heerden, Dario Barresi | https://polyhaven.com/a/namaqualand_boulder_03 | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | Modified: decimated to 800 triangles, ambient occlusion baked into the colour map, textures resized (512 px colour, 256 px normal) and compressed to WebP, scaled to 3.2 m, sunk a little into the sand. |
 | `dead-acacia.glb` | Dead Quiver Trunk | James Ray Cock, Dario Barresi, Rico Cilliers | https://polyhaven.com/a/dead_quiver_trunk | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | Modified: decimated to 500 triangles, ambient occlusion baked into the colour map, textures resized (256 px colour, 128 px normal) and compressed to WebP, scaled by 1.15. Our own forked crown of dead branches added on top. |
+| `mule-qrx16.glb` | Metal Jerrycan Green | Ulan Cabanilla | https://polyhaven.com/a/metal_jerrycan_green | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | Modified: decimated to 240 triangles, textures resized (256 px colour, 128 px normal and ARM) and compressed to WebP. Two copies stand on the cargo deck of our rover. |
+| `mule-qrx16.glb` | Wooden Military Crate | Prabhjinder Singh | https://polyhaven.com/a/wooden_military_crate | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | Modified: decimated to 150 triangles, scaled by 0.42, ambient occlusion baked into the colour map, textures resized (256 px colour, 128 px normal) and compressed to WebP. Stands on the cargo deck of our rover. |
