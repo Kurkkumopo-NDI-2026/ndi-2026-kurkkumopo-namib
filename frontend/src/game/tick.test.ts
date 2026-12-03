@@ -73,7 +73,14 @@ describe("tick", () => {
     expect(tick(startMission(1), 60).objectives[0].progress).toBeGreaterThan(0);
   });
 
-  it("leaves the seed alone", () => {
-    expect(tick(startMission(2019), DAY).seed).toBe(2019);
+  it("replays the same mission from the same seed", () => {
+    expect(tick(tick(startMission(2019), DAY), DAY)).toEqual(tick(tick(startMission(2019), DAY), DAY));
+  });
+
+  it("announces the storms of the day ahead of time", () => {
+    const dawn = tick(tick(startMission(2019), 1), DAY - 1);
+    expect(dawn.forecasts).toEqual([]);
+    const morning = tick(dawn, 5 * 60);
+    expect(morning.forecasts).toEqual([{ kind: "sandstorm", day: 2, minute: 11 * 60 + 24, probability: 0.7 }]);
   });
 });
