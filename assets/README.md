@@ -34,6 +34,7 @@ of the monitor wall, the Minitel of the desk, and the scanned rocks and dead tre
 | `drone` | `Prop_1` to `Prop_4` | Propellers, not animated yet. |
 | `explorer` | `Arm_L`, `Arm_R`, `Leg_L`, `Leg_R` | Limbs pivoting at shoulder and hip, not animated yet. |
 | `helipad` | `Windsock` | Not animated yet. |
+| `solar-array` | `Panels` | The three panels, hinged together along X at 0.8 m: not animated yet. |
 | `viper` | `Head` | Not animated yet. |
 
 The TV is loaded once and shared: the six copies reuse its geometry and textures.
@@ -111,7 +112,8 @@ Python script:
    tank, a generator by the batteries.
 5. Export as above, WebP quality 78.
 
-The moving parts (wheels, propellers, sensor head, rotor, dish, anemometer, windsock) keep their pivot where the old
+The helipad has three charging pads wired to a charger, where the drones land to recharge. The moving parts
+(wheels, propellers, sensor head, rotor, dish, anemometer, windsock) keep their pivot where the old
 models had it, so the viewer and its tests do not change.
 
 `explorer` (bush hat, field shirt, cargo trousers, trekking pack) and `viper` (a Peringuey's adder, its body swept
