@@ -115,6 +115,37 @@ body {
   transform: translateX(-50%);
 }
 
-.looking .hud-hint {
+.hud-aim {
+  position: absolute;
+  top: calc(50% + 24px);
+  left: 50%;
+  padding: 3px 10px;
+  border: 1px solid var(--holo-dim);
+  background: var(--holo-glass);
+  transform: translateX(-50%);
+}
+
+.hud-aim:empty,
+.hud-hint-screen,
+.looking .hud-hint-seat,
+.focused .hud-hint-seat,
+.focused .hud-panel,
+.focused .hud-reticle {
   display: none;
+}
+
+.focused .hud-hint-screen {
+  display: block;
+}
+
+#fog {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  opacity: var(--fog, 0);
+  background:
+    radial-gradient(ellipse 60% 45% at 30% 40%, rgb(214 228 240 / 90%), transparent),
+    radial-gradient(ellipse 55% 50% at 72% 62%, rgb(196 214 230 / 90%), transparent),
+    rgb(150 172 192 / 96%);
+  backdrop-filter: blur(calc(var(--fog, 0) * 16px));
 }

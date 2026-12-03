@@ -2,6 +2,7 @@ import "./style.css";
 import { WebGLRenderer } from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { MODEL_NAMES, modelUrl } from "./scene/assets";
+import { SCREEN_LABELS } from "./scene/screens";
 import { HUD_FIELDS, hudReadouts, missionMinute } from "./view/hud";
 import { createViewer } from "./viewer";
 
@@ -20,22 +21,36 @@ const fit = (): void => viewer.resize(window.innerWidth, window.innerHeight);
 window.addEventListener("resize", fit);
 fit();
 
-canvas.addEventListener("click", () => {
-  canvas.requestPointerLock();
+const isLooking = (): boolean => document.pointerLockElement === canvas;
+canvas.addEventListener("click", (event) => {
+  if (isLooking()) {
+    viewer.click(0, 0);
+  } else {
+    viewer.click((event.clientX / window.innerWidth) * 2 - 1, 1 - (event.clientY / window.innerHeight) * 2);
+    canvas.requestPointerLock();
+  }
 });
 document.addEventListener("pointerlockchange", () => {
-  document.body.classList.toggle("looking", document.pointerLockElement === canvas);
+  document.body.classList.toggle("looking", isLooking());
+  if (!isLooking()) {
+    viewer.leave();
+  }
 });
 document.addEventListener("pointermove", (event) => {
-  if (document.pointerLockElement === canvas || event.pointerType === "touch") {
+  if (isLooking() || event.pointerType === "touch") {
     viewer.look(event.movementX, event.movementY);
   }
 });
 
 const readouts = HUD_FIELDS.map((field) => [field, document.querySelector(`[data-hud="${field}"]`)!] as const);
+const aim = document.querySelector('[data-hud="aim"]')!;
+const fog = document.querySelector<HTMLElement>("#fog")!;
 const frame = (milliseconds: number): void => {
   const seconds = milliseconds / 1000;
-  viewer.render(seconds);
+  const view = viewer.render(seconds);
+  fog.style.setProperty("--fog", view.fog.toFixed(3));
+  document.body.classList.toggle("focused", view.focused !== null);
+  aim.textContent = view.aimed ? SCREEN_LABELS[view.aimed] : "";
   const texts = hudReadouts(missionMinute(seconds));
   for (const [field, element] of readouts) {
     element.textContent = texts[field];

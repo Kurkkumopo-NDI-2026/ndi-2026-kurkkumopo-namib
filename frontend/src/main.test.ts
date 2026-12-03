@@ -1,9 +1,23 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { MODEL_NAMES } from "./scene/assets";
 
-type Listener = (event: { movementX: number; movementY: number; pointerType: string }) => void;
+interface FakeEvent {
+  movementX: number;
+  movementY: number;
+  pointerType: string;
+  clientX: number;
+  clientY: number;
+}
+type Listener = (event: FakeEvent) => void;
 
-const viewer = { render: vi.fn(), look: vi.fn(), resize: vi.fn() };
+const seatedFrame = { fog: 0, focused: null as string | null, aimed: null as string | null };
+const viewer = {
+  render: vi.fn((_seconds: number) => seatedFrame),
+  look: vi.fn(),
+  resize: vi.fn(),
+  click: vi.fn(),
+  leave: vi.fn(),
+};
 const createViewer = vi.fn((..._args: unknown[]) => viewer);
 const loadAsync = vi.fn(async (url: string) => ({ scene: { url } }));
 const setPixelRatio = vi.fn();
@@ -26,7 +40,8 @@ function fakePage() {
   const listeners = new Map<string, Listener>();
   const listen = (type: string, listener: Listener) => listeners.set(type, listener);
   const canvas = { addEventListener: listen, requestPointerLock: vi.fn() };
-  const readouts = new Map<string, { textContent: string }>();
+  const readouts = new Map<string, { textContent: string; style: { setProperty: typeof setProperty } }>();
+  const setProperty = vi.fn();
   const toggle = vi.fn();
   const frames: ((milliseconds: number) => void)[] = [];
   const page = {
@@ -38,7 +53,7 @@ function fakePage() {
       if (selector === "#view") {
         return canvas;
       }
-      const readout = readouts.get(selector) ?? { textContent: "" };
+      const readout = readouts.get(selector) ?? { textContent: "", style: { setProperty } };
       readouts.set(selector, readout);
       return readout;
     },
@@ -47,8 +62,8 @@ function fakePage() {
   vi.stubGlobal("window", { devicePixelRatio: 3, innerWidth: 1280, innerHeight: 720, addEventListener: listen });
   vi.stubGlobal("requestAnimationFrame", (frame: (milliseconds: number) => void) => frames.push(frame));
   const fire = (type: string, movementX = 0, movementY = 0, pointerType = "mouse") =>
-    listeners.get(type)?.({ movementX, movementY, pointerType });
-  return { page, canvas, readouts, toggle, frames, fire };
+    listeners.get(type)?.({ movementX, movementY, pointerType, clientX: movementX, clientY: movementY });
+  return { page, canvas, readouts, toggle, setProperty, frames, fire };
 }
 
 beforeEach(() => {
@@ -94,9 +109,53 @@ it("takes the pointer on click, so that no cursor is shown", async () => {
   page.pointerLockElement = canvas;
   fire("pointerlockchange");
   expect(toggle).toHaveBeenLastCalledWith("looking", true);
+  expect(viewer.leave).not.toHaveBeenCalled();
   page.pointerLockElement = null;
   fire("pointerlockchange");
   expect(toggle).toHaveBeenLastCalledWith("looking", false);
+});
+
+it("opens the monitor under the pointer on a click with the cursor", async () => {
+  const { fire } = fakePage();
+  await import("./main");
+
+  fire("click", 960, 180);
+  expect(viewer.click).toHaveBeenLastCalledWith(0.5, 0.5);
+});
+
+it("opens the monitor under the reticle once the pointer is taken", async () => {
+  const { canvas, page, fire } = fakePage();
+  await import("./main");
+
+  page.pointerLockElement = canvas;
+  fire("click", 960, 180);
+  expect(viewer.click).toHaveBeenLastCalledWith(0, 0);
+  expect(canvas.requestPointerLock).not.toHaveBeenCalled();
+});
+
+it("goes back to the seat when the pointer is released", async () => {
+  const { page, fire } = fakePage();
+  await import("./main");
+
+  page.pointerLockElement = null;
+  fire("pointerlockchange");
+  expect(viewer.leave).toHaveBeenCalledOnce();
+});
+
+it("shows the fog, the focused state and the aimed monitor of each frame", async () => {
+  const { frames, readouts, toggle, setProperty } = fakePage();
+  await import("./main");
+
+  viewer.render.mockReturnValueOnce({ fog: 0.5, focused: null, aimed: "Screen_Minitel" });
+  frames[0](1000);
+  expect(setProperty).toHaveBeenLastCalledWith("--fog", "0.500");
+  expect(toggle).toHaveBeenLastCalledWith("focused", false);
+  expect(readouts.get('[data-hud="aim"]')?.textContent).toBe("Minitel");
+
+  viewer.render.mockReturnValueOnce({ fog: 0, focused: "Screen_Minitel", aimed: null });
+  frames[1](2000);
+  expect(toggle).toHaveBeenLastCalledWith("focused", true);
+  expect(readouts.get('[data-hud="aim"]')?.textContent).toBe("");
 });
 
 it("turns the head only while the pointer is taken, or by touch", async () => {
