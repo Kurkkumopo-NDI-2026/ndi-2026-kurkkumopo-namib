@@ -4,7 +4,7 @@ export interface Look {
 }
 
 /** How far the seated player can turn the head, in radians. */
-export const LOOK_LIMITS = { yaw: 1.15, pitch: 0.5 } as const;
+export const LOOK_LIMITS = { yaw: 0.9, pitch: 0.5 } as const;
 
 const SENSITIVITY = 0.0022;
 
