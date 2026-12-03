@@ -1,16 +1,27 @@
 import {
   type Camera,
   PerspectiveCamera,
+  Raycaster,
   type Scene,
   type ShaderMaterial,
+  Vector2,
   WebGLRenderTarget,
 } from "three";
-import { buildCockpitScene, fitScreens, seatPosition } from "./scene/cockpit";
+import { buildCockpitScene, facingPose, findScreen, fitScreens, seatPosition } from "./scene/cockpit";
 import { createCrtMaterial, DRONE_FEED, TOOL_SCREEN, updateCrt } from "./scene/crt";
 import { flyDrone } from "./scene/drone";
 import { buildHolograms, hologramViewport, spinHolograms } from "./scene/hologram";
 import { animateOutdoor, buildOutdoor, type Models, pickModel } from "./scene/outdoor";
-import { createPageTexture, SCREEN_PAGES, type ToolScreen } from "./scene/screens";
+import { createPageTexture, SCREEN_NAMES, SCREEN_PAGES, type ScreenName, type ToolScreen } from "./scene/screens";
+import {
+  fogAmount,
+  type FocusState,
+  type FocusTarget,
+  isSettled,
+  moveFocus,
+  SEATED,
+  shownTarget,
+} from "./view/focus";
 import { applyLook, type Look } from "./view/look";
 
 const FEED_WIDTH = 1024;
@@ -28,12 +39,29 @@ export interface Renderer {
   clearDepth(): void;
 }
 
+/** What the page needs to know about the frame just drawn. */
+export interface Frame {
+  /** Thickness of the fog hiding a change of view, from 0 to 1. */
+  readonly fog: number;
+  /** The monitor filling the view, or `null` when seated. */
+  readonly focused: FocusTarget;
+  /** The monitor under the centre of the view, when seated. */
+  readonly aimed: FocusTarget;
+}
+
 export interface Viewer {
   /** Draws one frame at a time since start, in seconds. */
-  render(seconds: number): void;
-  /** Turns the head by a pointer movement, in pixels. */
+  render(seconds: number): Frame;
+  /** Turns the head by a pointer movement, in pixels. Ignored while a monitor fills the view. */
   look(dx: number, dy: number): void;
   resize(width: number, height: number): void;
+  /**
+   * A click at a point of the view, from -1 to 1 on both axes with y up.
+   * Seated, it opens the monitor under that point. On a monitor, it goes back to the seat.
+   */
+  click(x: number, y: number): void;
+  /** Goes back to the seat. */
+  leave(): void;
 }
 
 /** The seated view of the command post, with the drone feed live on the main monitor. */
@@ -55,20 +83,53 @@ export function createViewer(models: Models, renderer: Renderer, makeCanvas: () 
     ...(Object.fromEntries(tools) as Record<ToolScreen, ShaderMaterial>),
   });
   const room = buildCockpitScene(cockpit);
+  const glasses = SCREEN_NAMES.map((name) => findScreen(cockpit, name));
+  const seat = seatPosition(cockpit);
   const eye = new PerspectiveCamera(58, 1, 0.05, 30);
-  eye.position.copy(seatPosition(cockpit));
   eye.rotation.order = "YXZ";
-  eye.rotation.x = HOME_PITCH;
 
   const holograms = buildHolograms(models);
+  const ray = new Raycaster();
   let look: Look = { yaw: 0, pitch: 0 };
+  let focus: FocusState = SEATED;
+  let now = 0;
   let width = 1;
   let height = 1;
 
+  const placeEye = (target: FocusTarget): void => {
+    if (target === null) {
+      eye.position.copy(seat);
+      eye.rotation.set(look.pitch + HOME_PITCH, look.yaw, 0);
+      return;
+    }
+    const pose = facingPose(glasses[SCREEN_NAMES.indexOf(target)], eye.fov, eye.aspect);
+    eye.position.copy(pose.position);
+    eye.quaternion.copy(pose.quaternion);
+  };
+
+  const screenAt = (x: number, y: number): FocusTarget => {
+    eye.updateMatrixWorld();
+    ray.setFromCamera(new Vector2(x, y), eye);
+    const hit = ray.intersectObjects(glasses, false).at(0);
+    return hit ? (hit.object.name as ScreenName) : null;
+  };
+
+  placeEye(null);
+
   return {
     look(dx, dy) {
-      look = applyLook(look, dx, dy);
-      eye.rotation.set(look.pitch + HOME_PITCH, look.yaw, 0);
+      if (focus.to === null) {
+        look = applyLook(look, dx, dy);
+      }
+    },
+    click(x, y) {
+      if (!isSettled(focus, now)) {
+        return;
+      }
+      focus = moveFocus(focus, focus.to === null ? screenAt(x, y) : null, now);
+    },
+    leave() {
+      focus = moveFocus(focus, null, now);
     },
     resize(newWidth, newHeight) {
       width = newWidth;
@@ -78,6 +139,11 @@ export function createViewer(models: Models, renderer: Renderer, makeCanvas: () 
       eye.updateProjectionMatrix();
     },
     render(seconds) {
+      now = seconds;
+      const focused = shownTarget(focus, now);
+      placeEye(focused);
+      const seated = focused === null && isSettled(focus, now);
+
       animateOutdoor(outdoor, seconds);
       flyDrone(drone, seconds);
       spinHolograms(holograms, seconds);
@@ -91,12 +157,15 @@ export function createViewer(models: Models, renderer: Renderer, makeCanvas: () 
       renderer.setViewport(0, 0, width, height);
       renderer.render(room, eye);
 
-      const corner = hologramViewport(height);
-      renderer.autoClear = false;
-      renderer.clearDepth();
-      renderer.setViewport(corner.x, corner.y, corner.width, corner.height);
-      renderer.render(holograms.scene, holograms.camera);
-      renderer.autoClear = true;
+      if (focused === null) {
+        const corner = hologramViewport(height);
+        renderer.autoClear = false;
+        renderer.clearDepth();
+        renderer.setViewport(corner.x, corner.y, corner.width, corner.height);
+        renderer.render(holograms.scene, holograms.camera);
+        renderer.autoClear = true;
+      }
+      return { fog: fogAmount(focus, now), focused, aimed: seated ? screenAt(0, 0) : null };
     },
   };
 }

@@ -40,9 +40,17 @@ function fakeCanvas(): HTMLCanvasElement {
   return { getContext: () => pen } as unknown as HTMLCanvasElement;
 }
 
+/** Fake models, with the drone monitor in front of the seat and the minitel off to the right. */
+function wall() {
+  const models = fakeModels();
+  models.get("cockpit")?.getObjectByName("Screen_Drone")?.position.set(0, 1.25, -3);
+  models.get("cockpit")?.getObjectByName("Screen_Minitel")?.position.set(2, 1.25, -3);
+  return models;
+}
+
 function setup() {
   const fake = fakeRenderer();
-  const viewer = createViewer(fakeModels(), fake.renderer, fakeCanvas);
+  const viewer = createViewer(wall(), fake.renderer, fakeCanvas);
   viewer.resize(1600, 900);
   return { ...fake, viewer };
 }
@@ -112,5 +120,100 @@ describe("createViewer", () => {
     expect(log).toContain("size 800x800");
     expect((passes[1].camera as PerspectiveCamera).aspect).toBe(1);
     expect(passes[2].viewport).toBe("24,660,348,116");
+  });
+});
+
+describe("focusing a monitor", () => {
+  function eyeOf(passes: Pass[]): PerspectiveCamera {
+    const cockpitPasses = passes.filter((pass) => pass.target === "screen" && pass.autoClear);
+    return cockpitPasses.at(-1)?.camera as PerspectiveCamera;
+  }
+
+  it("tells which monitor is under the centre of the view", () => {
+    const { viewer } = setup();
+    expect(viewer.render(0).aimed).toBe("Screen_Drone");
+    viewer.look(0, -100000);
+    expect(viewer.render(1).aimed).toBeNull();
+  });
+
+  it("opens the clicked monitor behind a bank of fog", () => {
+    const { viewer, passes } = setup();
+    viewer.render(10);
+    viewer.click(0, 0);
+    expect(viewer.render(10.2)).toMatchObject({ focused: null, aimed: null });
+    expect(viewer.render(10.2).fog).toBeCloseTo(0.5);
+    expect(viewer.render(10.4)).toMatchObject({ focused: "Screen_Drone", aimed: null });
+    expect(viewer.render(10.4).fog).toBeCloseTo(1);
+    expect(viewer.render(12)).toEqual({ fog: 0, focused: "Screen_Drone", aimed: null });
+    passes.length = 0;
+    viewer.render(12);
+    expect(passes.map((pass) => pass.target)).toEqual(["feed 1024x576", "screen"]);
+  });
+
+  it("fills the view with the monitor, seen straight on", () => {
+    const { viewer, passes } = setup();
+    viewer.render(0);
+    viewer.click(0, 0);
+    viewer.render(5);
+    const eye = eyeOf(passes);
+    expect(eye.position.x).toBeCloseTo(0);
+    expect(eye.position.y).toBeCloseTo(1.25);
+    expect(eye.position.z).toBeCloseTo(-2.5 + 1 / Math.tan((58 * Math.PI) / 360));
+    expect(eye.rotation.x).toBeCloseTo(0);
+  });
+
+  it("opens the monitor under the pointer when the click is off centre", () => {
+    const { viewer } = setup();
+    viewer.render(0);
+    viewer.click(0.92, 0);
+    expect(viewer.render(5).focused).toBe("Screen_Minitel");
+  });
+
+  it("does nothing when the click misses every monitor", () => {
+    const { viewer } = setup();
+    viewer.render(0);
+    viewer.click(-0.9, -0.9);
+    expect(viewer.render(5)).toEqual({ fog: 0, focused: null, aimed: "Screen_Drone" });
+  });
+
+  it("keeps the head still while a monitor fills the view", () => {
+    const { viewer, passes } = setup();
+    viewer.render(0);
+    viewer.click(0, 0);
+    viewer.look(-500, 0);
+    viewer.render(5);
+    viewer.leave();
+    viewer.render(10);
+    expect(eyeOf(passes).rotation.y).toBe(0);
+  });
+
+  it("goes back to the seat on the next click, through the fog again", () => {
+    const { viewer, passes } = setup();
+    viewer.render(0);
+    viewer.click(0, 0);
+    viewer.render(5);
+    viewer.click(0, 0);
+    expect(viewer.render(5.2).focused).toBe("Screen_Drone");
+    expect(viewer.render(7)).toEqual({ fog: 0, focused: null, aimed: "Screen_Drone" });
+    expect(eyeOf(passes).position.toArray()).toEqual([0, 1.25, 0]);
+    expect(passes.slice(-3).map((pass) => pass.autoClear)).toEqual([true, true, false]);
+  });
+
+  it("goes back to the seat when asked to leave", () => {
+    const { viewer } = setup();
+    viewer.render(0);
+    viewer.click(0, 0);
+    viewer.render(5);
+    viewer.leave();
+    expect(viewer.render(7).focused).toBeNull();
+  });
+
+  it("ignores clicks while the fog is up", () => {
+    const { viewer } = setup();
+    viewer.render(0);
+    viewer.click(0, 0);
+    viewer.render(0.5);
+    viewer.click(0, 0);
+    expect(viewer.render(5).focused).toBe("Screen_Drone");
   });
 });
