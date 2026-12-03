@@ -69,6 +69,10 @@ describe("tick", () => {
     expect(tick(startMission(1), 60).resources.water).toBeLessThan(startMission(1).resources.water);
   });
 
+  it("works on the objectives of the day", () => {
+    expect(tick(startMission(1), 60).objectives[0].progress).toBeGreaterThan(0);
+  });
+
   it("leaves the seed alone", () => {
     expect(tick(startMission(2019), DAY).seed).toBe(2019);
   });

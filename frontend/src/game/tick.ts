@@ -1,4 +1,5 @@
 import { updateMachines } from "./machines";
+import { advanceObjectives } from "./mission";
 import { runPower } from "./power";
 import { DAY_END, DAY_START, type MissionState, RAID_DAYS } from "./state";
 import { survive } from "./survival";
@@ -25,7 +26,7 @@ function advanceClock(state: MissionState, minutes: number): MissionState {
 }
 
 /** Everything that changes with time, in the order it is applied. */
-const SYSTEMS: readonly System[] = [advanceClock, runPower, updateMachines, survive];
+const SYSTEMS: readonly System[] = [advanceClock, runPower, updateMachines, survive, advanceObjectives];
 
 /**
  * Moves the mission forward by a number of mission minutes.
