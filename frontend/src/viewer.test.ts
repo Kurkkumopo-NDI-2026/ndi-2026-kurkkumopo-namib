@@ -232,6 +232,15 @@ describe("focusing a monitor", () => {
     expect(viewer.render(7).focused).toBeNull();
   });
 
+  it("takes no key while seated or on another monitor than the Minitel", () => {
+    const { viewer } = setup();
+    viewer.render(0);
+    expect(viewer.type("a")).toBe(false);
+    viewer.click(0, 0);
+    viewer.render(5);
+    expect(viewer.type("a")).toBe(false);
+  });
+
   it("ignores clicks while the picture is broken", () => {
     const { viewer } = setup();
     viewer.render(0);
@@ -239,5 +248,44 @@ describe("focusing a monitor", () => {
     viewer.render(0.2);
     viewer.click(0, 0);
     expect(viewer.render(5).focused).toBe("Screen_Drone");
+  });
+});
+
+describe("typing on the Minitel", () => {
+  function setupMinitel() {
+    const texts: string[] = [];
+    const pen = { fillRect: () => undefined, fillText: (text: string) => texts.push(text) };
+    const canvas = () => ({ getContext: () => pen }) as unknown as HTMLCanvasElement;
+    const viewer = createViewer(wall(), fakeRenderer().renderer, canvas);
+    viewer.resize(1600, 900);
+    viewer.render(0);
+    viewer.click(0.92, 0);
+    return { viewer, texts };
+  }
+
+  it("waits for the Minitel to fill the view", () => {
+    const { viewer } = setupMinitel();
+    viewer.render(0.1);
+    expect(viewer.type("a")).toBe(false);
+  });
+
+  it("writes the typed keys on its tube, and leaves the other keys alone", () => {
+    const { viewer, texts } = setupMinitel();
+    viewer.render(5);
+    expect(viewer.type("a")).toBe(true);
+    expect(viewer.type(" ")).toBe(true);
+    expect(viewer.type("Tab")).toBe(false);
+    viewer.render(5);
+    expect(texts.at(-2)).toBe("> A _");
+  });
+
+  it("keeps talking while the player is elsewhere", () => {
+    const { viewer, texts } = setupMinitel();
+    viewer.render(5);
+    viewer.leave();
+    viewer.render(50);
+    viewer.render(52);
+    expect(texts.join(" ")).toContain("TOUJOURS LA ?");
+    expect(viewer.type("a")).toBe(false);
   });
 });

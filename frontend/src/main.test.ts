@@ -8,8 +8,13 @@ interface FakeEvent {
   clientX: number;
   clientY: number;
   code: string;
+  key: string;
+  ctrlKey: boolean;
+  altKey: boolean;
+  metaKey: boolean;
   preventDefault: () => void;
 }
+type Modifiers = Partial<Pick<FakeEvent, "ctrlKey" | "altKey" | "metaKey">>;
 type Listener = (event: FakeEvent) => void;
 
 const seatedFrame = { glitch: 0, focused: null as string | null, aimed: null as string | null };
@@ -19,6 +24,7 @@ const viewer = {
   resize: vi.fn(),
   click: vi.fn(),
   leave: vi.fn(),
+  type: vi.fn((_key: string) => false),
 };
 const createViewer = vi.fn((..._args: unknown[]) => viewer);
 const loadAsync = vi.fn(async (url: string) => ({ scene: { url } }));
@@ -64,18 +70,23 @@ function fakePage() {
   vi.stubGlobal("window", { devicePixelRatio: 3, innerWidth: 1280, innerHeight: 720, addEventListener: listen });
   vi.stubGlobal("requestAnimationFrame", (frame: (milliseconds: number) => void) => frames.push(frame));
   const preventDefault = vi.fn();
-  const event = (movementX: number, movementY: number, pointerType: string, code: string): FakeEvent => ({
+  const event = (movementX: number, movementY: number, pointerType: string, code: string, key: string): FakeEvent => ({
     movementX,
     movementY,
     pointerType,
     clientX: movementX,
     clientY: movementY,
     code,
+    key,
+    ctrlKey: false,
+    altKey: false,
+    metaKey: false,
     preventDefault,
   });
   const fire = (type: string, movementX = 0, movementY = 0, pointerType = "mouse") =>
-    listeners.get(type)?.(event(movementX, movementY, pointerType, ""));
-  const press = (code: string) => listeners.get("keydown")?.(event(0, 0, "", code));
+    listeners.get(type)?.(event(movementX, movementY, pointerType, "", ""));
+  const press = (code: string, key = "", modifiers: Modifiers = {}) =>
+    listeners.get("keydown")?.({ ...event(0, 0, "", code, key), ...modifiers });
   return { page, canvas, readouts, toggle, setProperty, frames, fire, press, preventDefault };
 }
 
@@ -199,6 +210,37 @@ it("goes back to the seat on Escape when the browser lets the page see it", asyn
   expect(viewer.leave).toHaveBeenCalledOnce();
 });
 
+it("goes back to the seat on Tab, the way back from the Minitel", async () => {
+  const { press } = fakePage();
+  await import("./main");
+
+  press("Tab", "Tab");
+  expect(viewer.type).toHaveBeenCalledWith("Tab");
+  expect(viewer.leave).toHaveBeenCalledOnce();
+});
+
+it("types on the Minitel the keys it takes, Space included, without going back", async () => {
+  const { press, preventDefault } = fakePage();
+  await import("./main");
+
+  viewer.type.mockReturnValueOnce(true);
+  press("Space", " ");
+  expect(viewer.type).toHaveBeenCalledWith(" ");
+  expect(preventDefault).toHaveBeenCalledOnce();
+  expect(viewer.leave).not.toHaveBeenCalled();
+});
+
+it("leaves the shortcuts of the browser alone, but types with AltGr", async () => {
+  const { press } = fakePage();
+  await import("./main");
+
+  press("KeyR", "r", { ctrlKey: true });
+  press("KeyC", "c", { metaKey: true });
+  expect(viewer.type).not.toHaveBeenCalled();
+  press("Digit0", "@", { ctrlKey: true, altKey: true });
+  expect(viewer.type).toHaveBeenCalledWith("@");
+});
+
 it("ignores the other keys", async () => {
   const { press, preventDefault } = fakePage();
   await import("./main");
@@ -215,12 +257,14 @@ it("shows the glitch, the focused state and the aimed monitor of each frame", as
   viewer.render.mockReturnValueOnce({ glitch: 0.5, focused: null, aimed: "Screen_Minitel" });
   frames[0](1000);
   expect(setProperty).toHaveBeenLastCalledWith("--glitch", "0.500");
-  expect(toggle).toHaveBeenLastCalledWith("focused", false);
+  expect(toggle).toHaveBeenCalledWith("focused", false);
+  expect(toggle).toHaveBeenLastCalledWith("typing", false);
   expect(readouts.get('[data-hud="aim"]')?.textContent).toBe("Minitel");
 
   viewer.render.mockReturnValueOnce({ glitch: 0, focused: "Screen_Minitel", aimed: null });
   frames[1](2000);
-  expect(toggle).toHaveBeenLastCalledWith("focused", true);
+  expect(toggle).toHaveBeenCalledWith("focused", true);
+  expect(toggle).toHaveBeenLastCalledWith("typing", true);
   expect(readouts.get('[data-hud="aim"]')?.textContent).toBe("");
 });
 

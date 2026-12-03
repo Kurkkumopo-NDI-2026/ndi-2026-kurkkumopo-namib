@@ -132,6 +132,8 @@ body {
 .hud-aim:empty,
 .hud-hint-seat,
 .hud-hint-screen,
+.hud-hint-minitel,
+.focused.typing .hud-hint-screen,
 .looking .hud-hint-idle,
 .focused .hud-hint-idle,
 .focused .hud-panel,
@@ -140,6 +142,7 @@ body {
 }
 
 .looking:not(.focused) .hud-hint-seat,
-.focused .hud-hint-screen {
+.focused .hud-hint-screen,
+.typing .hud-hint-minitel {
   display: block;
 }
