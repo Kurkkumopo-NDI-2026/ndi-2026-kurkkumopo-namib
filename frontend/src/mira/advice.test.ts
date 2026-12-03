@@ -50,7 +50,11 @@ describe("urgentAdvice", () => {
     const low = { ...MISSION, resources: { ...MISSION.resources, energy: 1 } };
     const advice = urgentAdvice(low);
     expect(advice.text).toContain("DEMARRE LE GROUPE");
-    expect(advice.why).toEqual(["DEFICIT 2375 W, 1.0 KWH EN STOCK :", "VIDE DANS 0.4 H.", "PUIS MIRA COUPE, Labo D'ABORD."]);
+    expect(advice.why).toEqual([
+      "DEFICIT 2375 W, 1.0 KWH EN STOCK :",
+      "VIDE DANS 0.4 H.",
+      "PUIS MIRA COUPE, Labo D'ABORD.",
+    ]);
   });
 
   it("then the machines, then the work of the day", () => {
@@ -77,7 +81,7 @@ describe("machineAdvice", () => {
   it("repairs a broken machine at the camp", () => {
     const advice = machineAdvice(withMachine(MISSION, "mule", { status: "degraded" }));
     expect(advice?.text).toBe("REPARE Mule QrX16.");
-    expect(text(advice)).toContain("Mule QrX16 DEGRADE. UNE REPARATION SE FAIT AU CAMP, AVEC UNE PIECE. IL EN RESTE 3.");
+    expect(advice?.why).toEqual(["Mule QrX16 DEGRADE.", "UNE REPARATION SE FAIT AU CAMP,", "AVEC UNE PIECE. IL EN RESTE 3."]);
   });
 
   it("calls back a robot baking in the heat", () => {

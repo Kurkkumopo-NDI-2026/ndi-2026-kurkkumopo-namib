@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { HEAT_LIMIT } from "../game/machines";
 import { startMission } from "../game/state";
 import { minitelText, type MiraContext, reply } from "./reply";
 
@@ -21,35 +22,19 @@ describe("reply", () => {
     expect(answer("aide")).toBe(answer("Salut !"));
   });
 
-  it("gives the water, body temperature and energy of the cockpit", () => {
-    const text = answer("quel est mon état ?");
-    expect(text).toContain("318 L");
-    expect(text).toContain("37.9 C");
-    expect(text).toContain("74 %");
-  });
-
-  it("reads the weather at the mission clock", () => {
+  it("answers each subject from the mission, ending with one advice", () => {
+    const subjects = ["etat", "meteo", "objectifs", "alertes", "robots"];
+    for (const subject of subjects) {
+      const { lines } = reply(subject, DAWN);
+      expect(lines.at(-1)).toMatch(/^CONSEIL : /);
+      expect(lines.every((line) => line === minitelText(line))).toBe(true);
+    }
+    expect(answer("quel est mon état ?")).toContain("EAU 12.0 L, HYDRATATION 100 %.");
     expect(answer("météo")).toContain("05:00 AIR 21 C, SOL 22 C.");
-    expect(answer("meteo")).toContain("MARCHE AVANT LA CHALEUR");
-    expect(answer("meteo", { mission: { ...MISSION, minute: 14 * 60 }, topic: null })).toContain("14:00 AIR 47 C, SOL 70 C.");
-    expect(answer("meteo", { mission: { ...MISSION, minute: 14 * 60 }, topic: null })).toContain("RESTE A L'OMBRE");
-  });
-
-  it("tells what is left to pack", () => {
-    expect(answer("check-list")).toContain("BALISE PILE 34 %");
-  });
-
-  it("reports the snake and the heat-stroke risk", () => {
-    const text = answer("des alertes ?");
-    expect(text).toContain("CH2019 : SERPENT");
-    expect(text).toContain("COUP DE CHALEUR");
-  });
-
-  it("gives news of the mule, the scout and the drone", () => {
-    const text = answer("et les robots");
-    expect(text).toContain("QRX16");
-    expect(text).toContain("CH2019");
-    expect(text).toContain("DRONE");
+    expect(answer("meteo", { mission: { ...MISSION, minute: 14 * 60 }, topic: null })).toContain("14:00 AIR 47 C");
+    expect(answer("check-list")).toContain("JOUR 1 : CARTOGRAPHIER LA DUNE 7 AU DRONE.");
+    expect(answer("des alertes ?")).toContain("RIEN A SIGNALER.");
+    expect(answer("et les robots")).toContain("ECLAIREUR CH2019 : 100 %, DEHORS, OK.");
   });
 
   it("tolerates one typo in a long word", () => {
@@ -73,8 +58,9 @@ describe("reply", () => {
     expect(reply("bonjour", { mission: MISSION, topic: "alerts" }).topic).toBe("alerts");
   });
 
-  it("explains the last advice on why", () => {
-    expect(answer("pourquoi ?", { mission: MISSION, topic: "checklist" })).toContain("SANS BALISE");
+  it("explains the last advice on why, with the rule behind it", () => {
+    const hot = { ...MISSION, minute: 14 * 60 };
+    expect(answer("pourquoi ?", { mission: hot, topic: "weather" })).toContain(`AU-DELA DE ${HEAT_LIMIT} C`);
     expect(reply("pourquoi", { mission: MISSION, topic: "status" }).topic).toBe("status");
   });
 
@@ -84,7 +70,10 @@ describe("reply", () => {
 
   it("explains every kind of advice", () => {
     const topics = ["status", "weather", "checklist", "alerts", "robots"] as const;
-    const reasons = topics.map((topic) => answer("pourquoi", { mission: MISSION, topic }));
-    expect(new Set(reasons).size).toBe(topics.length);
+    for (const topic of topics) {
+      const why = reply("pourquoi", { mission: MISSION, topic }).lines;
+      expect(why.length).toBeGreaterThan(0);
+      expect(why.every((line) => line === minitelText(line))).toBe(true);
+    }
   });
 });

@@ -100,7 +100,7 @@ describe("a conversation", () => {
   it("remembers the last advice, to explain it", () => {
     const state = sendText(sendText(startConversation([]), "alertes"), "pourquoi", LATER + 10);
     expect(state.topic).toBe("alerts");
-    expect(screenLines(state, LATER + 20).join(" ")).toContain("SERPENT SUR LA ROUTE");
+    expect(screenLines(state, LATER + 20).join(" ")).toContain("IL AVANCE TANT QU'IL Y A");
   });
 
   it("scrolls, keeping the last lines above the prompt", () => {
@@ -110,8 +110,8 @@ describe("a conversation", () => {
     }
     const lines = screenLines(state, LATER + 60);
     expect(lines).toHaveLength(ROWS + 1);
-    expect(lines.at(-3)).toContain("CONSEIL : GARDE LA MULE");
-    expect(lines.at(-2)).toBe("      SERPENT.");
+    expect(lines.at(-3)).toBe("MIRA> DRONE 2 : 100 %, AU CAMP, OK.");
+    expect(lines.at(-2)).toBe("MIRA> CONSEIL : TOUT TOURNE, RIEN A FAIRE.");
   });
 });
 
