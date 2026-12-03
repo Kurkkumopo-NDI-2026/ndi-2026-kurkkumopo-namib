@@ -67,6 +67,16 @@ export interface Camp {
   readonly turbinesBroken: boolean;
   /** The backup generator burns fuel while it runs. */
   readonly generatorOn: boolean;
+  /** Covered with sand by a storm: they produce less until cleaned. */
+  readonly panelsSanded: boolean;
+}
+
+/** A sandstorm blowing over the camp. */
+export interface Storm {
+  /** Day of the raid it blows on: it dies down at dusk. */
+  readonly day: number;
+  /** Minute of that day it ends at. */
+  readonly until: number;
 }
 
 export type CrisisKind = "sandstorm";
@@ -133,6 +143,13 @@ export interface MissionState {
   /** Open crises, oldest first. Never more than two. */
   readonly crises: readonly Crisis[];
   readonly forecasts: readonly Forecast[];
+  /** What will come but is not announced yet: each one turns into a forecast some time before. */
+  readonly upcoming: readonly Forecast[];
+  /** Last day whose events were drawn, 0 before the first one. */
+  readonly plannedDay: number;
+  /** Crises opened so far, which numbers the next one. */
+  readonly crisesOpened: number;
+  readonly storm: Storm | null;
   readonly objectives: readonly Objective[];
 }
 
@@ -169,12 +186,16 @@ export function startMission(seed: number): MissionState {
     lossReason: null,
     resources: { energy: 8, water: 12, fuel: 10, parts: 3 },
     explorer: { hydration: 100, temperature: 37 },
-    camp: { panelsFolded: false, turbinesBraked: false, turbinesBroken: false, generatorOn: false },
+    camp: { panelsFolded: false, turbinesBraked: false, turbinesBroken: false, generatorOn: false, panelsSanded: false },
     devices: DEVICES,
     shed: [],
     machines: MACHINES,
     crises: [],
     forecasts: [],
+    upcoming: [],
+    plannedDay: 0,
+    crisesOpened: 0,
+    storm: null,
     objectives: OBJECTIVES,
   };
 }

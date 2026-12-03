@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { startMission } from "./state";
-import { SUNRISE, SUNSET, weatherAt, weatherOf } from "./weather";
+import { STORM_WIND, SUNRISE, SUNSET, weatherAt, weatherOf } from "./weather";
 
 describe("weatherAt", () => {
   it("matches the conditions of the mission brief at the hottest hour", () => {
@@ -34,5 +34,11 @@ describe("weatherOf", () => {
   it("reads the weather at the time of the mission", () => {
     expect(weatherOf(startMission(1))).toEqual(weatherAt(5 * 60));
     expect(weatherOf({ minute: 14 * 60 })).toEqual(weatherAt(14 * 60));
+  });
+
+  it("blows hard and hides the sun during a sandstorm", () => {
+    const calm = { ...startMission(1), minute: 13 * 60 };
+    const stormy = weatherOf({ ...calm, storm: { day: 1, until: 15 * 60 } });
+    expect(stormy).toEqual({ ...weatherOf(calm), wind: STORM_WIND, sunlight: 0.1 });
   });
 });

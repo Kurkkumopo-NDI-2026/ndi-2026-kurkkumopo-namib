@@ -38,17 +38,19 @@ describe("startMission", () => {
     expect(resources.energy).toBeLessThanOrEqual(ENERGY_CAPACITY);
     expect(resources.water).toBeGreaterThan(0);
     expect(explorer).toEqual({ hydration: 100, temperature: 37 });
-    expect(camp).toEqual({ panelsFolded: false, turbinesBraked: false, turbinesBroken: false, generatorOn: false });
+    expect(camp).toEqual({ panelsFolded: false, turbinesBraked: false, turbinesBroken: false, generatorOn: false, panelsSanded: false });
   });
 
   it("starts with nothing shed by MIRA", () => {
     expect(startMission(1).shed).toEqual([]);
   });
 
-  it("starts without a crisis and with an objective for every day", () => {
-    const { crises, forecasts, objectives } = startMission(1);
+  it("starts calm, with nothing planned yet and an objective for every day", () => {
+    const { crises, forecasts, upcoming, plannedDay, crisesOpened, storm, objectives } = startMission(1);
     expect(crises).toEqual([]);
     expect(forecasts).toEqual([]);
+    expect(upcoming).toEqual([]);
+    expect({ plannedDay, crisesOpened, storm }).toEqual({ plannedDay: 0, crisesOpened: 0, storm: null });
     for (let day = 1; day <= RAID_DAYS; day += 1) {
       expect(objectives.some((objective) => objective.day === day && !objective.done)).toBe(true);
     }
