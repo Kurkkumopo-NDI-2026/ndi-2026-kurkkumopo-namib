@@ -129,3 +129,17 @@ export function decide(state: MissionState, crisisId: number, option: number): M
   const closed = { ...state, crises: state.crises.filter(({ id }) => id !== crisisId) };
   return dilemma.then(choice.apply(closed));
 }
+
+/**
+ * Runs the countdown of the open crises by real seconds, while the mission clock stands still.
+ * A crisis whose time is up takes its last option, the one that does nothing.
+ */
+export function runCountdown(state: MissionState, seconds: number): MissionState {
+  if (state.outcome !== "running" || state.crises.length === 0 || seconds <= 0) {
+    return state;
+  }
+  const crises = state.crises.map((crisis) => ({ ...crisis, secondsLeft: Math.max(0, crisis.secondsLeft - seconds) }));
+  return crises
+    .filter(({ secondsLeft }) => secondsLeft === 0)
+    .reduce<MissionState>((current, { id, kind }) => decide(current, id, DILEMMAS[kind].choices.length - 1), { ...state, crises });
+}

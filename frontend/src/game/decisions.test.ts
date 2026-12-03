@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { decide, openCrisis, STORM_MINUTES } from "./decisions";
+import { decide, openCrisis, runCountdown, STORM_MINUTES } from "./decisions";
 import { DAY_END, type MachineStatus, type MissionState, startMission } from "./state";
 
 const SAFE = 0;
@@ -95,5 +95,34 @@ describe("decide", () => {
     const state = stormAt(1);
     expect(decide(state, 9, SAFE)).toBe(state);
     expect(decide(state, 1, 3)).toBe(state);
+  });
+});
+
+describe("runCountdown", () => {
+  it("counts down the open crises in real seconds", () => {
+    const state = runCountdown(openCrisis(stormAt(1), "sandstorm"), 12.5);
+    expect(state.crises.map(({ secondsLeft }) => secondsLeft)).toEqual([17.5, 17.5]);
+    expect(state.storm).toBeNull();
+  });
+
+  it("takes the last option, the one that does nothing, when time is up", () => {
+    const state = runCountdown(stormAt(2019), 31);
+    expect(state.crises).toEqual([]);
+    expect(state).toEqual(decide(stormAt(2019), 1, CARRY_ON));
+  });
+
+  it("only closes the crises whose time is up", () => {
+    const later = runCountdown(stormAt(1), 20);
+    const state = runCountdown(openCrisis(later, "sandstorm"), 10);
+    expect(state.crises.map(({ id, secondsLeft }) => [id, secondsLeft])).toEqual([[2, 20]]);
+  });
+
+  it("changes nothing without a crisis, without time, or once the mission is over", () => {
+    const calm = startMission(1);
+    expect(runCountdown(calm, 5)).toBe(calm);
+    const waiting = stormAt(1);
+    expect(runCountdown(waiting, 0)).toBe(waiting);
+    const lost: MissionState = { ...waiting, outcome: "lost" };
+    expect(runCountdown(lost, 60)).toBe(lost);
   });
 });
