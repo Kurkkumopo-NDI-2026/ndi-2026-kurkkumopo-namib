@@ -11,7 +11,7 @@ import {
 import type { Command } from "./game/commands";
 import { DAY_START, type MissionState } from "./game/state";
 import { buildCockpitScene, facingPose, findScreen, fitScreens, mountDevices, seatPosition } from "./scene/cockpit";
-import { bindControl, type ControlSpec } from "./scene/controlLayout";
+import { aimText, bindControl, type ControlSpec } from "./scene/controlLayout";
 import { buildSwitchboard } from "./scene/controls";
 import { createCrtMaterial, DRONE_FEED, TOOL_SCREEN, updateCrt } from "./scene/crt";
 import { flyDrone } from "./scene/drone";
@@ -19,7 +19,14 @@ import { createGlitchPass, setGlitch } from "./scene/glitch";
 import { buildHolograms, hologramViewport, spinHolograms } from "./scene/hologram";
 import { createMinitel } from "./scene/minitel";
 import { animateOutdoor, buildOutdoor, type Models, pickModel } from "./scene/outdoor";
-import { createPageTexture, SCREEN_NAMES, SCREEN_PAGES, type ScreenName, type ToolScreen } from "./scene/screens";
+import {
+  createPageTexture,
+  SCREEN_LABELS,
+  SCREEN_NAMES,
+  SCREEN_PAGES,
+  type ScreenName,
+  type ToolScreen,
+} from "./scene/screens";
 import {
   type FocusState,
   type FocusTarget,
@@ -53,12 +60,22 @@ export interface Frame {
   readonly glitch: number;
   /** The monitor filling the view, or `null` when seated. */
   readonly focused: FocusTarget;
-  /** The monitor under the centre of the view, when seated. */
-  readonly aimed: FocusTarget;
+  /**
+   * What is under the centre of the view, when seated: the name of a monitor, or the name of a control and what a
+   * click on it does. Empty otherwise.
+   */
+  readonly aim: string;
 }
 
 /** What lies under a point of the seated view: a monitor, a control of the switchboard, or nothing. */
 type Aim = { readonly screen: ScreenName } | { readonly control: ControlSpec } | null;
+
+function aimLabel(aim: Aim, mission: MissionState): string {
+  if (aim === null) {
+    return "";
+  }
+  return "screen" in aim ? SCREEN_LABELS[aim.screen] : aimText(bindControl(aim.control.target, mission));
+}
 
 export interface Viewer {
   /** Draws one frame at a time since start, in seconds, of the mission as it stands. */
@@ -234,8 +251,7 @@ export function createViewer(
         renderer.render(holograms.scene, holograms.camera);
         renderer.autoClear = true;
       }
-      const aim = seated ? aimAt(0, 0) : null;
-      return { glitch, focused, aimed: aim && "screen" in aim ? aim.screen : null };
+      return { glitch, focused, aim: seated ? aimLabel(aimAt(0, 0), mission) : "" };
     },
   };
 }

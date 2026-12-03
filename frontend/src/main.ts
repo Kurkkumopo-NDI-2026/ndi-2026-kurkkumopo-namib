@@ -6,7 +6,6 @@ import { runCountdown } from "./game/decisions";
 import { MISSION_MINUTES_PER_SECOND, startMission } from "./game/state";
 import { tick } from "./game/tick";
 import { MODEL_NAMES, modelUrl } from "./scene/assets";
-import { SCREEN_LABELS } from "./scene/screens";
 import { ENDING_FIELDS, endingTexts } from "./view/ending";
 import { HUD_FIELDS, hudReadouts } from "./view/hud";
 import { createViewer } from "./viewer";
@@ -88,7 +87,7 @@ const frame = (milliseconds: number): void => {
   document.body.style.setProperty("--glitch", view.glitch.toFixed(3));
   document.body.classList.toggle("focused", view.focused !== null);
   document.body.classList.toggle("typing", view.focused === "Screen_Minitel");
-  aim.textContent = view.aimed ? SCREEN_LABELS[view.aimed] : "";
+  aim.textContent = view.aim;
   const texts = hudReadouts(mission);
   for (const [field, element] of readouts) {
     element.textContent = texts[field];

@@ -152,20 +152,20 @@ describe("focusing a monitor", () => {
 
   it("tells which monitor is under the centre of the view", () => {
     const { viewer } = setup();
-    expect(viewer.render(0, mission).aimed).toBe("Screen_Drone");
+    expect(viewer.render(0, mission).aim).toBe("Vue drone");
     viewer.look(0, -100000);
-    expect(viewer.render(1, mission).aimed).toBeNull();
+    expect(viewer.render(1, mission).aim).toBe("");
   });
 
   it("opens the clicked monitor behind a burst of glitch", () => {
     const { viewer, passes } = setup();
     viewer.render(10, mission);
     viewer.click(0, 0);
-    expect(viewer.render(10.06, mission)).toMatchObject({ focused: null, aimed: null });
+    expect(viewer.render(10.06, mission)).toMatchObject({ focused: null, aim: "" });
     expect(viewer.render(10.06, mission).glitch).toBeCloseTo(0.5);
-    expect(viewer.render(10.13, mission)).toMatchObject({ focused: "Screen_Drone", aimed: null });
+    expect(viewer.render(10.13, mission)).toMatchObject({ focused: "Screen_Drone", aim: "" });
     expect(viewer.render(10.13, mission).glitch).toBeGreaterThan(0.95);
-    expect(viewer.render(12, mission)).toEqual({ glitch: 0, focused: "Screen_Drone", aimed: null });
+    expect(viewer.render(12, mission)).toEqual({ glitch: 0, focused: "Screen_Drone", aim: "" });
     passes.length = 0;
     viewer.render(12, mission);
     expect(passes.map((pass) => pass.target)).toEqual(["target 768x576", "screen"]);
@@ -218,7 +218,7 @@ describe("focusing a monitor", () => {
     const { viewer } = setup();
     viewer.render(0, mission);
     viewer.click(-0.9, -0.9);
-    expect(viewer.render(5, mission)).toEqual({ glitch: 0, focused: null, aimed: "Screen_Drone" });
+    expect(viewer.render(5, mission)).toEqual({ glitch: 0, focused: null, aim: "Vue drone" });
   });
 
   it("keeps the head still while a monitor fills the view", () => {
@@ -239,7 +239,7 @@ describe("focusing a monitor", () => {
     viewer.render(5, mission);
     viewer.click(0, 0);
     expect(viewer.render(5.05, mission).focused).toBe("Screen_Drone");
-    expect(viewer.render(7, mission)).toEqual({ glitch: 0, focused: null, aimed: "Screen_Drone" });
+    expect(viewer.render(7, mission)).toEqual({ glitch: 0, focused: null, aim: "Vue drone" });
     expect(eyeOf(passes).position.toArray()).toEqual([0, 1.25, 0]);
     expect(passes.slice(-3).map((pass) => pass.autoClear)).toEqual([true, true, false]);
   });
@@ -356,6 +356,17 @@ describe("working the switchboard", () => {
     const climate = pointOf(passes, "Control_climate");
     viewer.click(climate.x, climate.y);
     expect(orders).toEqual([{ type: "standby", device: "climate", standby: false }]);
+  });
+
+  it("tells what a click on the control under the reticle would do", () => {
+    const { viewer, passes } = setup(desk());
+    viewer.render(0, mission);
+    const control = passes[1].scene.getObjectByName("Control_climate") as Object3D;
+    const to = control.getWorldPosition(new Vector3()).sub(new Vector3(0, 1.25, 0));
+    const yaw = Math.atan2(-to.x, -to.z);
+    const pitch = Math.atan2(to.y, Math.hypot(to.x, to.z)) - 0.1;
+    viewer.look(-yaw / 0.0022, -pitch / 0.0022);
+    expect(viewer.render(1, mission).aim).toBe("Climatisation cockpit : mettre en veille");
   });
 
   it("does nothing on the panel between the controls", () => {
