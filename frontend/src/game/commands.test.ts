@@ -16,6 +16,15 @@ describe("applyCommand", () => {
     expect(applyCommand(saved, { type: "standby", device: "lab", standby: false }).devices.lab.standby).toBe(false);
   });
 
+  it("takes a device the player turns back on off the list of what MIRA shed", () => {
+    const start = startMission(1);
+    const lab = { ...start.devices.lab, standby: true };
+    const shed: MissionState = { ...start, devices: { ...start.devices, lab }, shed: ["lab", "monitors"] };
+    const back = applyCommand(shed, { type: "standby", device: "lab", standby: false });
+    expect(back.devices.lab.standby).toBe(false);
+    expect(back.shed).toEqual(["monitors"]);
+  });
+
   it("folds the solar panels", () => {
     expect(applyCommand(startMission(1), { type: "foldPanels", folded: true }).camp.panelsFolded).toBe(true);
   });
