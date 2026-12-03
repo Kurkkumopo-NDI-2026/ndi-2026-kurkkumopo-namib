@@ -1,0 +1,120 @@
+:root {
+  --holo: #6fe9ff;
+  --holo-dim: rgb(111 233 255 / 45%);
+  --holo-glass: rgb(40 120 160 / 12%);
+  --hud-margin: 24px;
+  --slot: 116px;
+}
+
+html,
+body {
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+  background: #050607;
+}
+
+#view {
+  display: block;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+}
+
+#hud {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  color: var(--holo);
+  font-family: ui-monospace, "DejaVu Sans Mono", Menlo, Consolas, monospace;
+  font-size: 12px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  text-shadow: 0 0 8px var(--holo-dim);
+}
+
+#hud small {
+  display: block;
+  color: var(--holo-dim);
+  font-size: 10px;
+}
+
+.hud-panel {
+  position: absolute;
+  border: 1px solid var(--holo-dim);
+  background: var(--holo-glass);
+  box-shadow: inset 0 0 24px rgb(111 233 255 / 10%);
+  clip-path: polygon(12px 0, 100% 0, 100% calc(100% - 12px), calc(100% - 12px) 100%, 0 100%, 0 12px);
+}
+
+.hud-robots {
+  top: var(--hud-margin);
+  left: var(--hud-margin);
+  display: grid;
+  grid-template-columns: repeat(3, var(--slot));
+  box-sizing: border-box;
+  height: calc(var(--slot) + 44px);
+  padding-top: var(--slot);
+  text-align: center;
+}
+
+.hud-clock {
+  top: var(--hud-margin);
+  left: 50%;
+  padding: 8px 40px 10px;
+  transform: translateX(-50%);
+  text-align: center;
+  clip-path: polygon(0 0, 100% 0, calc(100% - 22px) 100%, 22px 100%);
+}
+
+.hud-clock output {
+  font-size: 34px;
+  letter-spacing: 0.08em;
+}
+
+.hud-weather {
+  top: var(--hud-margin);
+  right: var(--hud-margin);
+  display: grid;
+  grid-template-columns: repeat(2, auto);
+  gap: 10px 26px;
+  padding: 12px 18px;
+}
+
+.hud-weather output {
+  font-size: 17px;
+}
+
+.hud-reticle {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 26px;
+  height: 26px;
+  border: 1px solid var(--holo-dim);
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+}
+
+.hud-reticle::after {
+  position: absolute;
+  inset: 11px;
+  border-radius: 50%;
+  background: var(--holo);
+  content: "";
+}
+
+.hud-hint {
+  position: absolute;
+  bottom: var(--hud-margin);
+  left: 50%;
+  margin: 0;
+  padding: 8px 18px;
+  border: 1px solid var(--holo-dim);
+  background: var(--holo-glass);
+  transform: translateX(-50%);
+}
+
+.looking .hud-hint {
+  display: none;
+}
