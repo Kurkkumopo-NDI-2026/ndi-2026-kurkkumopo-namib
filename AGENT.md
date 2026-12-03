@@ -6,10 +6,10 @@ Reference: https://github.com/Haingue/nuitdelinfo2026
 
 ## Layout
 
-- `backend/` — Go HTTP API (`go test ./...`), Dockerfile.
+- `backend/` — TypeScript + Node HTTP API (Hono), tests with Vitest (`npm test`), Dockerfile.
 - `frontend/` — TypeScript + Vite, tests with Vitest (`npm test`), Dockerfile.
 - `.github/workflows/appeler-tps-challenge.yml` — Toyota quality factory (DO NOT TOUCH).
-- `.github/workflows/ci.yml` — our CI: Go tests + Docker builds of both apps.
+- `.github/workflows/ci.yml` — our CI: typecheck + Docker builds of both apps.
 
 ## Commits
 
@@ -29,8 +29,9 @@ Reference: https://github.com/Haingue/nuitdelinfo2026
 
 - SonarCloud Quality Gate **green** on `main` at all times. If it turns red, fix it in the very next commit, before anything else (Jidoka).
 - Coverage ≥ 60 %: new code ships with its tests in the same commit.
-- The Toyota factory only collects coverage for the **frontend** (Vitest LCOV). Go code is scanned but its coverage is not reported, so keep Go code lean and push business logic where it is measured, or accept the coverage cost knowingly.
-- Maintainability and security rated A: no dead code, no duplication, no huge functions, no debug `console.log`/`fmt.Println`, no lingering TODOs.
+- The Toyota factory only measures coverage for Java, JS/TS (Vitest LCOV) and Python. Stay in TS: any other language is scanned but counts as 0 % covered and turns the Quality Gate red.
+- The Quality Gate requires ≥ 80 % coverage on new code: keep entry points tiny and tested too.
+- Maintainability and security rated A: no dead code, no duplication, no huge functions, no debug `console.log`, no lingering TODOs.
 - Pin GitHub Actions to a full commit SHA (with the tag as comment). Docker images run as non-root.
 - Dependencies: zero critical/high vulnerability. Add one only when needed, recent version, lockfile committed.
 - The last scan must never regress compared to the previous one.
@@ -39,5 +40,5 @@ Reference: https://github.com/Haingue/nuitdelinfo2026
 
 - Simplest thing that works. No abstraction "for later".
 - Read existing code before writing, follow its conventions.
-- Run tests locally before proposing a commit: `cd backend && go test ./...`, `cd frontend && npm test`.
+- Run tests locally before proposing a commit: `npm test` and `npm run typecheck` in `backend/` and `frontend/`.
 - Validate user input, never log sensitive data.
