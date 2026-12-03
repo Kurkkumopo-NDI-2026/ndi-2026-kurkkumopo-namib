@@ -1,4 +1,4 @@
-import { openCrisis } from "./decisions";
+import { groundDrones, openCrisis } from "./decisions";
 import { draw } from "./random";
 import type { CrisisKind, Forecast, MissionState } from "./state";
 import type { System } from "./tick";
@@ -74,6 +74,15 @@ function forgetPast(state: MissionState): MissionState {
   };
 }
 
+/** While a storm blows, drones stay down and the gusts break the wind turbines left unbraked. */
+function blow(state: MissionState): MissionState {
+  if (!state.storm) {
+    return state;
+  }
+  const { camp } = state;
+  return groundDrones({ ...state, camp: { ...camp, turbinesBroken: camp.turbinesBroken || !camp.turbinesBraked } });
+}
+
 /** MIRA announces what is due within its lead time. */
 function announce(state: MissionState): MissionState {
   const due = (forecast: Forecast): boolean => forecast.minute - SCHEDULES[forecast.kind].lead <= state.minute;
@@ -94,8 +103,8 @@ function comeTrue(state: MissionState, forecast: Forecast): MissionState {
   return roll.value < forecast.probability ? openCrisis(passed, forecast.kind) : passed;
 }
 
-/** Plans each day, announces what is coming, and opens a crisis when it comes. */
+/** Blows the storm, plans each day, announces what is coming, and opens a crisis when it comes. */
 export const events: System = (state) => {
-  const announced = announce(planDay(forgetPast(state)));
+  const announced = announce(planDay(blow(forgetPast(state))));
   return announced.forecasts.reduce(comeTrue, announced);
 };

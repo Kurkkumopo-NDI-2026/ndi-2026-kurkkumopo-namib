@@ -90,4 +90,19 @@ describe("events", () => {
     expect(run({ ...blowing, minute: 15 * 60 }).storm).toBeNull();
     expect(run({ ...blowing, day: 2, plannedDay: 2, minute: 5 * 60 }).storm).toBeNull();
   });
+
+  it("breaks the wind turbines left unbraked in the gusts of a storm, and keeps the drones down", () => {
+    const blowing = { ...planned(14 * 60), storm: { day: 1, until: 15 * 60 } };
+    const state = run(blowing);
+    expect(state.camp.turbinesBroken).toBe(true);
+    expect(state.machines.drone1.deployed).toBe(false);
+    const braked = { ...blowing, camp: { ...blowing.camp, turbinesBraked: true } };
+    expect(run(braked).camp.turbinesBroken).toBe(false);
+  });
+
+  it("leaves the turbines and the drones alone in calm weather", () => {
+    const state = run(planned(14 * 60));
+    expect(state.camp.turbinesBroken).toBe(false);
+    expect(state.machines.drone1.deployed).toBe(true);
+  });
 });
