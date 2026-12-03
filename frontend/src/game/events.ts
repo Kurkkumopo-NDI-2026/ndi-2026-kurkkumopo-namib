@@ -9,8 +9,12 @@ export interface Schedule {
   readonly chance: number;
   /** Earliest and latest minute of the day it may come at. */
   readonly window: (day: number) => readonly [number, number];
-  /** Mission minutes between the forecast and the moment it may come. */
+  /** Mission minutes between the forecast and the moment it may come: 0 for what is detected, not predicted. */
   readonly lead: number;
+  /** How sure the forecast is, from its draw. */
+  readonly reliability: (roll: number) => number;
+  /** What happens when it comes: most open their crisis, some only on a condition. */
+  readonly arrive: (state: MissionState) => MissionState;
 }
 
 /** Never more crises open at once. */
@@ -18,10 +22,22 @@ export const MAX_CRISES = 2;
 /** Draws taken for each kind and day: whether it comes, when, and how sure the forecast is. */
 const ROLLS = 3;
 
+/** A forecast is right from 50 to 90 % of the time, by tenths. */
+function forecastReliability(roll: number): number {
+  return (5 + Math.floor(roll * 5)) / 10;
+}
+
 const SCHEDULES: Readonly<Record<CrisisKind, Schedule>> = {
   // The afternoon wind lifts the sand; the first morning is left to learn the cockpit.
-  sandstorm: { chance: 0.6, lead: 2 * 60, window: (day) => [(day === 1 ? 14 : 10) * 60, 18 * 60] },
+  sandstorm: {
+    chance: 0.6,
+    lead: 2 * 60,
+    window: (day) => [(day === 1 ? 14 : 10) * 60, 18 * 60],
+    reliability: forecastReliability,
+    arrive: (state) => openCrisis(state, "sandstorm"),
+  },
 };
+/** Kinds in the order of their draws: a new kind goes last, so the ones before keep their draws of the day. */
 const KINDS = Object.keys(SCHEDULES) as CrisisKind[];
 
 function rolls(seed: number, count: number): { readonly values: number[]; readonly seed: number } {
@@ -35,13 +51,8 @@ function rolls(seed: number, count: number): { readonly values: number[]; readon
   return { values, seed: current };
 }
 
-/** A forecast is right from 50 to 90 % of the time, by tenths. */
-function reliability(roll: number): number {
-  return (5 + Math.floor(roll * 5)) / 10;
-}
-
 function planEvent(kind: CrisisKind, day: number, [comes, when, sure]: readonly number[]): Forecast[] {
-  const { chance, window } = SCHEDULES[kind];
+  const { chance, window, reliability } = SCHEDULES[kind];
   if (comes >= chance) {
     return [];
   }
@@ -100,7 +111,7 @@ function comeTrue(state: MissionState, forecast: Forecast): MissionState {
   }
   const roll = draw(state.seed);
   const passed = { ...state, seed: roll.seed, forecasts: state.forecasts.filter((other) => other !== forecast) };
-  return roll.value < forecast.probability ? openCrisis(passed, forecast.kind) : passed;
+  return roll.value < forecast.probability ? SCHEDULES[forecast.kind].arrive(passed) : passed;
 }
 
 /** Blows the storm, plans each day, announces what is coming, and opens a crisis when it comes. */

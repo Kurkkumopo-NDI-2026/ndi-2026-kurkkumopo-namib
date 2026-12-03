@@ -22,7 +22,8 @@ export interface Choice extends CrisisOption {
 
 /** What the player is asked when a crisis opens. */
 export interface Dilemma {
-  readonly title: string;
+  /** Named as the mission stands when it opens. */
+  readonly title: (state: MissionState) => string;
   /** Real seconds to choose. */
   readonly seconds: number;
   /** Two or three of them. The last one does nothing and is taken when time runs out on an alert explorer. */
@@ -89,7 +90,7 @@ const shelterCamp: Effect = (state) => ({ ...state, camp: { ...state.camp, panel
 
 const DILEMMAS: Readonly<Record<CrisisKind, Dilemma>> = {
   sandstorm: {
-    title: "Tempête de sable sur le camp",
+    title: () => "Tempête de sable sur le camp",
     seconds: 30,
     choices: [
       {
@@ -117,7 +118,7 @@ export function openCrisis(state: MissionState, kind: CrisisKind): MissionState 
   const { title, seconds, choices } = DILEMMAS[kind];
   const id = state.crisesOpened + 1;
   const options = choices.map(({ label, cost }) => ({ label, cost }));
-  const crisis = { id, kind, title, options, secondsLeft: seconds };
+  const crisis = { id, kind, title: title(state), options, secondsLeft: seconds };
   return { ...state, crisesOpened: id, crises: [...state.crises, crisis] };
 }
 
