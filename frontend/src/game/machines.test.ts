@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DRONE_RETURN_BATTERY, updateMachines } from "./machines";
+import { DRONE_RETURN_BATTERY, OVERHEAT_DEGRADED, OVERHEAT_DOWN, updateMachines } from "./machines";
 import { type Machine, type MachineId, type MissionState, startMission } from "./state";
 
 /** The first morning, cool, with some machines changed. */
@@ -45,7 +45,7 @@ describe("batteries of the machines", () => {
 
   it("leaves a machine that is down where it stands", () => {
     const state = withMachines({ scout: { deployed: true, battery: 40, status: "down" } });
-    expect(run(state, 60).machines.scout).toBe(state.machines.scout);
+    expect(run(state, 60).machines.scout).toEqual(state.machines.scout);
   });
 
   it("recharges docked machines on their running chargers", () => {
@@ -69,5 +69,34 @@ describe("batteries of the machines", () => {
     const base = startMission(1);
     const state = withMachines({ drone2: { battery: 10 } }, { ...base, resources: { ...base.resources, energy: 0 } });
     expect(run(state, 40).machines.drone2.battery).toBe(10);
+  });
+});
+
+describe("heat on the machines", () => {
+  const noon: MissionState = { ...startMission(1), minute: 14 * 60 };
+
+  it("degrades a robot left out in the heat, then breaks it down", () => {
+    const state = withMachines({ mule: { deployed: true } }, noon);
+    expect(run(state, OVERHEAT_DEGRADED - 1).machines.mule.status).toBe("ok");
+    expect(run(state, OVERHEAT_DEGRADED).machines.mule).toMatchObject({ status: "degraded", overheat: 60 });
+    expect(run(state, 400).machines.mule).toMatchObject({ status: "down", overheat: OVERHEAT_DOWN });
+  });
+
+  it("keeps the damage already done to a robot", () => {
+    const state = withMachines({ scout: { deployed: true, status: "degraded", overheat: 10 } }, noon);
+    expect(run(state, 5).machines.scout).toMatchObject({ status: "degraded", overheat: 15 });
+  });
+
+  it("cools down a docked robot and one out in the cool of the morning", () => {
+    const docked = withMachines({ mule: { overheat: 100 } }, noon);
+    expect(run(docked, 30).machines.mule.overheat).toBe(40);
+    expect(run(docked, 80).machines.mule.overheat).toBe(0);
+    const morning = withMachines({ scout: { deployed: true, overheat: 100 } });
+    expect(run(morning, 10).machines.scout.overheat).toBe(80);
+  });
+
+  it("lets the drones fly in the heat", () => {
+    const state = withMachines({ drone1: { deployed: true } }, noon);
+    expect(run(state, 200).machines.drone1).toMatchObject({ status: "ok", overheat: 0 });
   });
 });

@@ -1,10 +1,26 @@
-import { type DeviceId, MACHINE_IDS, type Machine, type MachineId, type MissionState } from "./state";
+import {
+  type DeviceId,
+  MACHINE_IDS,
+  type Machine,
+  type MachineId,
+  type MachineStatus,
+  type MissionState,
+} from "./state";
 import type { System } from "./tick";
+import { weatherOf } from "./weather";
 
 /** A drone flies home by itself once its battery falls under this charge. */
 export const DRONE_RETURN_BATTERY = 20;
 /** A degraded machine works harder for the same job. */
 const DEGRADED_DRAIN = 1.5;
+/** Above this air temperature, in degrees Celsius, the motors of the robots overheat while out. */
+export const HEAT_LIMIT = 40;
+/** Minutes out in the heat before a robot is degraded, then down. */
+export const OVERHEAT_DEGRADED = 60;
+export const OVERHEAT_DOWN = 150;
+/** Minutes of exposure shed per minute out of the heat. */
+const COOLING = 2;
+const SEVERITY: Readonly<Record<MachineStatus, number>> = { ok: 0, degraded: 1, down: 2 };
 
 /** How a kind of machine uses and takes its charge. */
 interface Profile {
@@ -15,10 +31,12 @@ interface Profile {
   readonly charger: DeviceId;
   /** Flies home under DRONE_RETURN_BATTERY. */
   readonly returnsAlone: boolean;
+  /** Its motors overheat above HEAT_LIMIT. */
+  readonly heatProne: boolean;
 }
 
-const DRONE: Profile = { drain: 1 / 3, recharge: 1, charger: "droneCharger", returnsAlone: true };
-const ROBOT: Profile = { drain: 1 / 7, recharge: 0.5, charger: "robotCharger", returnsAlone: false };
+const DRONE: Profile = { drain: 1 / 3, recharge: 1, charger: "droneCharger", returnsAlone: true, heatProne: false };
+const ROBOT: Profile = { drain: 1 / 7, recharge: 0.5, charger: "robotCharger", returnsAlone: false, heatProne: true };
 const PROFILES: Readonly<Record<MachineId, Profile>> = { mule: ROBOT, scout: ROBOT, drone1: DRONE, drone2: DRONE };
 
 /** A machine out drains its battery; it stops where it stands when empty, a drone flies home when low. */
@@ -50,14 +68,41 @@ function spend(machine: Machine, profile: Profile, minutes: number, state: Missi
   return machine.deployed ? work(machine, profile, minutes) : charge(machine, profile, minutes, state);
 }
 
+function worse(status: MachineStatus, other: MachineStatus): MachineStatus {
+  return SEVERITY[other] > SEVERITY[status] ? other : status;
+}
+
+function heatDamage(overheat: number): MachineStatus {
+  if (overheat >= OVERHEAT_DOWN) {
+    return "down";
+  }
+  return overheat >= OVERHEAT_DEGRADED ? "degraded" : "ok";
+}
+
+/** A robot out in the heat builds up exposure and breaks down; anywhere else it cools down. */
+function bake(machine: Machine, profile: Profile, minutes: number, hot: boolean): Machine {
+  if (!profile.heatProne) {
+    return machine;
+  }
+  if (machine.deployed && hot) {
+    const overheat = Math.min(OVERHEAT_DOWN, machine.overheat + minutes);
+    return { ...machine, overheat, status: worse(machine.status, heatDamage(overheat)) };
+  }
+  return { ...machine, overheat: Math.max(0, machine.overheat - COOLING * minutes) };
+}
+
 function mapMachines(state: MissionState, update: (machine: Machine, profile: Profile) => Machine): MissionState {
   const entries = MACHINE_IDS.map((id) => [id, update(state.machines[id], PROFILES[id])]);
   return { ...state, machines: Object.fromEntries(entries) as Record<MachineId, Machine> };
 }
 
 /**
- * Batteries of the machines over the mission minutes. The chargers draw their watts in the energy
- * balance: here they only fill the batteries.
+ * Batteries and heat of the machines over the mission minutes. The chargers draw their watts in the
+ * energy balance: here they only fill the batteries.
  */
-export const updateMachines: System = (state, minutes) =>
-  mapMachines(state, (machine, profile) => spend(machine, profile, minutes, state));
+export const updateMachines: System = (state, minutes) => {
+  const hot = weatherOf(state).air > HEAT_LIMIT;
+  return mapMachines(state, (machine, profile) =>
+    bake(spend(machine, profile, minutes, state), profile, minutes, hot),
+  );
+};
