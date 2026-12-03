@@ -33,10 +33,10 @@ export function seatPosition(cockpit: Object3D): Vector3 {
 /** The command post, dimly lit: a warm lamp above the desk and the cold glow of the monitor wall. */
 export function buildCockpitScene(cockpit: Object3D): Scene {
   const scene = new Scene();
-  const lamp = new PointLight(0xffc98a, 9, 9);
+  const lamp = new PointLight(0xffc98a, 5, 9);
   lamp.position.set(0, 2.85, -0.6);
   const glow = new PointLight(0x6fa8ff, 7, 7);
   glow.position.set(0, 1.9, -1.5);
-  scene.add(new AmbientLight(0x8fa3c0, 0.55), lamp, glow, cockpit);
+  scene.add(new AmbientLight(0x8fa3c0, 0.28), lamp, glow, cockpit);
   return scene;
 }
