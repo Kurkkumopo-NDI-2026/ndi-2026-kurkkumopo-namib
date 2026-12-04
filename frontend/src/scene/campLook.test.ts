@@ -60,8 +60,8 @@ describe("lookOf", () => {
     const storm = lookOf(12 * 60, 1);
     expect(storm.sun).toBeLessThan(clear.sun / 2);
     expect(storm.haze).toBeLessThan(clear.haze);
-    expect([clear.fogNear, clear.fogFar]).toEqual([90, 260]);
+    expect([clear.fogNear, clear.fogFar]).toEqual([140, 380]);
     expect([storm.fogNear, storm.fogFar]).toEqual([12, 80]);
-    expect(lookOf(12 * 60, 0.5).fogFar).toBe(170);
+    expect(lookOf(12 * 60, 0.5).fogFar).toBe(230);
   });
 });

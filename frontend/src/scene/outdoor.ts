@@ -16,6 +16,7 @@ import { approach, lookOf, rotorSpeed, snakeAbout } from "./campLook";
 import { airborne, type Attitude, followSurvey, type Hover, hoverAt, LEVEL, STILL, stepAttitude } from "./flight";
 import { DOCKS, FLYERS, type Motion, type Pose, stepMotion } from "./routes";
 import { SAND_TILE_METRES, sandTexture } from "./sand";
+import { buildLandmarks } from "./landmarks";
 import { buildRidges, strewn, sunkIn, tintTerrain } from "./scenery";
 import { heightAt } from "./terrain";
 
@@ -27,8 +28,12 @@ const NOON_SUN = 0xfff4e2;
 /** Glow of the sand that covers the panels after a storm, over their dark cells. */
 const SANDED_PANELS = 0x8a6234;
 const SAND = 0xd9a05b;
-const TERRAIN_SIZE = 420;
-const TERRAIN_CELLS = 84;
+/**
+ * The ground spans 640 m a side, the territory and 120 m of haze around it, in cells of 1.6 m: fine enough for the
+ * walls of the canyon and the fissures of the crevasses, at 401 x 401 = 160 801 shared corners.
+ */
+const TERRAIN_SIZE = 640;
+const TERRAIN_CELLS = 400;
 const SHADOW_REACH = 48;
 /** Longest time step a frame moves the machines by, so that a hidden tab does not make them jump. */
 const MAX_STEP = 0.25;
@@ -125,9 +130,8 @@ export function pickModel(models: Models, name: ModelName): Object3D {
 }
 
 function buildTerrain(): Mesh {
-  const flat = new PlaneGeometry(TERRAIN_SIZE, TERRAIN_SIZE, TERRAIN_CELLS, TERRAIN_CELLS);
-  flat.rotateX(-Math.PI / 2);
-  const geometry = flat.toNonIndexed();
+  const geometry = new PlaneGeometry(TERRAIN_SIZE, TERRAIN_SIZE, TERRAIN_CELLS, TERRAIN_CELLS);
+  geometry.rotateX(-Math.PI / 2);
   const position = geometry.getAttribute("position");
   for (let i = 0; i < position.count; i += 1) {
     position.setY(i, heightAt(position.getX(i), position.getZ(i)));
@@ -268,12 +272,12 @@ function showCamp(rig: CampRig, view: CampView, mission: MissionState, seconds: 
 /** Builds the desert camp seen by the drone, its machines docked until the first frame sends them out. */
 export function buildOutdoor(models: Models): Outdoor {
   const scene = new Scene();
-  const fog = new Fog(SKY, 90, 260);
+  const fog = new Fog(SKY, 140, 380);
   const sun = buildSun();
   const sky = new HemisphereLight(0xfff1dc, 0x9a6a3c, 1.3);
   scene.background = new Color(SKY);
   scene.fog = fog;
-  scene.add(sky, sun, buildTerrain(), buildRidges());
+  scene.add(sky, sun, buildTerrain(), buildRidges(), buildLandmarks());
 
   for (const placement of CAMP_LAYOUT) {
     const model = stand(models, placement, groundPosition(placement)[1]);

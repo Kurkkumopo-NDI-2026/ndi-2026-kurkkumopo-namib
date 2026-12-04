@@ -3,8 +3,11 @@ import { STORM_SUNLIGHT, SUNRISE, SUNSET, weatherAt, weatherOf } from "../game/w
 
 /** Radians per second of the turbine rotors for each km/h of wind. */
 const ROTOR_PER_KMH = 0.12;
-/** Fog of a clear day and of a sandstorm, as near and far distances in metres. */
-const CLEAR_FOG = [90, 260] as const;
+/**
+ * Fog of a clear day and of a sandstorm, as near and far distances in metres. On a clear day the relief reads as
+ * far as the ridges, 300 m out, and the haze hides what lies past them.
+ */
+const CLEAR_FOG = [140, 380] as const;
 const STORM_FOG = [12, 80] as const;
 /** Share of the light of the sky left in the sand of a storm. */
 const STORM_DIM = 0.6;

@@ -1,7 +1,8 @@
 import { PlaneGeometry } from "three";
 import { describe, expect, it } from "vitest";
 import { ZONES } from "../game/zones";
-import { buildRidges, ridgeHeight, sandTint, strewn, sunkIn, tintTerrain } from "./scenery";
+import { groundAt } from "../game/relief";
+import { buildRidges, groundTint, ridgeHeight, sandTint, strewn, sunkIn, tintTerrain } from "./scenery";
 import { heightAt } from "./terrain";
 
 describe("sandTint", () => {
@@ -18,6 +19,18 @@ describe("sandTint", () => {
     expect(sandTint(14, 0)[0]).toBeCloseTo(0.72);
     expect(sandTint(14, -1)[0]).toBeCloseTo(0.72);
     expect(sandTint(14, 0.5)[0]).toBeCloseTo(0.86);
+  });
+});
+
+describe("groundTint", () => {
+  it("tints the dunes and the camp as sand, the other grounds in their own colour, with the same lee", () => {
+    expect(groundTint("dunes", 14, 1)).toEqual(sandTint(14, 1));
+    expect(groundTint("camp", 3, 0.5)).toEqual(sandTint(3, 0.5));
+    const salt = groundTint("salt", -4, 1);
+    expect(salt[2]).toBeGreaterThan(1);
+    const rock = groundTint("massif", 40, 1);
+    expect(Math.max(...rock)).toBeLessThan(0.6);
+    expect(groundTint("massif", 40, 0)[0]).toBeCloseTo(rock[0] * 0.72);
   });
 });
 
@@ -43,7 +56,8 @@ describe("strewn", () => {
     expect(new Set(placements.map(({ model }) => model))).toEqual(new Set(["rock-a", "rock-b", "rock-c", "dead-acacia"]));
     for (const { x, z, scale } of placements) {
       expect(Math.hypot(x, z)).toBeGreaterThan(30);
-      expect(Math.hypot(x, z)).toBeLessThan(187);
+      expect(Math.hypot(x, z)).toBeLessThan(292);
+      expect(["canyonBed", "canyonWall", "massif", "salt"]).not.toContain(groundAt(x, z));
       expect(scale).toBeGreaterThanOrEqual(0.7);
       expect(scale).toBeLessThan(2.6);
     }
@@ -66,7 +80,7 @@ describe("strewn", () => {
 describe("the ridges", () => {
   it("rise in a few massifs with a jagged line, never lower than a dune", () => {
     const heights = Array.from({ length: 360 }, (_, degree) => ridgeHeight((degree * Math.PI) / 180));
-    expect(Math.min(...heights)).toBeGreaterThanOrEqual(10);
+    expect(Math.min(...heights)).toBeGreaterThanOrEqual(16);
     expect(Math.max(...heights)).toBeGreaterThan(35);
     expect(Math.max(...heights)).toBeLessThan(60);
   });
@@ -76,7 +90,7 @@ describe("the ridges", () => {
     const position = ridges.geometry.getAttribute("position");
     expect(ridges.name).toBe("Ridges");
     expect(position.count).toBe(96 * 6);
-    expect(Math.hypot(position.getX(1), position.getZ(1))).toBeCloseTo(204);
+    expect(Math.hypot(position.getX(1), position.getZ(1))).toBeCloseTo(300);
     expect(position.getY(0)).toBe(-6);
     expect(position.getY(1)).toBeCloseTo(ridgeHeight(0));
     expect(position.getX(position.count - 1)).toBeCloseTo(position.getX(0));

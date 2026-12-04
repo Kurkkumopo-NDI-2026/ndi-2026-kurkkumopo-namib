@@ -7,6 +7,7 @@ import {
   sceneHeading,
   stepAttitude,
 } from "./flight";
+import { CANYON, MASSIF } from "../game/relief";
 import { ALTITUDE } from "../game/survey";
 import type { SurveyPoint } from "./flight";
 import type { Motion } from "./routes";
@@ -73,6 +74,29 @@ describe("followSurvey", () => {
     expect(steps[31]).toBeLessThan(steps[30]);
     expect(steps[31]).toBeGreaterThan(0.1);
     expect(steps[59]).toBeLessThan(0.01);
+  });
+
+  /** The lowest the model went above the ground while the game flew it from a point at 3.5 m/s along x. */
+  function lowestOver(startX: number, z: number, metres: number, altitude: number = SURVEY_HEIGHT): number {
+    let motion: Motion = { x: startX, y: heightAt(startX, z) + altitude, z, heading: sceneHeading(0), travelled: 0 };
+    let lowest = Infinity;
+    for (let frame = 1; frame <= (metres / 3.5) * 30; frame += 1) {
+      motion = followSurvey(motion, { x: startX + (frame / 30) * 3.5, z, heading: 0, altitude }, 1 / 30);
+      lowest = Math.min(lowest, motion.y - heightAt(motion.x, motion.z));
+    }
+    return lowest;
+  }
+
+  it("climbs over the cliffs of the massif without running into them", () => {
+    expect(lowestOver(MASSIF.x - 80, MASSIF.z, 80)).toBeGreaterThan(0.9);
+  });
+
+  it("flies down into the canyon and out over its wall without sinking into the rock", () => {
+    const [x, z] = CANYON.path[4];
+    expect(lowestOver(x - 40, z, 80, 4)).toBeGreaterThan(0.9);
+    const inside: Motion = { x, y: heightAt(x, z) + 4, z, heading: 0, travelled: 0 };
+    const below = chase(inside, { x, z, heading: 0, altitude: 4 }, 3);
+    expect(below.y).toBeLessThan(heightAt(x + CANYON.rimHalf + 3, z));
   });
 
   it("never lags far behind the game position", () => {
