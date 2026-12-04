@@ -45,9 +45,9 @@ describe("buildSwitchboard", () => {
 
   it("tells which control a part belongs to, and none for the panels", () => {
     const { board } = setup();
-    const lab = control(board, "Control_lab");
-    expect(board.controlOf(lab.moving)?.name).toBe("Control_lab");
-    expect(board.controlOf(lab.moving.children[0])?.target).toEqual({ kind: "device", device: "lab" });
+    const economy = control(board, "Control_economy");
+    expect(board.controlOf(economy.moving)?.name).toBe("Control_economy");
+    expect(board.controlOf(economy.moving.children[0])?.target).toEqual({ kind: "economy" });
     const panel = board.root.getObjectByName("Switchboard_Power")?.children[0].children[0] as Object3D;
     expect(board.controlOf(panel)).toBeNull();
   });
@@ -57,11 +57,12 @@ describe("showing the mission", () => {
   it("sets every control at once on the first frame, lamps lit", () => {
     const { board } = setup();
     board.show(mission, 5);
-    const lab = control(board, "Control_lab");
-    expect(lab.moving.rotation.x).toBeCloseTo(-0.45);
-    expect(lab.lamp()).toBe(0x35ff6a);
-    expect(control(board, "Control_panels").moving.rotation.x).toBeCloseTo(-0.6);
-    expect(control(board, "Control_turbines").moving.rotation.x).toBeCloseTo(-0.6);
+    const economy = control(board, "Control_economy");
+    expect(economy.moving.rotation.x).toBeCloseTo(0.6);
+    expect(economy.lamp()).toBe(0);
+    expect(control(board, "Control_shelter").moving.rotation.x).toBeCloseTo(-0.6);
+    expect(control(board, "Control_shelter").lamp()).toBe(0x35ff6a);
+    expect(control(board, "Control_repair").lamp()).toBe(0);
     const glow = (name: string) => ((control(board, name).moving as Mesh).material as MeshStandardMaterial).emissive;
     expect(control(board, "Control_scout").moving.position.y).toBeCloseTo(0.003);
     expect(glow("Control_scout").r).toBeCloseTo(0.55);
@@ -73,20 +74,21 @@ describe("showing the mission", () => {
   it("eases a control into its new position when the mission changes, and lights its lamp at once", () => {
     const { board } = setup();
     board.show(mission, 5);
-    const asleep = applyCommand(mission, { type: "standby", device: "lab", standby: true });
-    const lab = control(board, "Control_lab");
-    board.show(asleep, 5.09);
-    expect(lab.moving.rotation.x).toBeCloseTo(0);
-    expect(lab.lamp()).toBe(0xffa21f);
-    board.show(asleep, 5.3);
-    expect(lab.moving.rotation.x).toBeCloseTo(0.45);
+    const saving = applyCommand(mission, { type: "economy", on: true });
+    const economy = control(board, "Control_economy");
+    board.show(saving, 5.09);
+    expect(economy.moving.rotation.x).toBeCloseTo(0);
+    expect(economy.lamp()).toBe(0x35ff6a);
+    board.show(saving, 5.3);
+    expect(economy.moving.rotation.x).toBeCloseTo(-0.6);
   });
 
-  it("pulls the brake towards the seat and shows broken turbines in red", () => {
+  it("pulls the shelter brake towards the seat and shows broken turbines in red", () => {
     const { board } = setup();
-    const braked: MissionState = { ...mission, camp: { ...mission.camp, turbinesBraked: true, turbinesBroken: true } };
+    const camp = { ...mission.camp, panelsFolded: true, turbinesBraked: true, turbinesBroken: true };
+    const braked: MissionState = { ...mission, camp };
     board.show(braked, 1);
-    const turbines = control(board, "Control_turbines");
+    const turbines = control(board, "Control_shelter");
     expect(turbines.moving.rotation.x).toBeCloseTo(0.6);
     expect(turbines.lamp()).toBe(0xff2a2a);
   });
@@ -94,8 +96,8 @@ describe("showing the mission", () => {
   it("stands still when the clock goes back", () => {
     const { board } = setup();
     board.show(mission, 5);
-    board.show(applyCommand(mission, { type: "foldPanels", folded: true }), 4);
-    expect(control(board, "Control_panels").moving.rotation.x).toBeCloseTo(-0.6);
+    board.show(applyCommand(mission, { type: "shelter", on: true }), 4);
+    expect(control(board, "Control_shelter").moving.rotation.x).toBeCloseTo(-0.6);
   });
 });
 
@@ -115,6 +117,6 @@ it("paints a dark word in the middle of a light plate", () => {
     fillText: (word: string, x: number, y: number, most: number) => calls.push(`text ${word} ${x},${y} within ${most}`),
   } as unknown as PlatePen;
   paintPlate(pen, "LABO");
-  expect(calls).toEqual(["rect 0,0,512,144", "text LABO 256,72 within 480"]);
+  expect(calls).toEqual(["rect 0,0,512,108", "text LABO 256,54 within 480"]);
   expect(pen).toMatchObject({ fillStyle: "#0b0d0e", textAlign: "center", textBaseline: "middle" });
 });
