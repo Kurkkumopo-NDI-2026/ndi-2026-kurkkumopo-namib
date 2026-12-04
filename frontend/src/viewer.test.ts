@@ -484,3 +484,67 @@ describe("choosing on the Alerts screen", () => {
     expect(orders).toEqual([]);
   });
 });
+
+describe("following a machine on the drone screen", () => {
+  function setupDrone() {
+    const texts: string[] = [];
+    const pen = { fillRect: () => undefined, fillText: (text: string) => texts.push(text) };
+    const canvas = () => ({ getContext: () => pen }) as unknown as HTMLCanvasElement;
+    const fake = fakeRenderer();
+    const viewer = createViewer(wall(), fake.renderer, canvas, () => undefined);
+    viewer.resize(1600, 900);
+    viewer.render(0, mission);
+    viewer.click(0, 0);
+    viewer.render(5, mission);
+    return { viewer, texts, passes: fake.passes };
+  }
+
+  it("films the camp at first, and shows the keys to follow a machine", () => {
+    const { texts } = setupDrone();
+    expect(texts).toContain("CAMP : 2 MACHINES DEHORS SUR 4");
+    expect(texts).toContain("[1 CAMP]  2 MULE  3 CH2019  4 DRONE 1  5 DRONE 2");
+  });
+
+  it("follows the machine picked by its key, from behind and above it", () => {
+    const { viewer, texts, passes } = setupDrone();
+    expect(viewer.type("2")).toBe(true);
+    for (let seconds = 5.5; seconds <= 15; seconds += 0.5) {
+      viewer.render(seconds, mission);
+    }
+    expect(texts).toContain("MULE QRX16 : AU CAMP, EN ATTENTE");
+    expect(texts).toContain("1 CAMP  [2 MULE]  3 CH2019  4 DRONE 1  5 DRONE 2");
+    const camera = passes.at(-2)?.camera as PerspectiveCamera;
+    expect(camera.position.x).toBeCloseTo(3.5 - Math.sin(0.5) * 9, 1);
+    expect(camera.position.y).toBeCloseTo(6, 1);
+    expect(camera.position.z).toBeCloseTo(7 - Math.cos(0.5) * 9, 1);
+  });
+
+  it("goes back to the camp on 1, and leaves the other keys alone", () => {
+    const { viewer, texts } = setupDrone();
+    viewer.type("3");
+    viewer.render(6, mission);
+    expect(texts).toContain("CH2019 : RONDE AUTOUR DU CAMP");
+    expect(viewer.type("1")).toBe(true);
+    expect(viewer.type("6")).toBe(false);
+    viewer.render(7, mission);
+    expect(texts.at(-1)).toBe("[1 CAMP]  2 MULE  3 CH2019  4 DRONE 1  5 DRONE 2");
+  });
+
+  it("shows for a while what just changed: a machine sent out, then the panels folded", () => {
+    const { viewer, texts, passes } = setupDrone();
+    const out = { ...mission, machines: { ...mission.machines, mule: { ...mission.machines.mule, deployed: true } } };
+    viewer.render(6, out);
+    expect(texts).toContain("MULE QRX16 : RONDE DANS LES DUNES");
+    const folded = { ...out, camp: { ...out.camp, panelsFolded: true } };
+    for (let seconds = 7; seconds <= 14; seconds += 0.5) {
+      viewer.render(seconds, folded);
+    }
+    const camera = passes.at(-2)?.camera as PerspectiveCamera;
+    expect(camera.position.distanceTo(new Vector3(-3, 11, 4))).toBeLessThan(1);
+    expect(texts).toContain("CAMP : 3 MACHINES DEHORS SUR 4");
+    for (let seconds = 14.5; seconds <= 30; seconds += 0.5) {
+      viewer.render(seconds, folded);
+    }
+    expect(Math.hypot(camera.position.x, camera.position.z)).toBeCloseTo(36, 0);
+  });
+});
