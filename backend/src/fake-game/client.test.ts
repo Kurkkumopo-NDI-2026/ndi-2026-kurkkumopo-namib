@@ -17,7 +17,7 @@ afterEach(async () => {
 });
 
 it("pairs with the backend and answers the QG over MCP, end to end", async () => {
-  vi.spyOn(console, "info").mockImplementation(() => {});
+  vi.spyOn(process.stdout, "write").mockImplementation(() => true);
   server = start(0, {});
   await new Promise((resolve) => server!.once("listening", resolve));
   const base = `127.0.0.1:${(server.address() as AddressInfo).port}`;

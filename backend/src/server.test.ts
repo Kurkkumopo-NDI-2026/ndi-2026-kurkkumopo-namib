@@ -23,7 +23,7 @@ describe("start", () => {
   });
 
   async function listen(env: NodeJS.ProcessEnv = {}) {
-    vi.spyOn(console, "info").mockImplementation(() => {});
+    vi.spyOn(process.stdout, "write").mockImplementation(() => true);
     server = start(0, env);
     await new Promise((resolve) => server!.once("listening", resolve));
     return `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
@@ -40,7 +40,7 @@ describe("start", () => {
   }
 
   it("serves the app on the PORT env var", async () => {
-    vi.spyOn(console, "info").mockImplementation(() => {});
+    vi.spyOn(process.stdout, "write").mockImplementation(() => true);
     vi.stubEnv("PORT", "0");
     server = start();
     await new Promise((resolve) => server!.once("listening", resolve));
@@ -56,11 +56,14 @@ describe("start", () => {
     await expect(askMira(base)).resolves.toEqual({ kind: "fallback", reason: "disabled" });
   });
 
-  it("relays MIRA to INFERENCE_URL and warns when it cannot be reached", async () => {
-    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+  it("relays MIRA to INFERENCE_URL and logs an error when it cannot be reached", async () => {
+    const stderr = vi.spyOn(process.stderr, "write").mockImplementation(() => true);
     const base = await listen({ INFERENCE_URL: "http://127.0.0.1:1/v1" });
 
     await expect(askMira(base)).resolves.toEqual({ kind: "fallback", reason: "upstream" });
-    expect(warn).toHaveBeenCalledWith(expect.stringContaining("MIRA: model call failed, unavailable"));
+    const logged = stderr.mock.calls.map((call) => JSON.parse(String(call[0])));
+    expect(logged).toContainEqual(
+      expect.objectContaining({ level: "error", component: "inference", msg: expect.stringContaining("MIRA: model call failed, unavailable") }),
+    );
   });
 });

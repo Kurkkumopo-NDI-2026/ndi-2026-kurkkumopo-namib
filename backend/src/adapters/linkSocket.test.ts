@@ -1,6 +1,6 @@
 import { serve, type ServerType } from "@hono/node-server";
 import type { AddressInfo } from "node:net";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createApp } from "../app.js";
 import { MiraGateway } from "../domain/gateway.js";
 import { LINK_CLOSED, LinkRegistry } from "../domain/link.js";
@@ -43,8 +43,13 @@ function inbox(socket: WebSocket) {
 describe("GET /api/link", () => {
   let server: ServerType | undefined;
 
+  beforeEach(() => {
+    vi.spyOn(process.stdout, "write").mockImplementation(() => true);
+  });
+
   afterEach(() => {
     server?.close();
+    vi.restoreAllMocks();
   });
 
   async function connect() {
