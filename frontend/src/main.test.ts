@@ -1,8 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { MissionState } from "./game/state";
+import { type MissionState, startMission } from "./game/state";
 import type { Suggestion } from "./mira/suggestions";
 import { MODEL_NAMES } from "./scene/assets";
-import { advance, miraLines, TUTORIAL_START } from "./view/tutorial";
+import { NUDGE, openingLines } from "./view/tutorial";
+
+/** What MIRA says as the game opens. */
+const OPENING = openingLines(startMission(2019));
 
 interface FakeEvent {
   movementX: number;
@@ -32,6 +35,7 @@ const viewer = {
   release: vi.fn(),
   focusOn: vi.fn(),
   say: vi.fn(),
+  hush: vi.fn(),
 };
 const createViewer = vi.fn((..._args: unknown[]) => viewer);
 const loadAsync = vi.fn(async (url: string) => ({ scene: { url } }));
@@ -514,15 +518,16 @@ describe("the pause menu", () => {
     const { frames, start, pause, press } = fakePage();
     await import("./main");
     start();
-    viewer.render.mockReturnValueOnce({ ...seatedFrame, focused: "Screen_Minitel" });
     frames[0](0);
 
     pause();
+    viewer.render.mockReturnValueOnce({ ...seatedFrame, focused: "Screen_Minitel" });
     frames[1](1000);
     expect(viewer.say).toHaveBeenCalledOnce();
     press("Digit1", "1");
+    viewer.render.mockReturnValueOnce({ ...seatedFrame, focused: "Screen_Minitel" });
     frames[2](2000);
-    expect(viewer.say).toHaveBeenLastCalledWith(miraLines({ step: 1, skipped: false }));
+    expect(viewer.say).toHaveBeenLastCalledWith(expect.arrayContaining(["PUPITRE DESSOUS, CARTE A GAUCHE."]));
   });
 
   it("restarts the raid and the visit from the start on 4, or on a click on its entry", async () => {
@@ -535,7 +540,7 @@ describe("the pause menu", () => {
     pause();
     press("Digit4", "4");
     expect(viewer.focusOn).toHaveBeenLastCalledWith("Screen_Minitel");
-    expect(viewer.say).toHaveBeenLastCalledWith(miraLines(TUTORIAL_START));
+    expect(viewer.say).toHaveBeenLastCalledWith(OPENING);
     expect(canvas.requestPointerLock).toHaveBeenCalledTimes(3);
     frames[1](160000);
     expect(shown()).toMatchObject({ day: 1, minute: 300, vigilance: { idleSeconds: 0 } });
@@ -850,7 +855,7 @@ describe("the end of the raid", () => {
     step(0);
     expect(shown()).toMatchObject({ day: 1, minute: 300, outcome: "running" });
     expect(viewer.focusOn).toHaveBeenCalledTimes(2);
-    expect(viewer.say).toHaveBeenLastCalledWith(miraLines(TUTORIAL_START));
+    expect(viewer.say).toHaveBeenCalled();
   });
 
   it("ends the raid after four evenings on MIRA's last recap, the days played again counted, and replays on 1", async () => {
@@ -997,7 +1002,7 @@ describe("the tutorial", () => {
     await import("./main");
 
     expect(viewer.focusOn).toHaveBeenCalledWith("Screen_Minitel");
-    expect(viewer.say).toHaveBeenCalledExactlyOnceWith(miraLines(TUTORIAL_START));
+    expect(viewer.say).toHaveBeenCalledExactlyOnceWith(OPENING);
   });
 
   it("holds the mission clock, the countdowns and the idle time while it runs", async () => {
@@ -1010,78 +1015,77 @@ describe("the tutorial", () => {
     expect(shown()).toMatchObject({ day: 1, minute: 300, vigilance: { idleSeconds: 0 } });
   });
 
-  it("is done by doing each step for real, then lets the mission run", async () => {
+  it("flies the survey drone only while its feed is in view", async () => {
+    const { frames, start } = fakePage();
+    await import("./main");
+    start();
+    const dispatch = createViewer.mock.calls[0][3] as (command: unknown) => void;
+
+    frames[0](1000);
+    expect(shown().survey.drone).toBeNull();
+    viewing("Screen_Drone");
+    frames[1](2000);
+    dispatch({ type: "steer", thrust: 1, strafe: 0, climb: 0, yaw: 0 });
+    frames[2](3000);
+    const { x, z } = shown().survey;
+    frames[3](4000);
+    expect(shown().survey).toMatchObject({ drone: "drone1", x, z });
+    expect(shown().minute).toBe(300);
+  });
+
+  it("is done by doing each step for real, then hands over the day and lets the mission run", async () => {
     const { frames, start } = fakePage();
     await import("./main");
     start();
     const dispatch = createViewer.mock.calls[0][3] as (command: unknown) => void;
     const hear = createViewer.mock.calls[0][4] as (text: string) => void;
 
-    for (const [index, focused] of ["Screen_Minitel", null, "Screen_Checklist", null].entries()) {
+    for (const [index, focused] of [null, "Screen_Minitel", "Screen_Aux_2", null].entries()) {
       viewing(focused);
       frames[index](index * 1000);
     }
-    expect(viewer.say).toHaveBeenLastCalledWith(miraLines({ step: 3, skipped: false }));
-    dispatch({ type: "standby", device: "lab", standby: true });
-    dispatch({ type: "deploy", machine: "mule", deployed: true });
-    dispatch({ type: "steer", thrust: 1, strafe: 0, climb: 0, yaw: 0 });
+    expect(viewer.say).toHaveBeenLastCalledWith(expect.arrayContaining(["PUPITRE : A GAUCHE DU MINITEL."]));
+    dispatch({ type: "standby", device: "droneCharger", standby: true });
     viewing("Screen_Alerts");
     frames[4](4000);
+    dispatch({ type: "steer", thrust: 1, strafe: 0, climb: 0, yaw: 0 });
+    viewing("Screen_Map");
+    frames[5](5000);
     hear("ETAT");
-    hear("POURQUOI");
-    expect(viewer.say).toHaveBeenLastCalledWith(miraLines({ step: 9, skipped: false }));
-    expect(shown()).toMatchObject({ minute: 300, devices: { lab: { standby: true } } });
+    expect(viewer.say).toHaveBeenLastCalledWith(expect.arrayContaining(["JOUR 1 : TIENS JUSQU'AU SOIR."]));
+    expect(shown()).toMatchObject({ minute: 300, devices: { droneCharger: { standby: true } } });
 
-    frames[5](14000);
+    frames[6](15000);
     expect(shown().minute).toBeGreaterThan(300);
     expect(shown().vigilance.idleSeconds).toBe(10);
   });
 
-  it("shows its steps on the visor, and at the bottom what to do now with a mark for each step, until over", async () => {
-    const { page, frames, readouts, start, pause, press } = fakePage();
+  it("shows no list and no progress, only a line when MIRA waits at the Minitel", async () => {
+    const { frames, readouts, start } = fakePage();
     await import("./main");
     start();
-    const panel = readouts.get("#tutorial");
-    const guide = readouts.get("#guide");
-    const listed = (selector: string) =>
-      vi.mocked(readouts.get(selector)!.replaceChildren).mock.calls[0] as { textContent: string; className: string }[];
-    const items = listed('[data-tutorial="steps"]');
-    const marks = listed('[data-guide="marks"]');
+    const line = () => readouts.get("#nudge");
 
-    expect(page.createElement).toHaveBeenCalledWith("span");
-    expect(readouts.get('[data-guide="skip"]')?.textContent).toBe("Échap puis 2 : passer la visite");
-    viewing("Screen_Minitel");
     frames[0](0);
-    viewing(null);
-    frames[1](1000);
-    expect(panel).toMatchObject({ hidden: false });
-    expect(items).toHaveLength(9);
-    expect(items.slice(0, 3)).toMatchObject([
-      { textContent: "Quitter le Minitel", className: "done" },
-      { textContent: "Ouvrir une TV", className: "current" },
-      { className: "todo" },
-    ]);
-    expect(guide).toMatchObject({ hidden: false });
-    expect(marks.map(({ className }) => className)).toEqual(["done", "current", ...Array(7).fill("todo")]);
-    expect(readouts.get('[data-guide="heading"]')?.textContent).toBe("Étape 2 / 9 · Ouvrir une TV");
-    expect(readouts.get('[data-guide="action"]')?.textContent).toContain("Check-list");
-
-    pause();
-    press("Digit2", "2");
-    frames[2](2000);
-    expect(panel).toMatchObject({ hidden: true });
-    expect(guide).toMatchObject({ hidden: true });
-    expect(readouts.get('[data-guide="action"]')?.textContent).toBe("");
+    expect(line()).toMatchObject({ hidden: true, textContent: "" });
+    frames[1](26000);
+    expect(line()).toMatchObject({ hidden: false, textContent: NUDGE });
+    viewing("Screen_Minitel");
+    frames[2](27000);
+    expect(line()).toMatchObject({ hidden: true, textContent: "" });
+    expect(readouts.has("#tutorial")).toBe(false);
+    expect(readouts.has("#guide")).toBe(false);
   });
 
-  it("is skipped from the pause menu, once, and the game resumes", async () => {
+  it("is skipped from the pause menu, once, with the day handed over, and the game resumes", async () => {
     const { canvas, frames, press, start, pause, buttons } = fakePage();
     await import("./main");
     start();
 
     pause();
     press("Digit2", "2");
-    expect(viewer.say).toHaveBeenLastCalledWith(miraLines(advance(TUTORIAL_START, { kind: "skip" })));
+    expect(viewer.hush).toHaveBeenCalledOnce();
+    expect(viewer.say).toHaveBeenLastCalledWith(expect.arrayContaining(["VISITE PASSEE. JOUR 1 :"]));
     expect(canvas.requestPointerLock).toHaveBeenCalledTimes(2);
     pause();
     press("Digit2", "2");

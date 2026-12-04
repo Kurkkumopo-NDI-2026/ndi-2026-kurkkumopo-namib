@@ -45,11 +45,12 @@ import { choiceOf, isPaused, letGo, PAUSE_START, type PauseChoice, pauseMenu, so
 import {
   advance,
   isRunning,
-  miraLines,
-  SKIP_HINT,
+  nudge,
+  openingLines,
+  pass,
+  type Progress,
   TUTORIAL_START,
   type TutorialSignal,
-  tutorialPanel,
 } from "./view/tutorial";
 import { createViewer } from "./viewer";
 
@@ -111,30 +112,34 @@ const viewer = createViewer(
   remote.claims,
 );
 
+/** The demo always replays the same mission. */
+const DEMO_SEED = 2019;
+let mission = startMission(DEMO_SEED);
 /** The game opens on the Minitel, where MIRA leads the tutorial. The mission waits for it to end. */
 let tutorial = TUTORIAL_START;
+/** What filled the view on the last frame, to tell the tutorial when it changes. */
+let focused: FocusTarget = "Screen_Minitel";
 /** Opens the tutorial on the Minitel, where MIRA starts it. */
 const openTutorial = (): void => {
   tutorial = TUTORIAL_START;
+  focused = "Screen_Minitel";
   viewer.focusOn("Screen_Minitel");
-  say(miraLines(tutorial));
+  say(openingLines(mission));
 };
-const learn = (signal: TutorialSignal): void => {
-  const next = advance(tutorial, signal);
-  if (next !== tutorial) {
-    say(miraLines(next));
-  }
+/** Keeps where the tutorial stands, and lets MIRA say what she has to. */
+const guide = ({ tutorial: next, lines }: Progress): void => {
   tutorial = next;
+  if (lines.length > 0) {
+    say(lines);
+  }
 };
+const learn = (signal: TutorialSignal): void => guide(advance(tutorial, signal, mission));
 openTutorial();
 
 const fit = (): void => viewer.resize(window.innerWidth, window.innerHeight);
 window.addEventListener("resize", fit);
 fit();
 
-/** The demo always replays the same mission. */
-const DEMO_SEED = 2019;
-let mission = startMission(DEMO_SEED);
 /** The dawn a lost day starts again from, and the days played again so far: page state, out of the mission. */
 let checkpoint = raidStart(DEMO_SEED);
 /**
@@ -182,6 +187,8 @@ const startAgain = (choice: EndingChoice): void => {
 };
 const choose = (choice: PauseChoice): void => {
   if (choice === "skip") {
+    // A skip cuts MIRA short rather than waiting for her to finish the step she was telling.
+    viewer.hush();
     learn({ kind: "skip" });
   } else if (choice === "day" || choice === "raid") {
     startAgain(choice);
@@ -335,31 +342,7 @@ const put = <T, K extends keyof T>(target: T, key: K, value: T[K]): void => {
 const readouts = HUD_FIELDS.map((field) => [field, document.querySelector(`[data-hud="${field}"]`)!] as const);
 const aim = document.querySelector('[data-hud="aim"]')!;
 const ending = document.querySelector<HTMLElement>("#ending")!;
-const tutorialBox = document.querySelector<HTMLElement>("#tutorial")!;
-const tutorialSteps = tutorialPanel(tutorial).steps.map(() => document.createElement("li"));
-document.querySelector('[data-tutorial="steps"]')!.replaceChildren(...tutorialSteps);
-const guideBox = document.querySelector<HTMLElement>("#guide")!;
-const guideMarks = tutorialSteps.map(() => document.createElement("span"));
-document.querySelector('[data-guide="marks"]')!.replaceChildren(...guideMarks);
-const guideHeading = document.querySelector('[data-guide="heading"]')!;
-const guideAction = document.querySelector('[data-guide="action"]')!;
-document.querySelector('[data-guide="skip"]')!.textContent = SKIP_HINT;
-/**
- * Paints the tutorial on the visor, or hides it once it is over: the list of the steps on the right, and at the
- * bottom what to do now, with a mark for each step.
- */
-const showTutorial = (): void => {
-  const panel = tutorialPanel(tutorial);
-  put(tutorialBox, "hidden", !panel.shown);
-  put(guideBox, "hidden", !panel.shown);
-  put(guideHeading, "textContent", panel.heading);
-  put(guideAction, "textContent", panel.action);
-  panel.steps.forEach(({ label, status }, rank) => {
-    put(tutorialSteps[rank], "textContent", label);
-    put(tutorialSteps[rank], "className", status);
-    put(guideMarks[rank], "className", status);
-  });
-};
+const nudgeLine = document.querySelector<HTMLElement>("#nudge")!;
 const pauseBox = document.querySelector<HTMLElement>("#pause")!;
 const pauseTitle = document.querySelector("[data-pause-title]")!;
 const soundLevel = document.querySelector("[data-sound-level]")!;
@@ -475,8 +458,6 @@ const showNightfall = (view: NightfallView): void => {
   nightLines.textContent = view.lines.join("\n");
   nightPrompt.textContent = view.prompt;
 };
-/** What filled the view on the last frame, to tell the tutorial when it changes. */
-let focused: FocusTarget = null;
 const frame = (milliseconds: number): void => {
   const seconds = milliseconds / 1000;
   const played = isPaused(pause) ? 0 : seconds - frameSeconds;
@@ -490,7 +471,8 @@ const frame = (milliseconds: number): void => {
   const elapsed = isRunning(tutorial) || held ? 0 : played;
   mission = runVigilance(mission, elapsed);
   mission = runCountdown(mission, elapsed);
-  mission = flySurvey(mission, elapsed, viewer.sight);
+  // During the visit, the survey drone flies only while its feed is in view, so that the player sees his stick work.
+  mission = flySurvey(mission, focused === "Screen_Drone" ? played : elapsed, viewer.sight);
   mission = tick(mission, elapsed * MISSION_MINUTES_PER_SECOND);
   // MIRA stays quiet while she leads the visit, and while the evening holds the game.
   remote.advise(isRunning(tutorial) || held ? [] : suggestions(mission));
@@ -518,6 +500,7 @@ const frame = (milliseconds: number): void => {
       say(nowLines(suggestions(mission)));
     }
   }
+  tutorial = pass(tutorial, played, focused);
   document.body.style.setProperty("--glitch", view.glitch.toFixed(3));
   document.body.classList.toggle("focused", view.focused !== null);
   put(aim, "textContent", view.aim);
@@ -525,7 +508,9 @@ const frame = (milliseconds: number): void => {
   for (const [field, element] of readouts) {
     put(element, "textContent", texts[field]);
   }
-  showTutorial();
+  const waiting = nudge(tutorial);
+  put(nudgeLine, "textContent", waiting);
+  put(nudgeLine, "hidden", waiting === "");
   showPause();
   showRemote();
   showEnding();

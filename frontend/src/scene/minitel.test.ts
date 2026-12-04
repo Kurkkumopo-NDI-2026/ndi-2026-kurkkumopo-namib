@@ -72,6 +72,15 @@ describe("createMinitel", () => {
     expect(lastPaint(texts)).toContain("MIRA> JE SUIS MIRA.");
   });
 
+  it("stops short, dropping what MIRA has not finished typing", () => {
+    const { canvas, texts } = fakeCanvas();
+    const minitel = createMinitel(canvas, () => undefined);
+    minitel.say(["JE SUIS MIRA."], 0);
+    minitel.hush(0.1);
+    minitel.update(20);
+    expect(lastPaint(texts)).not.toContain("MIRA> JE SUIS MIRA.");
+  });
+
   it("leaves the other keys alone", () => {
     const minitel = createMinitel(fakeCanvas().canvas, () => undefined);
     expect(minitel.press("Tab", 10, startMission(2019))).toBe(false);

@@ -15,6 +15,7 @@ import {
   typingOf,
   WAITING,
   wrap,
+  hush,
 } from "./conversation";
 
 const MORNING = startMission(2019);
@@ -153,6 +154,16 @@ describe("the vigilance check", () => {
   it("keeps the subject of the last advice", () => {
     const asked = tick(sendText(startConversation([]), "meteo", 10), 45);
     expect(sendText(asked, "oui", 50).topic).toBe("weather");
+  });
+});
+
+describe("hush", () => {
+  it("drops what MIRA has not finished typing, and keeps what was typed and sent", () => {
+    const said = speak(startConversation(["LIAISON QG ... OK"]), ["JE SUIS MIRA.", "TU ES SEUL AU CAMP."], 0);
+    const sent = sendText(said, "etat", 0.5);
+    const hushed = hush(sent, 0.5);
+    expect(hushed.lines.map(({ text }) => text)).toEqual(["LIAISON QG ... OK", "> ETAT"]);
+    expect(hush(said, LATER).lines).toEqual(said.lines);
   });
 });
 

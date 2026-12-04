@@ -91,40 +91,6 @@ body {
   font-size: 17px;
 }
 
-.hud-tutorial {
-  top: calc(var(--hud-margin) + 112px);
-  right: var(--hud-margin);
-  width: 300px;
-  padding: 12px 18px;
-}
-
-.hud-tutorial ol {
-  margin: 10px 0;
-  padding: 0;
-  list-style: none;
-}
-
-.hud-tutorial li {
-  padding: 2px 0;
-  color: var(--holo-dim);
-}
-
-.hud-tutorial li::before {
-  content: "· ";
-}
-
-.hud-tutorial li.done::before {
-  content: "✓ ";
-}
-
-.hud-tutorial li.current {
-  color: var(--holo);
-}
-
-.hud-tutorial li.current::before {
-  content: "▸ ";
-}
-
 .hud-reticle {
   position: absolute;
   top: 50%;
@@ -388,62 +354,22 @@ body {
   display: none;
 }
 
-/* What to do now during the tutorial: in sight on every monitor too, the Minitel first. */
-.hud-guide {
+/* MIRA waits at the Minitel: one quiet line, in sight on every monitor too, clear of the alert and the proposal. */
+.hud-nudge {
   position: absolute;
   bottom: var(--hud-margin);
   left: 50%;
-  width: min(560px, 80vw);
-  box-sizing: border-box;
-  padding: 10px 18px 12px;
-  border: 1px solid var(--holo);
-  background: var(--holo-backing);
-  transform: translateX(-50%);
-  text-align: center;
-}
-
-.hud-guide p {
-  margin: 6px 0;
-  color: #eafcff;
-  font-size: 15px;
-  text-transform: none;
-}
-
-.hud-guide-marks {
-  display: flex;
-  justify-content: center;
-  gap: 6px;
-  margin-bottom: 8px;
-}
-
-/* On a monitor, lower and tighter, to keep clear of the input line of the Minitel. */
-.focused .hud-guide {
-  bottom: 6px;
-  padding: 6px 14px 8px;
-}
-
-.focused .hud-guide p {
-  margin: 3px 0;
-}
-
-.focused .hud-guide-marks {
-  margin-bottom: 4px;
-}
-
-.hud-guide-marks span {
-  width: 22px;
-  height: 4px;
+  margin: 0;
+  padding: 6px 14px;
   border: 1px solid var(--holo-dim);
+  background: var(--holo-backing);
+  color: #eafcff;
+  font-size: 14px;
+  transform: translateX(-50%);
 }
 
-.hud-guide-marks .done {
-  background: var(--holo-dim);
-}
-
-.hud-guide-marks .current {
-  border-color: var(--holo);
-  background: var(--holo);
-  box-shadow: 0 0 6px var(--holo);
+.focused .hud-nudge {
+  bottom: 6px;
 }
 
 /* An order MIRA or the QG proposes: in sight on every monitor too, its buttons take the cursor when it is free. */

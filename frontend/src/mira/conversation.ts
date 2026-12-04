@@ -109,6 +109,12 @@ export function speak(state: Conversation, sentences: readonly string[], now: nu
   return { ...state, lines, nextCheck: Math.max(state.nextCheck, quietFrom(lines) + FIRST_CHECK) };
 }
 
+/** MIRA stops short at a time: what she has not finished typing is dropped, what the explorer sent stays. */
+export function hush(state: Conversation, now: number): Conversation {
+  const lines = state.lines.filter((line) => line.text.startsWith(PROMPT) || line.from + typingTime(line.text) <= now);
+  return { ...state, lines };
+}
+
 /** Confirms the presence of the explorer, with the time taken to answer. */
 function checkReply(seconds: number, topic: Topic | null): MiraReply {
   const advice = seconds > SLOW_ANSWER ? "REPONSE LENTE. BOIS ET METS-TOI A L'OMBRE." : "VIGILANCE OK.";

@@ -152,6 +152,8 @@ export interface Viewer {
   focusOn(screen: ScreenName): void;
   /** MIRA writes sentences on the Minitel, uppercase without accents, once done with what she was saying. */
   say(sentences: readonly string[]): void;
+  /** MIRA stops short on the Minitel: what she has not finished typing is dropped. */
+  hush(): void;
   /**
    * A key pressed on the keyboard, by its `KeyboardEvent.key` and `KeyboardEvent.code`. False when the monitor in
    * view has no use for it. The Minitel takes text; the Alerts screen takes 1 to 3 to pick an option of the oldest
@@ -476,6 +478,9 @@ export function createViewer(
     },
     say(sentences) {
       minitel.say(sentences, now);
+    },
+    hush() {
+      minitel.hush(now);
     },
     type(key, code = "") {
       if (!isSettled(focus, now)) {
