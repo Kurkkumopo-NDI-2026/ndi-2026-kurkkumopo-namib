@@ -106,5 +106,5 @@ function comeTrue(state: MissionState, forecast: Forecast): MissionState {
 /** Blows the storm, plans each day, announces what is coming, and opens a crisis when it comes. */
 export const events: System = (state) => {
   const announced = announce(planDay(blow(forgetPast(state))));
-  return announced.forecasts.reduce(comeTrue, announced);
+  return announced.forecasts.reduce((state, forecast) => comeTrue(state, forecast), announced);
 };
