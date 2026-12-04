@@ -101,6 +101,12 @@ export function tick(state: Conversation, now: number): Conversation {
   return { ...state, lines, check: quietFrom(lines) };
 }
 
+/** MIRA speaks unprompted, once done with what she was saying. Her next vigilance question waits for her to be done. */
+export function speak(state: Conversation, sentences: readonly string[], now: number): Conversation {
+  const lines = say(state.lines, withMira(sentences), now);
+  return { ...state, lines, nextCheck: Math.max(state.nextCheck, quietFrom(lines) + FIRST_CHECK) };
+}
+
 /** Confirms the presence of the explorer, with the time taken to answer. */
 function checkReply(seconds: number, topic: Topic | null): MiraReply {
   const advice = seconds > SLOW_ANSWER ? "REPONSE LENTE. BOIS ET METS-TOI A L'OMBRE." : "VIGILANCE OK.";
