@@ -193,7 +193,7 @@ export function createViewer(
   makeCanvas: () => HTMLCanvasElement,
   dispatch: (command: Command) => void,
   onMessage: (text: string, claimed: boolean) => void,
-  claims?: (text: string) => boolean,
+  claims?: (text: string, scripted: boolean) => boolean,
 ): Viewer {
   const outdoor = buildOutdoor(models);
   const feed = new WebGLRenderTarget(FEED_SIZE.width, FEED_SIZE.height);

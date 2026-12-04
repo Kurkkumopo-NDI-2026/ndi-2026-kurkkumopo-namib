@@ -19,7 +19,7 @@ import {
   hasRoom,
   NO_PROPOSALS,
   type Proposal,
-  PROPOSAL_SECONDS,
+  secondsOf,
   type ProposalSource,
   propose,
   runProposals,
@@ -65,8 +65,11 @@ export interface Wires {
 
 /** MIRA through the gateway of the backend and the link of the QG, with the orders they propose to Stéphane. */
 export interface Remote {
-  /** True when it takes on itself the answer to a question MIRA has no scripted answer for. */
-  claims(text: string): boolean;
+  /**
+   * True when it takes on itself the answer to a message: the answer to the question it asked, or a question MIRA has
+   * no scripted answer for. A `scripted` message, which MIRA answers by her script, is only taken as an answer.
+   */
+  claims(text: string, scripted?: boolean): boolean;
   /** A message sent to MIRA, with whether it was claimed: a claimed one is answered here, later. */
   hear(text: string, claimed: boolean): void;
   /** Opens the link of the QG, once. */
@@ -125,6 +128,12 @@ function choiceLines(choices: readonly Order[], seconds: number): string[] {
 const PROPOSERS: Readonly<Record<ProposalSource, string>> = { mira: "JE PROPOSE", qg: "LE QG PROPOSE" };
 const REFUSED = ["ENTENDU, JE N'Y TOUCHE PAS."];
 const EXPIRED = ["PAS DE REPONSE : J'ABANDONNE L'ORDRE."];
+/** Seconds of play a number still answers a question with several answers once its time is up. */
+const LATE_SECONDS = 60;
+/** What MIRA says when a question with several answers runs out: a number still answers it for a while. */
+const expiredChoice = (count: number): string[] => [
+  `PAS DE REPONSE. TAPE ENCORE UN CHIFFRE DE 1 A ${count} SI TU VEUX.`,
+];
 const QUEUE_FULL = "Stéphane a déjà trop d'ordres à valider : réessayez plus tard.";
 
 /** True when MIRA may bring up a suggestion: only a crisis while one is open, only an order while a proposal waits. */
@@ -168,6 +177,17 @@ export function createRemote(backend: string | undefined, wires: Wires, game: Re
   let briefed: ReadonlyMap<number, readonly string[]> = new Map();
   /** The last crisis whose closing MIRA told. */
   let told = 0;
+  /** The question with several answers that ran out, which a number still answers until a time, with no crisis open. */
+  let late: { readonly proposal: Proposal; readonly until: number } | null = null;
+
+  /** The question a number or a key answers: the proposal shown, or the one that just ran out. */
+  const asked = (): Proposal | null => {
+    if (proposals.shown) {
+      return proposals.shown;
+    }
+    const open = late !== null && now < late.until && game.mission().crises.length === 0;
+    return open ? late!.proposal : null;
+  };
 
   const remember = (question: string, answer: string): void => {
     history = [...history, { question, answer }].slice(-HISTORY_EXCHANGES);
@@ -209,8 +229,8 @@ export function createRemote(backend: string | undefined, wires: Wires, game: Re
     }
     const why = reason === undefined ? [] : [reason];
     const asked = choices
-      ? choiceLines(choices, PROPOSAL_SECONDS)
-      : [`${PROPOSERS[source]} : ${shout(label)}.`, answerLine(PROPOSAL_SECONDS)];
+      ? choiceLines(choices, secondsOf({ source, command, label, choices }))
+      : [`${PROPOSERS[source]} : ${shout(label)}.`, answerLine(secondsOf({ source, command, label }))];
     game.say([...why, ...asked], "question");
   };
 
@@ -356,13 +376,13 @@ export function createRemote(backend: string | undefined, wires: Wires, game: Re
   /** The order a number picks among the ones of the proposal shown, or undefined when it has no such number. */
   const numbered = (digit: string): Pick | undefined => {
     const rank = Number(digit) - 1;
-    return proposals.shown?.choices?.[rank] ? rank : undefined;
+    return asked()?.choices?.[rank] ? rank : undefined;
   };
 
   /** The answer a message gives to the proposal shown, or undefined when it is none or nothing is proposed. */
   const typedAnswer = (text: string): Pick | undefined => {
     const word = minitelText(text).trim();
-    if (proposals.shown === null) {
+    if (asked() === null) {
       return undefined;
     }
     return Object.hasOwn(ANSWER_WORDS, word) ? ANSWER_WORDS[word] : numbered(word);
@@ -370,7 +390,7 @@ export function createRemote(backend: string | undefined, wires: Wires, game: Re
 
   /** The answer a key gives to the proposal shown: a number picks among several orders, at the seat only. */
   const keyAnswer = (code: string, seated: boolean): Pick | undefined => {
-    const digit = seated && proposals.shown?.choices ? DIGIT_KEY.exec(code)?.[1] : undefined;
+    const digit = seated && asked()?.choices ? DIGIT_KEY.exec(code)?.[1] : undefined;
     if (digit !== undefined) {
       return numbered(digit);
     }
@@ -381,7 +401,8 @@ export function createRemote(backend: string | undefined, wires: Wires, game: Re
   const answer = (pick: Pick): boolean => {
     const answered = answerProposal(proposals);
     proposals = answered.state;
-    const proposal = answered.answered;
+    const proposal = answered.answered ?? asked();
+    late = null;
     if (!proposal) {
       return false;
     }
@@ -405,8 +426,9 @@ export function createRemote(backend: string | undefined, wires: Wires, game: Re
   };
 
   return {
-    claims: (text) =>
-      typedAnswer(text) !== undefined || (gateway !== null && (isLinkQuestion(text) || !game.tutorialRunning())),
+    claims: (text, scripted = false) =>
+      typedAnswer(text) !== undefined ||
+      (!scripted && gateway !== null && (isLinkQuestion(text) || !game.tutorialRunning())),
     hear(text, claimed) {
       const typed = claimed ? typedAnswer(text) : undefined;
       if (typed !== undefined) {
@@ -434,16 +456,22 @@ export function createRemote(backend: string | undefined, wires: Wires, game: Re
       voice = SILENT_VOICE;
       briefed = new Map();
       told = 0;
+      late = null;
     },
     run(time) {
       now = time;
       const before = proposals.shown;
       const step = runProposals(proposals, time);
       proposals = step.state;
-      if (step.expired?.source === "mira") {
+      const { expired } = step;
+      if (expired?.choices) {
+        late = { proposal: expired, until: time + LATE_SECONDS };
+        game.say(expiredChoice(expired.choices.length), "question");
+      } else if (expired?.source === "mira") {
         game.say(EXPIRED);
       }
       if (proposals.shown && proposals.shown !== before) {
+        late = null;
         announce(proposals.shown);
       }
     },

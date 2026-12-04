@@ -282,9 +282,11 @@ describe("MIRA's suggestions", () => {
 
   it("asks a question with several answers by their numbers, and takes the number typed on the Minitel", () => {
     const { game, remote } = asked();
-    expect(game.said).toEqual([["OU ENVOYER LA MULE ?", ...ROUTE_LINES, "TAPE 1, 2 OU 3. N : NON. (20 S)"]]);
+    expect(game.said).toEqual([["OU ENVOYER LA MULE ?", ...ROUTE_LINES, "TAPE 1, 2 OU 3. N : NON. (60 S)"]]);
     expect(game.tones).toEqual(["question"]);
     expect(remote.claims("4")).toBe(false);
+    expect(remote.claims("AIDE", true)).toBe(false);
+    expect(remote.claims("2", true)).toBe(true);
     expect(remote.claims(" 2 ")).toBe(true);
     remote.hear("2", true);
     expect(game.dispatched).toEqual([{ type: "deploy", machine: "drone2", deployed: true }]);
@@ -311,7 +313,27 @@ describe("MIRA's suggestions", () => {
     const { game, remote } = asked();
     remote.run(9);
     remote.hear("météo", false);
-    expect(game.said.at(-1)).toEqual(["J'ATTENDS TON CHOIX :", ...ROUTE_LINES, "TAPE 1, 2 OU 3. N : NON. (16 S)"]);
+    expect(game.said.at(-1)).toEqual(["J'ATTENDS TON CHOIX :", ...ROUTE_LINES, "TAPE 1, 2 OU 3. N : NON. (56 S)"]);
+  });
+
+  it("takes a number for a while once the question with several answers ran out, but for no crisis", () => {
+    const { game, remote } = asked();
+    remote.run(65);
+    expect(remote.proposing()).toBe(false);
+    expect(game.said.at(-1)).toEqual(["PAS DE REPONSE. TAPE ENCORE UN CHIFFRE DE 1 A 3 SI TU VEUX."]);
+    expect(remote.claims("1")).toBe(true);
+    remote.hear("1", true);
+    expect(game.dispatched).toEqual([{ type: "economy", on: true }]);
+    expect(remote.claims("2")).toBe(false);
+    const gone = asked();
+    gone.remote.run(65);
+    gone.remote.run(125);
+    expect(gone.remote.claims("1")).toBe(false);
+    const crisis = asked();
+    crisis.remote.run(65);
+    crisis.game.state = openCrisis(crisis.game.state, "snake");
+    expect(crisis.remote.claims("1")).toBe(false);
+    expect(crisis.remote.press("Digit1", true)).toBe(false);
   });
 
   it("keeps to O and N for a question with one answer: a number typed is no answer to it", () => {
