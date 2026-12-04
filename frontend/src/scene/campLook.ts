@@ -6,6 +6,8 @@ const ROTOR_PER_KMH = 0.12;
 /** Fog of a clear day and of a sandstorm, as near and far distances in metres. */
 const CLEAR_FOG = [90, 260] as const;
 const STORM_FOG = [12, 80] as const;
+/** Share of the light of the sky left in the sand of a storm. */
+const STORM_DIM = 0.6;
 
 /** Moves a value towards a target by at most `step`. */
 export function approach(value: number, target: number, step: number): number {
@@ -49,12 +51,13 @@ export function lookOf(minute: number, dust: number): Look {
   const height = weatherAt(minute).sunlight;
   const sunlight = height * mix(1, STORM_SUNLIGHT, dust);
   const course = Math.min(1, Math.max(0, (minute - SUNRISE) / (SUNSET - SUNRISE)));
+  const dim = mix(1, STORM_DIM, dust);
   return {
-    sun: 1.2 + 1.8 * sunlight,
-    sky: 1 + 0.4 * sunlight,
+    sun: 1.8 * dim + 1.2 * sunlight,
+    sky: 1.1 * dim + 0.3 * sunlight,
     whiteness: height,
     sunPosition: [Math.cos(course * Math.PI) * 90, 15 + height * 85, 40],
-    haze: 0.65 + 0.35 * sunlight,
+    haze: 0.75 * dim + 0.25 * sunlight,
     fogNear: mix(CLEAR_FOG[0], STORM_FOG[0], dust),
     fogFar: mix(CLEAR_FOG[1], STORM_FOG[1], dust),
   };
