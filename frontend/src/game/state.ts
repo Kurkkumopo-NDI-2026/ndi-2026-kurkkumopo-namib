@@ -233,6 +233,12 @@ export interface Survey {
   readonly autopilot: Autopilot | null;
 }
 
+/** Standing orders of the switchboard, which MIRA keeps carrying out as the mission goes. */
+export interface Modes {
+  /** MIRA keeps on standby the devices the camp does not need now, and brings them back once it does. */
+  readonly economy: boolean;
+}
+
 export type Outcome = "running" | "won" | "lost";
 /** Why a lost mission was lost: the water ran out, or a heat stroke. */
 export type LossReason = "water" | "heat";
@@ -254,6 +260,7 @@ export interface MissionState {
   readonly devices: Readonly<Record<DeviceId, Device>>;
   /** Devices MIRA put on standby by herself for lack of energy, in the order she shed them. */
   readonly shed: readonly DeviceId[];
+  readonly modes: Modes;
   readonly machines: Readonly<Record<MachineId, Machine>>;
   /** Open crises, oldest first. Never more than two. */
   readonly crises: readonly Crisis[];
@@ -312,6 +319,7 @@ export function startMission(seed: number): MissionState {
     camp: { panelsFolded: false, turbinesBraked: false, turbinesBroken: false, generatorOn: false, panelsSanded: false },
     devices: DEVICES,
     shed: [],
+    modes: { economy: false },
     machines: MACHINES,
     crises: [],
     forecasts: [],

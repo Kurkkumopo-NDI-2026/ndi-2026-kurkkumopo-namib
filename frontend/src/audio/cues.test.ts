@@ -174,6 +174,11 @@ describe("orderCue", () => {
     expect(ordered({ type: "deploy", machine: "mule", deployed: true })).toBe("button");
   });
 
+  it("clacks the levers of the economy mode and of the storm shelter", () => {
+    expect(ordered({ type: "economy", on: true })).toBe("lever");
+    expect(ordered({ type: "shelter", on: true })).toBe("lever");
+  });
+
   it("buzzes an order that cannot be carried out", () => {
     expect(ordered({ type: "repair", machine: "mule" })).toBe("refusal");
     const over = { ...MORNING, outcome: "lost" as const };

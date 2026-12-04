@@ -203,8 +203,10 @@ export function alarmPace(alert: Alert): { readonly cue: CueId; readonly every: 
 /** The sound of each switchboard order, by the control it works. Other orders make no sound of their own. */
 const CONTROL_CUES: Readonly<Partial<Record<Command["type"], CueId>>> = {
   standby: "switch",
+  economy: "lever",
   foldPanels: "lever",
   brakeTurbines: "lever",
+  shelter: "lever",
   generator: "lever",
   deploy: "button",
   repair: "button",

@@ -9,6 +9,11 @@ export type TutorialSignal =
   | { readonly kind: "message"; readonly text: string }
   | { readonly kind: "skip" };
 
+/** Whether an order puts the camp on a diet: the economy lever, or a device on standby through MIRA. */
+function savesEnergy(command: Command): boolean {
+  return (command.type === "economy" && command.on) || (command.type === "standby" && command.standby);
+}
+
 interface Step {
   /** Name of the step in the list of the visor. */
   readonly label: string;
@@ -50,9 +55,9 @@ const STEPS: readonly Step[] = [
   },
   {
     label: "Mettre en veille",
-    action: "Regarde le pupitre en bas, clic sur LABO : veille",
-    mira: ["CHAQUE APPAREIL BOIT DU COURANT.", "METS LE LABO EN VEILLE AU PUPITRE."],
-    isDone: (signal) => signal.kind === "order" && signal.command.type === "standby" && signal.command.standby,
+    action: "Regarde le pupitre en bas, clic sur le levier ÉCO",
+    mira: ["CHAQUE APPAREIL BOIT DU COURANT.", "BAISSE LE LEVIER ECO AU PUPITRE :", "JE COUPE CE QUI NE SERT PAS."],
+    isDone: (signal) => signal.kind === "order" && savesEnergy(signal.command),
   },
   {
     label: "Lancer une machine",

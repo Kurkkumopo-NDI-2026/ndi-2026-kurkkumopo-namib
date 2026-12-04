@@ -143,10 +143,9 @@ describe("createViewer", () => {
 
   it("shows the mission on the switchboard of the desk", () => {
     const { viewer, passes } = setup();
-    const asleep = { ...mission, devices: { ...mission.devices, lab: { ...mission.devices.lab, standby: true } } };
-    viewer.render(0, asleep);
-    const lab = passes[1].scene.getObjectByName("Control_lab") as Object3D;
-    expect(lab.children[2].rotation.x).toBeCloseTo(0.45);
+    viewer.render(0, { ...mission, modes: { ...mission.modes, economy: true } });
+    const economy = passes[1].scene.getObjectByName("Control_economy") as Object3D;
+    expect(economy.children[2].rotation.x).toBeCloseTo(-0.6);
   });
 
   it("resizes the picture with the window", () => {
@@ -402,30 +401,29 @@ describe("working the switchboard", () => {
 
   it("works the control under the pointer instead of opening a monitor", () => {
     const { viewer, passes, orders } = setupDesk();
-    const climate = pointOf(passes, "Control_climate");
+    const climate = pointOf(passes, "Control_generator");
     viewer.click(climate.x, climate.y);
-    expect(orders).toEqual([{ type: "standby", device: "climate", standby: true }]);
+    expect(orders).toEqual([{ type: "generator", on: true }]);
     expect(viewer.render(5, mission).focused).toBeNull();
   });
 
   it("sends the order for the mission as last drawn", () => {
     const { viewer, passes, orders } = setupDesk();
-    const asleep = { ...mission, devices: { ...mission.devices, climate: { ...mission.devices.climate, standby: true } } };
-    viewer.render(1, asleep);
-    const climate = pointOf(passes, "Control_climate");
+    viewer.render(1, { ...mission, camp: { ...mission.camp, generatorOn: true } });
+    const climate = pointOf(passes, "Control_generator");
     viewer.click(climate.x, climate.y);
-    expect(orders).toEqual([{ type: "standby", device: "climate", standby: false }]);
+    expect(orders).toEqual([{ type: "generator", on: false }]);
   });
 
   it("tells what a click on the control under the reticle would do", () => {
     const { viewer, passes } = setup(desk());
     viewer.render(0, mission);
-    const control = passes[1].scene.getObjectByName("Control_climate") as Object3D;
+    const control = passes[1].scene.getObjectByName("Control_generator") as Object3D;
     const to = control.getWorldPosition(new Vector3()).sub(new Vector3(0, 1.25, 0));
     const yaw = Math.atan2(-to.x, -to.z);
     const pitch = Math.atan2(to.y, Math.hypot(to.x, to.z)) - 0.1;
     viewer.look(-yaw / 0.0022, -pitch / 0.0022);
-    expect(viewer.render(1, mission).aim).toBe("Climatisation cockpit : mettre en veille");
+    expect(viewer.render(1, mission).aim).toBe("Groupe électrogène : démarrer");
   });
 
   it("reaches the map console left of the desk within the look limits, and opens it", () => {
@@ -455,7 +453,7 @@ describe("working the switchboard", () => {
   it("sends nothing before the mission was ever drawn", () => {
     const drawn = setup(desk());
     drawn.viewer.render(0, mission);
-    const climate = pointOf(drawn.passes, "Control_climate");
+    const climate = pointOf(drawn.passes, "Control_generator");
     const { viewer, orders } = setup(desk());
     viewer.click(climate.x, climate.y);
     expect(orders).toEqual([]);

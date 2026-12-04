@@ -99,7 +99,7 @@ export function energyAdvice(mission: MissionState): Advice | null {
   }
   const next = SHED_ORDER.filter((id) => !mission.devices[id].standby)[0];
   return {
-    text: "METS UN APPAREIL EN VEILLE OU DEMARRE LE GROUPE ELECTROGENE.",
+    text: "TIRE LE LEVIER ECO OU DEMARRE LE GROUPE ELECTROGENE.",
     why: [...drainWhy(mission), `PUIS JE COUPE, ${mission.devices[next].label} D'ABORD.`],
   };
 }

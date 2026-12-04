@@ -35,6 +35,13 @@ describe("applyCommand", () => {
     expect(applyCommand(startMission(1), { type: "brakeTurbines", braked: true }).camp.turbinesBraked).toBe(true);
   });
 
+  it("shelters the camp from a storm with one lever, and puts it back to work", () => {
+    const sheltered = applyCommand(startMission(1), { type: "shelter", on: true });
+    expect(sheltered.camp).toMatchObject({ panelsFolded: true, turbinesBraked: true });
+    const back = applyCommand(sheltered, { type: "shelter", on: false });
+    expect(back.camp).toMatchObject({ panelsFolded: false, turbinesBraked: false });
+  });
+
   it("starts the backup generator", () => {
     expect(applyCommand(startMission(1), { type: "generator", on: true }).camp.generatorOn).toBe(true);
   });

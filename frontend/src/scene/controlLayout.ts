@@ -1,23 +1,20 @@
 import type { Command } from "../game/commands";
 import {
   type Camp,
-  DEVICE_IDS,
-  type DeviceId,
   MACHINE_IDS,
   type MachineId,
   type MachineStatus,
   type MissionState,
 } from "../game/state";
 
-/** How a control is worked: flipped, pulled or pushed. */
-export type ControlKind = "switch" | "lever" | "brake" | "button";
+/** How a control is worked: pulled or pushed. */
+export type ControlKind = "lever" | "brake" | "button";
 export type Lamp = "green" | "amber" | "red" | "off";
 
 /** What a control acts on in the mission. */
 export type ControlTarget =
-  | { readonly kind: "device"; readonly device: DeviceId }
   | { readonly kind: "machine"; readonly machine: MachineId }
-  | { readonly kind: "panels" | "turbines" | "generator" };
+  | { readonly kind: "economy" | "shelter" | "generator" | "repair" };
 
 export interface ControlSpec {
   /** Node name of the control in the scene. */
@@ -37,7 +34,7 @@ export interface ControlSpec {
 export interface Binding {
   /** Name of what it acts on, shown on the visor. */
   readonly name: string;
-  /** Switch up, lever up, brake pulled, button in. */
+  /** Lever up, brake pulled, button in. */
   readonly on: boolean;
   readonly lamp: Lamp;
   /** The order a click sends: always the opposite of what the mission says now. */
@@ -45,15 +42,6 @@ export interface Binding {
   /** What the click does, in the words of the visor. */
   readonly action: string;
 }
-
-const DEVICE_PLATES: Readonly<Record<DeviceId, string>> = {
-  climate: "CLIM",
-  antenna: "ANTENNE",
-  monitors: "ÉCRANS",
-  droneCharger: "CHG DRONES",
-  robotCharger: "CHG ROBOTS",
-  lab: "LABO",
-};
 
 const MACHINE_PLATES: Readonly<Record<MachineId, string>> = {
   mule: "MULE",
@@ -64,26 +52,29 @@ const MACHINE_PLATES: Readonly<Record<MachineId, string>> = {
 
 const STATUS_LAMPS: Readonly<Record<MachineStatus, Lamp>> = { ok: "green", degraded: "amber", down: "red" };
 
-/** Each panel has two rows of controls. */
-const BACK_ROW = -0.065;
+/** Each panel has two rows of two controls, spaced wide so that each one is large and easy to aim at. */
+const BACK_ROW = -0.07;
 const FRONT_ROW = 0.07;
+const LEFT_COLUMN = -0.11;
+const RIGHT_COLUMN = 0.11;
 
-/** Every control of the switchboard: the power switches on the left, energy and machines on the right. */
+/**
+ * Every control of the switchboard, eight in all: the camp on the left (economy mode, storm shelter, generator,
+ * repair), a launch button per machine on the right.
+ */
 export const CONTROLS: readonly ControlSpec[] = [
-  ...DEVICE_IDS.map(
-    (device, index): ControlSpec => ({
-      name: `Control_${device}`,
-      kind: "switch",
-      target: { kind: "device", device },
-      plate: DEVICE_PLATES[device],
-      side: -1,
-      x: ((index % 3) - 1) * 0.15,
-      z: index < 3 ? BACK_ROW : FRONT_ROW,
-    }),
-  ),
-  { name: "Control_panels", kind: "lever", target: { kind: "panels" }, plate: "SOLAIRE", side: 1, x: -0.15, z: BACK_ROW },
-  { name: "Control_turbines", kind: "brake", target: { kind: "turbines" }, plate: "ÉOLIENNES", side: 1, x: 0, z: BACK_ROW },
-  { name: "Control_generator", kind: "button", target: { kind: "generator" }, plate: "GROUPE", side: 1, x: 0.15, z: BACK_ROW },
+  { name: "Control_economy", kind: "lever", target: { kind: "economy" }, plate: "ÉCO", side: -1, x: LEFT_COLUMN, z: BACK_ROW },
+  { name: "Control_shelter", kind: "brake", target: { kind: "shelter" }, plate: "ABRI", side: -1, x: RIGHT_COLUMN, z: BACK_ROW },
+  {
+    name: "Control_generator",
+    kind: "button",
+    target: { kind: "generator" },
+    plate: "GROUPE",
+    side: -1,
+    x: LEFT_COLUMN,
+    z: FRONT_ROW,
+  },
+  { name: "Control_repair", kind: "button", target: { kind: "repair" }, plate: "RÉPARER", side: -1, x: RIGHT_COLUMN, z: FRONT_ROW },
   ...MACHINE_IDS.map(
     (machine, index): ControlSpec => ({
       name: `Control_${machine}`,
@@ -91,22 +82,11 @@ export const CONTROLS: readonly ControlSpec[] = [
       target: { kind: "machine", machine },
       plate: MACHINE_PLATES[machine],
       side: 1,
-      x: (index - 1.5) * 0.115,
-      z: FRONT_ROW,
+      x: index % 2 === 0 ? LEFT_COLUMN : RIGHT_COLUMN,
+      z: index < 2 ? BACK_ROW : FRONT_ROW,
     }),
   ),
 ];
-
-function deviceBinding(device: DeviceId, mission: MissionState): Binding {
-  const { label, standby } = mission.devices[device];
-  return {
-    name: label,
-    on: !standby,
-    lamp: standby ? "amber" : "green",
-    order: { type: "standby", device, standby: !standby },
-    action: standby ? "remettre en marche" : "mettre en veille",
-  };
-}
 
 function machineBinding(machine: MachineId, mission: MissionState): Binding {
   const { label, deployed, status } = mission.machines[machine];
@@ -119,30 +99,32 @@ function machineBinding(machine: MachineId, mission: MissionState): Binding {
   };
 }
 
-function panelsBinding({ panelsFolded }: Camp): Binding {
+function economyBinding({ modes }: MissionState): Binding {
   return {
-    name: "Panneaux solaires",
-    on: !panelsFolded,
-    lamp: panelsFolded ? "amber" : "green",
-    order: { type: "foldPanels", folded: !panelsFolded },
-    action: panelsFolded ? "déployer" : "replier",
+    name: "Mode économie",
+    on: modes.economy,
+    lamp: modes.economy ? "green" : "off",
+    order: { type: "economy", on: !modes.economy },
+    action: modes.economy ? "tout rallumer" : "MIRA met en veille ce qui ne sert pas",
   };
 }
 
-function turbinesLamp({ turbinesBraked, turbinesBroken }: Camp): Lamp {
+function shelterLamp({ panelsFolded, turbinesBraked, turbinesBroken }: Camp): Lamp {
   if (turbinesBroken) {
     return "red";
   }
-  return turbinesBraked ? "amber" : "green";
+  return panelsFolded || turbinesBraked ? "amber" : "green";
 }
 
-function turbinesBinding(camp: Camp): Binding {
+/** Pulled once both are safe; a half-sheltered camp is sheltered whole by the next pull. */
+function shelterBinding(camp: Camp): Binding {
+  const sheltered = camp.panelsFolded && camp.turbinesBraked;
   return {
-    name: "Éoliennes",
-    on: camp.turbinesBraked,
-    lamp: turbinesLamp(camp),
-    order: { type: "brakeTurbines", braked: !camp.turbinesBraked },
-    action: camp.turbinesBraked ? "desserrer le frein" : "serrer le frein",
+    name: "Abri tempête",
+    on: sheltered,
+    lamp: shelterLamp(camp),
+    order: { type: "shelter", on: !sheltered },
+    action: sheltered ? "redéployer panneaux et éoliennes" : "replier les panneaux, freiner les éoliennes",
   };
 }
 
@@ -156,23 +138,48 @@ function generatorBinding({ generatorOn }: Camp): Binding {
   };
 }
 
+/** The broken machine the repair button acts on: one at the camp first, the worst first, else one out there. */
+function brokenMachine(mission: MissionState): MachineId | null {
+  const broken = MACHINE_IDS.filter((id) => mission.machines[id].status !== "ok").sort(
+    (one, other) =>
+      Number(mission.machines[one].deployed) - Number(mission.machines[other].deployed) ||
+      Number(mission.machines[other].status === "down") - Number(mission.machines[one].status === "down"),
+  );
+  return broken.at(0) ?? null;
+}
+
+/**
+ * One repair button for every machine: lit red while a broken machine waits at the camp, amber while it is still out
+ * there and must be recalled first. With nothing to repair, a press is refused.
+ */
+function repairBinding(mission: MissionState): Binding {
+  const id = brokenMachine(mission);
+  if (id === null) {
+    return { name: "Réparation", on: false, lamp: "off", order: { type: "repair", machine: "mule" }, action: "rien à réparer" };
+  }
+  const { label, deployed } = mission.machines[id];
+  const parts = mission.resources.parts;
+  const action = deployed ? "à rappeler d'abord au camp" : `réparer (${parts} pièce${parts > 1 ? "s" : ""})`;
+  return { name: label, on: false, lamp: deployed ? "amber" : "red", order: { type: "repair", machine: id }, action };
+}
+
 /** What a control shows and does for the mission as it stands. */
 export function bindControl(target: ControlTarget, mission: MissionState): Binding {
   switch (target.kind) {
-    case "device":
-      return deviceBinding(target.device, mission);
     case "machine":
       return machineBinding(target.machine, mission);
-    case "panels":
-      return panelsBinding(mission.camp);
-    case "turbines":
-      return turbinesBinding(mission.camp);
+    case "economy":
+      return economyBinding(mission);
+    case "shelter":
+      return shelterBinding(mission.camp);
     case "generator":
       return generatorBinding(mission.camp);
+    case "repair":
+      return repairBinding(mission);
   }
 }
 
-/** The visor line for a control under the reticle: "Labo : mettre en veille". */
+/** The visor line for a control under the reticle: "Groupe électrogène : démarrer". */
 export function aimText(binding: Binding): string {
   return `${binding.name} : ${binding.action}`;
 }

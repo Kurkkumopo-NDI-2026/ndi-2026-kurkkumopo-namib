@@ -29,18 +29,20 @@ const FACE = 0.03;
 
 /** Seconds for a control to swing from one position to the other. */
 const TRAVEL_SECONDS = 0.18;
-const SWITCH_THROW = 0.45;
 const LEVER_THROW = 0.6;
 const BUTTON_TOP = 0.01;
 const BUTTON_PRESS = 0.007;
 /** A push button lights up while engaged: a machine out, the generator running. */
 const BUTTON_GLOW = 0.55;
 
+/** Eight controls in all: each one is drawn larger than life, so that it reads and aims easily from the seat. */
+const CONTROL_SCALE = 1.5;
 /** Lamps sit behind the control, plates in front of it. */
-const LAMP_Z = -0.05;
+const LAMP_Z = -0.055;
+const LAMP_RADIUS = 0.011;
 const PLATE_Z = 0.05;
-/** A plate is as wide as the closest controls allow, and painted large enough to stay sharp from the seat. */
-const PLATE = { width: 0.108, depth: 0.03, pixels: 512, height: 144 } as const;
+/** A plate is as wide as the columns of controls allow, and painted large enough to stay sharp from the seat. */
+const PLATE = { width: 0.17, depth: 0.036, pixels: 512, height: 108 } as const;
 /** Plates are read at a low angle: this keeps their text from smearing. */
 const PLATE_ANISOTROPY = 8;
 
@@ -68,7 +70,6 @@ function handle(...parts: Mesh[]): Group {
 
 /** The part of each kind of control that moves. */
 const BUILD_MOVING: Readonly<Record<ControlKind, () => Object3D>> = {
-  switch: () => handle(box(0.008, 0.035, 0.008, chrome)),
   lever: () => {
     const ball = new Mesh(new SphereGeometry(0.016, 12, 8), knob);
     ball.position.y = 0.09;
@@ -84,7 +85,6 @@ const BUILD_MOVING: Readonly<Record<ControlKind, () => Object3D>> = {
 
 /** How each kind of control stands for an amount from 0 (off) to 1 (on): up, pulled, pushed in and lit. */
 const POSES: Readonly<Record<ControlKind, (moving: Object3D, amount: number) => void>> = {
-  switch: (moving, amount) => moving.rotation.set(SWITCH_THROW * (1 - 2 * amount), 0, 0),
   lever: (moving, amount) => moving.rotation.set(LEVER_THROW * (1 - 2 * amount), 0, 0),
   brake: (moving, amount) => moving.rotation.set(LEVER_THROW * (2 * amount - 1), 0, 0),
   button: (moving, amount) => {
@@ -93,7 +93,7 @@ const POSES: Readonly<Record<ControlKind, (moving: Object3D, amount: number) => 
   },
 };
 
-const BEZEL_DEPTH: Readonly<Record<ControlKind, number>> = { switch: 0.05, lever: 0.07, brake: 0.07, button: 0.045 };
+const BEZEL_DEPTH: Readonly<Record<ControlKind, number>> = { lever: 0.07, brake: 0.07, button: 0.045 };
 
 /** Moves a position from 0 to 1 towards its target by at most a step. */
 export function approach(from: number, to: number, step: number): number {
@@ -143,10 +143,13 @@ function buildControl(spec: ControlSpec, canvas: HTMLCanvasElement): { group: Gr
   group.name = spec.name;
   group.position.set(spec.x, 0, spec.z);
   const lamp = new MeshStandardMaterial({ color: 0x222222, emissiveIntensity: 2.5 });
-  const bulb = new Mesh(new SphereGeometry(0.007, 10, 6), lamp);
+  const bulb = new Mesh(new SphereGeometry(LAMP_RADIUS, 12, 8), lamp);
   bulb.position.z = LAMP_Z;
   const moving = BUILD_MOVING[spec.kind]();
-  group.add(box(0.04, 0.006, BEZEL_DEPTH[spec.kind], bezel), bulb, moving, plate(spec.plate, canvas));
+  moving.scale.setScalar(CONTROL_SCALE);
+  const base = box(0.04, 0.006, BEZEL_DEPTH[spec.kind], bezel);
+  base.scale.setScalar(CONTROL_SCALE);
+  group.add(base, bulb, moving, plate(spec.plate, canvas));
   return { group, part: { spec, moving, lamp, travel: 0 } };
 }
 

@@ -184,13 +184,10 @@ describe("the heat of the cockpit", () => {
 
 describe("the energy", () => {
   it("finds the cheapest order that avoids the shedding projected before dusk", () => {
-    const advice = find(START, "energy-monitors")!;
-    expect(advice).toMatchObject({
-      priority: "useful",
-      command: { type: "standby", device: "monitors", standby: true },
-    });
+    const advice = find(START, "energy-economy")!;
+    expect(advice).toMatchObject({ priority: "useful", command: { type: "economy", on: true } });
     expect(advice.text).toMatch(
-      /^Batteries vides à 17:\d\d, je devrai délester : mets le mur d'écrans en veille pour l'éviter\.$/,
+      /^Batteries vides à 17:\d\d, je devrai délester : passe le camp en mode économie pour l'éviter\.$/,
     );
     expect(advice.effect[0]).toMatch(/DELESTAGE EVITE/);
   });
@@ -202,10 +199,10 @@ describe("the energy", () => {
     expect(advice.text).toMatch(/pour le repousser à \d\d:\d\d\.$/);
   });
 
-  it("never offers to cut what the work of the day needs, and says when nothing helps", () => {
+  it("offers the economy mode once only, and says when nothing helps", () => {
     const bare = withEnergy(standby(at(1, 17 * 60), "lab", "monitors", "robotCharger"), 0);
-    const empty = { ...bare, resources: { ...bare.resources, fuel: 0 } };
-    expect(find(empty, "energy-droneCharger")).toBeUndefined();
+    const empty = { ...bare, resources: { ...bare.resources, fuel: 0 }, modes: { ...bare.modes, economy: true } };
+    expect(find(empty, "energy-economy")).toBeUndefined();
     expect(find(empty, "energy-none")).toMatchObject({
       command: null,
       text: expect.stringMatching(/^Délestage prévu à \d\d:\d\d : aucun ordre ne l'évite\. Je couperai .* d'abord\.$/),
@@ -263,14 +260,15 @@ describe("the machines", () => {
     expect(find({ ...worn, resources: { ...worn.resources, parts: 0 } }, "repair-scout")).toBeUndefined();
   });
 
-  it("has the panels unfolded and the turbines released once no storm blows nor is announced", () => {
+  it("has the storm shelter lifted once no storm blows nor is announced", () => {
     const folded = { ...QUIET, camp: { ...QUIET.camp, panelsFolded: true, turbinesBraked: true } };
-    expect(find(folded, "unfold")?.command).toEqual({ type: "foldPanels", folded: false });
+    expect(find(folded, "unshelter")?.command).toEqual({ type: "shelter", on: false });
     const braked = { ...QUIET, camp: { ...QUIET.camp, turbinesBraked: true } };
-    expect(find(braked, "release")?.command).toEqual({ type: "brakeTurbines", braked: false });
+    expect(find(braked, "unshelter")?.command).toEqual({ type: "shelter", on: false });
+    expect(find(QUIET, "unshelter")).toBeUndefined();
     const announced = { ...folded, forecasts: [{ kind: "sandstorm" as const, day: 1, minute: 900, probability: 0.6 }] };
-    expect(find(announced, "unfold")).toBeUndefined();
-    expect(find({ ...folded, storm: { day: 1, until: 600 } }, "unfold")).toBeUndefined();
+    expect(find(announced, "unshelter")).toBeUndefined();
+    expect(find({ ...folded, storm: { day: 1, until: 600 } }, "unshelter")).toBeUndefined();
   });
 });
 

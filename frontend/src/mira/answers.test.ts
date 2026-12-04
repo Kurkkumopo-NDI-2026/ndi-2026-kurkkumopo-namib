@@ -54,7 +54,7 @@ describe("weather", () => {
     const mission = { ...MISSION, minute: 13 * 60 + 30, forecasts: [forecast] };
     expect(said("weather", mission)).toContain("TEMPETE PREVUE A 15:20, FIABLE A 70 %.");
     expect(said("weather", mission)).toContain("PREPARE LE CAMP AVANT 15:20.");
-    expect(why("weather", mission)).toContain("REPLIE LES PANNEAUX");
+    expect(why("weather", mission)).toContain("TIRE LE LEVIER ABRI : PANNEAUX ET EOLIENNES,");
   });
 
   it("tells a storm in progress and until when", () => {
@@ -187,7 +187,7 @@ describe("energy", () => {
 
   it("warns when the batteries are about to run out", () => {
     const low = { ...MISSION, resources: { ...MISSION.resources, energy: 1 } };
-    expect(ANSWERS.energy(low).advice.text).toBe("METS UN APPAREIL EN VEILLE OU DEMARRE LE GROUPE ELECTROGENE.");
+    expect(ANSWERS.energy(low).advice.text).toBe("TIRE LE LEVIER ECO OU DEMARRE LE GROUPE ELECTROGENE.");
   });
 });
 
@@ -198,7 +198,7 @@ describe("night", () => {
       "JE COUPERAIS : Labo, Recharge drones, Recharge robots, Mur d'écrans.",
       "PERDRAIENT 25 % DEHORS : Éclaireur CH2019, Drone 1.",
     ]);
-    expect(ANSWERS.night(MISSION).advice.text).toBe("COUPE TOI-MEME AVANT 20:00.");
+    expect(ANSWERS.night(MISSION).advice.text).toBe("TIRE LE LEVIER ECO AVANT 20:00.");
     expect(why("night", MISSION)).toContain("9 H SANS SOLEIL A 2600 W DEMANDENT PLUS QUE LES 8.0 KWH EN STOCK.");
   });
 
