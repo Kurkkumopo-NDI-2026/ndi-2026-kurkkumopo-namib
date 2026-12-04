@@ -25,8 +25,8 @@ const STEPS: readonly Step[] = [
     action: "Tab ou clic : retour au poste",
     mira: [
       "JE SUIS MIRA, TON ASSISTANTE DE BORD.",
-      "QUAND IL Y A QUELQUE CHOSE A FAIRE,",
-      "JE TE LE DIS : SUR TON VISEUR ET ICI.",
+      "SI TU NE SAIS PLUS QUOI FAIRE, REVIENS",
+      "ICI : LIS ET SUIS CE QUE JE TE DIS.",
       "TU ES AU COCKPIT, DESERT DU NAMIB.",
       "RAID DE 4 JOURS : TU TIENS LE CAMP,",
       "LES ROBOTS ET TON CORPS EN VIE.",
@@ -69,11 +69,7 @@ const STEPS: readonly Step[] = [
   {
     label: "Ouvrir les Alertes",
     action: "Clic sur la TV Alertes : une crise s'y règle avec 1, 2 ou 3",
-    mira: [
-      "UNE CRISE S'AFFICHE SUR LES ALERTES.",
-      "REPONDS 1, 2 OU 3 AVANT LE COMPTE A 0.",
-      "J'Y MARQUE L'OPTION QUE JE CONSEILLE.",
-    ],
+    mira: ["UNE CRISE S'AFFICHE SUR LES ALERTES.", "REPONDS 1, 2 OU 3 AVANT LE COMPTE A 0."],
     isDone: (signal) => signal.kind === "view" && signal.view === "Screen_Alerts",
   },
   {
@@ -90,16 +86,10 @@ const STEPS: readonly Step[] = [
   },
 ];
 
-/** Said at the end of the visit, done or skipped: MIRA speaks first from now on, and how to answer her. */
-const SPEAK_FIRST = [
-  "JE TE DIRAI QUOI FAIRE QUAND IL Y AURA",
-  "QUELQUE CHOSE A FAIRE.",
-  "ENTREE : J'ACCEPTE.",
-  "RETOUR ARRIERE : JE REFUSE.",
-  "AU POSTE, 1 ET 2 AUSSI.",
-];
-const FINISHED = ["VISITE TERMINEE. LE RAID COMMENCE.", ...SPEAK_FIRST, "BONNE ROUTE, STEPHANE."];
-const SKIPPED = ["VISITE PASSEE. LE RAID COMMENCE.", ...SPEAK_FIRST];
+/** Said at the end of the visit, done or skipped: the console stays the place to come back to. */
+const COME_BACK = "EN CAS DE DOUTE, REVIENS ME VOIR.";
+const FINISHED = ["VISITE TERMINEE. LE RAID COMMENCE.", COME_BACK, "BONNE ROUTE, STEPHANE."];
+const SKIPPED = ["VISITE PASSEE. LE RAID COMMENCE.", COME_BACK];
 
 /** How far the player is in the tutorial: the rank of the current step, or past the last one when done. */
 export interface Tutorial {

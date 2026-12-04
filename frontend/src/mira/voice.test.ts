@@ -65,14 +65,22 @@ describe("listen", () => {
   });
 
   it("brings up every vital one at once, and one other at most, then spaces the others", () => {
-    expect(say([0], [CRISIS, STORM, REPAIR, FOLD])).toEqual([["crisis-1", "crisis-2", "repair-mule"]]);
+    expect(say([0], [CRISIS, STORM, REPAIR, FOLD])).toEqual([["crisis-1", "crisis-2"]]);
     expect(say([0, SPACING_SECONDS - 1, SPACING_SECONDS], [REPAIR, FOLD])).toEqual([["repair-mule"], [], ["fold"]]);
+    expect(say([0, SPACING_SECONDS - 1], [CRISIS, FOLD])).toEqual([["crisis-1"], []]);
   });
 
   it("brings up what is only useful once every half minute", () => {
     const useful = [CALM, suggestion("calm-1-2", "useful")];
     expect(say([0, SPACING_SECONDS, USEFUL_SECONDS], useful)).toEqual([["calm-1-1"], [], ["calm-1-2"]]);
     expect(say([0, SPACING_SECONDS], [CALM, REPAIR])).toEqual([["calm-1-1"], ["repair-mule"]]);
+  });
+
+  it("says only the advice on a crisis while one waits, and the rest once it is answered", () => {
+    const choose = { ...CRISIS, crisis: 1 };
+    expect(say([0, 1], [choose, REPAIR])).toEqual([["crisis-1"], []]);
+    const answered = listen(listen(SILENT_VOICE, [choose, REPAIR], 0).voice, [REPAIR], 5);
+    expect(answered.fresh).toEqual([REPAIR]);
   });
 
   it("never suggests undoing an order she suggested within a minute", () => {

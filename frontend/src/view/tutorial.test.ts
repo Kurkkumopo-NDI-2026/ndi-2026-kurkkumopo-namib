@@ -84,17 +84,18 @@ describe("miraLines", () => {
     expect(opening).toContain("NAMIB");
     expect(opening).toContain("4 JOURS");
     expect(opening).toContain("TAB OU CLIC");
-    expect(opening).toContain("QUAND IL Y A QUELQUE CHOSE A FAIRE, JE TE LE DIS");
+    expect(opening).toContain("SI TU NE SAIS PLUS QUOI FAIRE, REVIENS ICI");
     expect(opening).toContain("ECHAP PUIS 2 POUR PASSER LA VISITE.");
   });
 
-  it("starts the raid at the end, or on a skip, telling that MIRA speaks first and how to answer her", () => {
+  it("starts the raid at the end, or on a skip, and reminds that the console is there in doubt", () => {
     const finished = miraLines(at(WALKTHROUGH.length)).join(" ");
     expect(finished).toContain("LE RAID COMMENCE");
-    expect(finished).toContain("JE TE DIRAI QUOI FAIRE QUAND IL Y AURA QUELQUE CHOSE A FAIRE.");
-    const skipped = miraLines(advance(TUTORIAL_START, { kind: "skip" })).join(" ");
-    expect(skipped).toMatch(/^VISITE PASSEE\. LE RAID COMMENCE\. JE TE DIRAI QUOI FAIRE/);
-    expect(skipped).toContain("ENTREE : J'ACCEPTE. RETOUR ARRIERE : JE REFUSE.");
+    expect(finished).toContain("EN CAS DE DOUTE, REVIENS ME VOIR.");
+    expect(miraLines(advance(TUTORIAL_START, { kind: "skip" }))).toEqual([
+      "VISITE PASSEE. LE RAID COMMENCE.",
+      "EN CAS DE DOUTE, REVIENS ME VOIR.",
+    ]);
   });
 
   it("writes lines that fit the tube after the name of MIRA, as the Minitel writes them", () => {
