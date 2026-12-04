@@ -15,9 +15,10 @@ describe("applyLook", () => {
     expect(applyLook(CENTER, 100000, 0).yaw).toBe(-LOOK_LIMITS.yaw);
   });
 
-  it("clamps the pitch on both sides", () => {
-    expect(applyLook(CENTER, 0, -100000).pitch).toBe(LOOK_LIMITS.pitch);
-    expect(applyLook(CENTER, 0, 100000).pitch).toBe(-LOOK_LIMITS.pitch);
+  it("looks further down, to the switchboard, than up", () => {
+    expect(applyLook(CENTER, 0, -100000).pitch).toBe(LOOK_LIMITS.up);
+    expect(applyLook(CENTER, 0, 100000).pitch).toBe(-LOOK_LIMITS.down);
+    expect(LOOK_LIMITS.down).toBeGreaterThan(LOOK_LIMITS.up);
   });
 
   it("does not mutate the previous look", () => {

@@ -122,7 +122,7 @@ describe("createViewer", () => {
     viewer.render(0, mission);
     const eye = passes[1].camera as PerspectiveCamera;
     expect(eye.rotation.y).toBe(LOOK_LIMITS.yaw);
-    expect(eye.rotation.x).toBeCloseTo(0.1 - LOOK_LIMITS.pitch);
+    expect(eye.rotation.x).toBeCloseTo(0.1 - LOOK_LIMITS.down);
     expect(eye.position.toArray()).toEqual([0, 1.25, 0]);
   });
 
