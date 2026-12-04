@@ -1,0 +1,331 @@
+import { describe, expect, it } from "vitest";
+import { applyCommand } from "../game/commands";
+import { openCrisis } from "../game/decisions";
+import type { Outlook } from "../game/projection";
+import { type DeviceId, type MachineId, type Machine, type MissionState, startMission } from "../game/state";
+import { countdownText, crisisReason, recommendedOption, type Suggestion, suggest } from "./suggestions";
+
+const START = startMission(2019);
+
+/** The mission at a minute of a day, nothing else changed. */
+function at(day: number, minute: number, state: MissionState = START): MissionState {
+  return { ...state, day, minute, plannedDay: day };
+}
+
+function withMachine(state: MissionState, id: MachineId, change: Partial<Machine>): MissionState {
+  return { ...state, machines: { ...state.machines, [id]: { ...state.machines[id], ...change } } };
+}
+
+function standby(state: MissionState, ...ids: DeviceId[]): MissionState {
+  const devices = { ...state.devices };
+  for (const id of ids) {
+    devices[id] = { ...devices[id], standby: true };
+  }
+  return { ...state, devices };
+}
+
+function withEnergy(state: MissionState, energy: number): MissionState {
+  return { ...state, resources: { ...state.resources, energy } };
+}
+
+/** A quiet camp: full batteries, the devices nobody misses on standby, every machine docked but the survey drone. */
+const QUIET = withEnergy(standby(START, "lab", "monitors"), 12);
+
+const ids = (suggestions: readonly Suggestion[]): string[] => suggestions.map(({ id }) => id);
+const find = (state: MissionState, id: string): Suggestion | undefined => suggest(state).find((item) => item.id === id);
+
+describe("suggest", () => {
+  it("says nothing once the mission is over", () => {
+    expect(suggest({ ...START, outcome: "won" })).toEqual([]);
+  });
+
+  it("gives one calm line when nothing needs doing, with the objective of the day, once every four hours", () => {
+    expect(suggest(QUIET)).toEqual([
+      {
+        id: "calm-1-1",
+        priority: "useful",
+        text: "Rien d'urgent. Objectif du jour : 0 %.",
+        command: null,
+        hint: "",
+        effect: [],
+        crisis: null,
+      },
+    ]);
+    const done = { ...QUIET, objectives: QUIET.objectives.map((objective) => ({ ...objective, done: true })) };
+    expect(suggest(at(1, 8 * 60, done))[0]).toMatchObject({
+      id: "calm-1-2",
+      text: "Rien d'urgent. Objectif du jour atteint.",
+    });
+  });
+
+  it("says an order called for twice once, as the most pressing", () => {
+    const dark = { ...withEnergy(standby(at(1, 14 * 60), "lab", "monitors"), 0), shed: [] };
+    const found = suggest(dark).filter(({ command }) => command?.type === "generator");
+    expect(found.map(({ id }) => id)).toEqual(["cool-generator"]);
+  });
+
+  it("puts the vital suggestions first", () => {
+    const crisis = openCrisis(START, "sandstorm");
+    const found = suggest(crisis);
+    expect(found[0].priority).toBe("vital");
+    expect(found.length).toBeGreaterThan(1);
+  });
+});
+
+describe("an open crisis", () => {
+  const storm = openCrisis(withMachine(at(1, 15 * 60), "mule", { deployed: true }), "sandstorm");
+
+  it("advises the option with the best outcome by dusk, the machines and the panels safe", () => {
+    expect(recommendedOption(storm, storm.crises[0])).toBe(0);
+    const advice = find(storm, "crisis-1")!;
+    expect(advice).toMatchObject({
+      priority: "vital",
+      command: { type: "choose", crisis: 1, option: 0 },
+      crisis: 1,
+    });
+    expect(advice.text).toMatch(/^Tempête de sable sur le camp : choisis 1, « Tout mettre à l'abri/);
+    expect(advice.text).toMatch(/Sans réponse, risque pour .*les panneaux\.$/);
+    expect(advice.effect[0]).toMatch(/^ENERGIE CE SOIR/);
+  });
+
+  it("says when its advice is what happens without an answer anyway", () => {
+    const tired = { ...storm, vigilance: { ...storm.vigilance, idleSeconds: 400 } };
+    expect(find(tired, "crisis-1")!.text).toMatch(/C'est aussi ce qui arrive sans réponse\.$/);
+  });
+
+  it("prefers a later option when it does more of the work of the day at no other cost", () => {
+    const day = withMachine(withMachine(at(3, 9 * 60), "mule", { deployed: true }), "scout", { deployed: true });
+    const snake = openCrisis(day, "snake");
+    expect(recommendedOption(snake, snake.crises[0])).toBe(1);
+  });
+
+  it("tells the countdown: what comes without an answer for an alert explorer, MIRA herself otherwise", () => {
+    expect(countdownText(storm, 1)).toBe("Sans réponse dans 30 s : « Continuer et prendre le risque »");
+    expect(countdownText({ ...storm, vigilance: { ...storm.vigilance, idleSeconds: 400 } }, 1)).toBe(
+      "MIRA agira dans 30 s",
+    );
+    expect(countdownText(storm, 2)).toBe("");
+    expect(countdownText(storm, null)).toBe("");
+  });
+});
+
+describe("crisisReason", () => {
+  const calm: Outlook = {
+    minute: 1199,
+    energy: 5,
+    low: { energy: 4, minute: 900 },
+    shedding: null,
+    night: [],
+    water: 10,
+    fuel: 10,
+    machines: {
+      mule: { battery: 80, status: "ok", deployed: false },
+      scout: { battery: 80, status: "ok", deployed: false },
+      drone1: { battery: 80, status: "ok", deployed: false },
+      drone2: { battery: 80, status: "ok", deployed: false },
+    },
+    objective: 0.5,
+    temperature: 37,
+    hydration: 100,
+    lost: null,
+    risk: { machines: [], panels: false },
+  };
+
+  it("names what the option taken without an answer costs more, Stéphane first", () => {
+    expect(crisisReason(calm, calm)).toBe("À coût égal ce soir, c'est le plus sûr.");
+    expect(crisisReason(calm, { ...calm, lost: "heat" })).toBe("Sans réponse, tu ne tiens pas jusqu'au soir.");
+    expect(crisisReason(calm, { ...calm, temperature: 38.7 })).toBe("Sans réponse, ton corps monte à 38,7 °C.");
+    const down = { ...calm.machines, mule: { ...calm.machines.mule, status: "down" as const } };
+    expect(crisisReason(calm, { ...calm, machines: down, risk: { machines: ["scout"], panels: true } })).toBe(
+      "Sans réponse, risque pour la mule, l'éclaireur, les panneaux.",
+    );
+    const shedding = { minute: 1060, devices: ["lab" as const] };
+    expect(crisisReason(calm, { ...calm, shedding })).toBe("Sans réponse, délestage à 17:40.");
+    expect(crisisReason(calm, { ...calm, energy: 3.5 })).toBe("Sans réponse, 3,5 kWh ce soir au lieu de 5,0.");
+    expect(crisisReason(calm, { ...calm, objective: 0.2 })).toBe("Sans réponse, objectif 20 % au lieu de 50 %.");
+    expect(crisisReason({ ...calm, objective: null }, { ...calm, objective: -0.2 })).toBe(
+      "Sans réponse, objectif -20 % au lieu de 0 %.",
+    );
+    expect(crisisReason({ ...calm, objective: 0.2 }, { ...calm, objective: null })).toBe(
+      "Sans réponse, objectif 0 % au lieu de 20 %.",
+    );
+  });
+});
+
+describe("the heat of the cockpit", () => {
+  const noon = at(1, 13 * 60, QUIET);
+
+  it("has the air conditioning switched back on, vital once the body is hot", () => {
+    const off = applyCommand(noon, { type: "standby", device: "climate", standby: true });
+    expect(find(off, "cool-climate")).toMatchObject({
+      priority: "urgent",
+      command: { type: "standby", device: "climate", standby: false },
+      text: "Cockpit à 46 °C sans clim : ton corps est à 37,0 °C. Rallume la clim.",
+    });
+    const hot = { ...off, explorer: { ...off.explorer, temperature: 38.6 } };
+    expect(find(hot, "cool-climate")?.priority).toBe("vital");
+    expect(find(at(1, 7 * 60, off), "cool-climate")).toBeUndefined();
+  });
+
+  it("starts the generator when the batteries can no longer carry it, if there is fuel to burn", () => {
+    const shed = { ...withEnergy(standby(noon, "climate"), 0), shed: ["climate" as const] };
+    expect(find(shed, "cool-generator")).toMatchObject({ command: { type: "generator", on: true } });
+    expect(find({ ...shed, camp: { ...shed.camp, generatorOn: true } }, "cool-generator")).toBeUndefined();
+    expect(find({ ...shed, resources: { ...shed.resources, fuel: 0 } }, "cool-generator")).toBeUndefined();
+  });
+});
+
+describe("the energy", () => {
+  it("finds the cheapest order that avoids the shedding projected before dusk", () => {
+    const advice = find(START, "energy-monitors")!;
+    expect(advice).toMatchObject({
+      priority: "useful",
+      command: { type: "standby", device: "monitors", standby: true },
+    });
+    expect(advice.text).toMatch(
+      /^Batteries vides à 17:\d\d, je devrai délester : mets le mur d'écrans en veille pour l'éviter\.$/,
+    );
+    expect(advice.effect[0]).toMatch(/DELESTAGE EVITE/);
+  });
+
+  it("puts it off when nothing avoids it, urgent once close", () => {
+    const evening = withEnergy(at(1, 17 * 60), 0.3);
+    const advice = suggest(evening).find(({ id }) => id.startsWith("energy-"))!;
+    expect(advice.priority).toBe("urgent");
+    expect(advice.text).toMatch(/pour le repousser à \d\d:\d\d\.$/);
+  });
+
+  it("never offers to cut what the work of the day needs, and says when nothing helps", () => {
+    const bare = withEnergy(standby(at(1, 17 * 60), "lab", "monitors", "robotCharger"), 0);
+    const empty = { ...bare, resources: { ...bare.resources, fuel: 0 } };
+    expect(find(empty, "energy-droneCharger")).toBeUndefined();
+    expect(find(empty, "energy-none")).toMatchObject({
+      command: null,
+      text: expect.stringMatching(/^Délestage prévu à \d\d:\d\d : aucun ordre ne l'évite\. Je couperai .* d'abord\.$/),
+    });
+  });
+
+  it("is vital when the shedding would cost Stéphane his life", () => {
+    const dark = { ...at(1, 16 * 60), camp: { ...START.camp, panelsFolded: true, turbinesBraked: true } };
+    const hot = {
+      ...dark,
+      resources: { ...START.resources, energy: 0.4, fuel: 0 },
+      explorer: { ...START.explorer, temperature: 39.8 },
+    };
+    expect(suggest(hot).find(({ id }) => id.startsWith("energy-"))?.priority).toBe("vital");
+  });
+
+  it("has the generator stopped once the day holds without it", () => {
+    const running = { ...QUIET, camp: { ...QUIET.camp, generatorOn: true } };
+    expect(find(running, "generator-off")).toMatchObject({ command: { type: "generator", on: false } });
+    expect(find({ ...START, camp: { ...START.camp, generatorOn: true } }, "generator-off")).toBeUndefined();
+    const dark = withEnergy({ ...running, shed: ["climate"] }, 0);
+    expect(find(dark, "generator-off")).toBeUndefined();
+  });
+});
+
+describe("the machines", () => {
+  it("calls a robot back before its battery runs out, or before the heat damages it", () => {
+    const low = withMachine(QUIET, "mule", { deployed: true, battery: 12 });
+    expect(find(low, "recall-mule")).toMatchObject({
+      priority: "urgent",
+      text: "La mule n'a plus que 12 % : rappelle-la avant la panne.",
+      command: { type: "deploy", machine: "mule", deployed: false },
+    });
+    const hot = withMachine(at(1, 11 * 60, QUIET), "scout", { deployed: true, overheat: 25 });
+    expect(find(hot, "recall-scout")?.text).toBe(
+      "43 °C dehors : l'éclaireur surchauffe (25 min sur 60). Rappelle-le au camp.",
+    );
+    expect(find(withMachine(hot, "scout", { overheat: 5 }), "recall-scout")).toBeUndefined();
+  });
+
+  it("calls back a machine broken down out there, then repairs it at the camp while there are parts", () => {
+    const out = withMachine(QUIET, "mule", { deployed: true, status: "down" });
+    expect(find(out, "recall-mule")?.text).toBe("La mule est en panne dehors : rappelle-la pour la réparer.");
+    const docked = withMachine(QUIET, "mule", { status: "down" });
+    expect(find(docked, "repair-mule")).toMatchObject({
+      priority: "urgent",
+      text: "La mule est en panne au camp : répare-la, il reste 3 pièce(s).",
+      command: { type: "repair", machine: "mule" },
+    });
+    const worn = withMachine(QUIET, "scout", { status: "degraded", deployed: false });
+    expect(find(worn, "repair-scout")).toMatchObject({
+      priority: "useful",
+      text: expect.stringMatching(/^L'éclaireur est abîmé/),
+    });
+    expect(find({ ...worn, resources: { ...worn.resources, parts: 0 } }, "repair-scout")).toBeUndefined();
+  });
+
+  it("has the panels unfolded and the turbines released once no storm blows nor is announced", () => {
+    const folded = { ...QUIET, camp: { ...QUIET.camp, panelsFolded: true, turbinesBraked: true } };
+    expect(find(folded, "unfold")?.command).toEqual({ type: "foldPanels", folded: false });
+    const braked = { ...QUIET, camp: { ...QUIET.camp, turbinesBraked: true } };
+    expect(find(braked, "release")?.command).toEqual({ type: "brakeTurbines", braked: false });
+    const announced = { ...folded, forecasts: [{ kind: "sandstorm" as const, day: 1, minute: 900, probability: 0.6 }] };
+    expect(find(announced, "unfold")).toBeUndefined();
+    expect(find({ ...folded, storm: { day: 1, until: 600 } }, "unfold")).toBeUndefined();
+  });
+});
+
+describe("the objective of the day", () => {
+  const grounded = withMachine(QUIET, "drone1", { deployed: false, battery: 60 });
+
+  it("has the fullest drone launched when none maps Dune 7", () => {
+    expect(find(grounded, "objective-drone2")).toMatchObject({
+      priority: "urgent",
+      command: { type: "deploy", machine: "drone2", deployed: true },
+      text: "La dune 7 est cartographiée à 0 % et aucun drone ne vole : lance le drone 2, je le piloterai si tu lâches le manche.",
+    });
+    const started = {
+      ...grounded,
+      objectives: grounded.objectives.map((objective) => ({ ...objective, progress: 0.3 })),
+    };
+    expect(find(withMachine(started, "drone2", { battery: 40 }), "objective-drone1")?.priority).toBe("useful");
+    expect(
+      ids(suggest(withMachine(withMachine(grounded, "drone1", { battery: 30 }), "drone2", { status: "down" }))),
+    ).not.toContain("objective-drone1");
+    expect(find({ ...grounded, storm: { day: 1, until: 600 } }, "objective-drone2")).toBeUndefined();
+    expect(find(QUIET, "objective-drone2")).toBeUndefined();
+  });
+
+  it("has the mule sent out while it is cool enough for it to work before the heat", () => {
+    const morning = at(2, 5 * 60, QUIET);
+    expect(find(morning, "objective-mule")).toMatchObject({
+      priority: "urgent",
+      command: { type: "deploy", machine: "mule", deployed: true },
+      text: "Objectif du jour à 0 % : nettoyer les panneaux solaires. Sors la mule tant qu'il fait frais.",
+    });
+    expect(find(at(2, 9 * 60, QUIET), "objective-mule")).toBeUndefined();
+    expect(find(at(2, 13 * 60, QUIET), "objective-mule")).toBeUndefined();
+    expect(find(at(2, 18 * 60, QUIET), "objective-mule")).toBeDefined();
+    expect(find(withMachine(morning, "mule", { battery: 20 }), "objective-mule")).toBeUndefined();
+    expect(find(withMachine(morning, "mule", { deployed: true }), "objective-mule")).toBeUndefined();
+    expect(find({ ...morning, snake: { day: 2, until: 400, recalled: [] } }, "objective-mule")).toBeUndefined();
+  });
+
+  it("has the antenna switched back on to send the report", () => {
+    const off = standby(at(4, 6 * 60, QUIET), "antenna");
+    expect(find(off, "objective-antenna")?.command).toEqual({ type: "standby", device: "antenna", standby: false });
+    expect(find(at(4, 6 * 60, QUIET), "objective-antenna")).toBeUndefined();
+  });
+
+  it("says nothing of an objective done or of a day without one", () => {
+    const done = { ...grounded, objectives: grounded.objectives.map((objective) => ({ ...objective, done: true })) };
+    expect(ids(suggest(done)).some((id) => id.startsWith("objective-"))).toBe(false);
+    expect(ids(suggest({ ...grounded, objectives: [] })).some((id) => id.startsWith("objective-"))).toBe(false);
+  });
+});
+
+describe("an announced storm", () => {
+  it("is told about an hour before it may come, with what to do meanwhile", () => {
+    const forecast = { kind: "sandstorm" as const, day: 1, minute: 15 * 60, probability: 0.7 };
+    const soon = { ...at(1, 14 * 60 + 10, QUIET), forecasts: [forecast] };
+    expect(find(soon, "forecast-1-900")).toMatchObject({
+      priority: "useful",
+      command: null,
+      text: "Tempête de sable prévue vers 15:00 (70 %). Garde les panneaux ouverts d'ici là.",
+      hint: "À l'alerte, je te dirai quoi mettre à l'abri.",
+    });
+    expect(find({ ...soon, minute: 13 * 60 }, "forecast-1-900")).toBeUndefined();
+  });
+});
