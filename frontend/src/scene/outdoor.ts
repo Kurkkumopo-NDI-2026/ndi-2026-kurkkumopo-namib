@@ -129,7 +129,10 @@ export function pickModel(models: Models, name: ModelName): Object3D {
   return model.clone();
 }
 
-function buildTerrain(): Mesh {
+/** The shape and the tint of the ground, computed once: the territory never changes. */
+let groundShape: PlaneGeometry | null = null;
+
+function shapeGround(): PlaneGeometry {
   const geometry = new PlaneGeometry(TERRAIN_SIZE, TERRAIN_SIZE, TERRAIN_CELLS, TERRAIN_CELLS);
   geometry.rotateX(-Math.PI / 2);
   const position = geometry.getAttribute("position");
@@ -138,6 +141,12 @@ function buildTerrain(): Mesh {
   }
   geometry.computeVertexNormals();
   tintTerrain(geometry);
+  return geometry;
+}
+
+function buildTerrain(): Mesh {
+  groundShape ??= shapeGround();
+  const geometry = groundShape;
   const sand = sandTexture();
   sand.repeat.setScalar(TERRAIN_SIZE / SAND_TILE_METRES);
   const terrain = new Mesh(geometry, new MeshStandardMaterial({ color: SAND, map: sand, roughness: 1, vertexColors: true }));
