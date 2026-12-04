@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { AMBER, GREEN } from "../scene/palette";
 import type { ScreenPage } from "../scene/screens";
 import { Canvas } from "./canvas";
-import { banner, drawMonitor, fit, foreground } from "./monitor";
+import { banner, bodyRows, drawMonitor, fit, foreground } from "./monitor";
 
 const page: ScreenPage = {
   title: "ALERTES",
@@ -90,5 +90,17 @@ describe("drawMonitor", () => {
       "┃ CHECK-LIST…        ┃",
       "┃ J1 CARTOGRAPHIER…  ┃",
     ]);
+  });
+});
+
+describe("bodyRows", () => {
+  it("counts the lines left between the title and the keys", () => {
+    expect(bodyRows({ x: 0, y: 0, width: 10, height: 7 }, "F1")).toBe(3);
+    expect(bodyRows({ x: 0, y: 0, width: 10, height: 7 }, "")).toBe(4);
+  });
+
+  it("never counts below zero", () => {
+    expect(bodyRows({ x: 0, y: 0, width: 10, height: 3 }, "F1")).toBe(0);
+    expect(bodyRows({ x: 0, y: 0, width: 10, height: 2 }, "")).toBe(0);
   });
 });
