@@ -2,9 +2,6 @@ import type { Command } from "../game/commands";
 import { minitelText } from "../mira/reply";
 import type { FocusTarget } from "./focus";
 
-/** The key that skips the tutorial: one the Minitel does not type with. */
-export const SKIP_KEY = "F2";
-
 /** What the game tells the tutorial: the view changed, an order was given, a message went to MIRA, or a skip. */
 export type TutorialSignal =
   | { readonly kind: "view"; readonly view: FocusTarget }
@@ -25,15 +22,17 @@ interface Step {
 const STEPS: readonly Step[] = [
   {
     label: "Quitter le Minitel",
-    action: "Tab, Échap ou clic : retour au poste",
+    action: "Tab ou clic : retour au poste",
     mira: [
       "JE SUIS MIRA, TON ASSISTANTE DE BORD.",
+      "SI TU NE SAIS PLUS QUOI FAIRE, REVIENS",
+      "ICI : LIS ET SUIS CE QUE JE TE DIS.",
       "TU ES AU COCKPIT, DESERT DU NAMIB.",
       "RAID DE 4 JOURS : TU TIENS LE CAMP,",
       "LES ROBOTS ET TON CORPS EN VIE.",
       "JE TE FAIS VISITER. LE TEMPS ATTEND.",
       "QUITTE LA CONSOLE : TAB OU CLIC.",
-      `${SKIP_KEY} POUR PASSER LA VISITE.`,
+      "ECHAP PUIS 2 POUR PASSER LA VISITE.",
     ],
     isDone: (signal) => signal.kind === "view" && signal.view === null,
   },
@@ -81,8 +80,10 @@ const STEPS: readonly Step[] = [
   },
 ];
 
-const FINISHED = ["VISITE TERMINEE. LE RAID COMMENCE.", "BONNE ROUTE, STEPHANE."];
-const SKIPPED = ["VISITE PASSEE. LE RAID COMMENCE."];
+/** Said at the end of the visit, done or skipped: the console stays the place to come back to. */
+const COME_BACK = "EN CAS DE DOUTE, REVIENS ME VOIR.";
+const FINISHED = ["VISITE TERMINEE. LE RAID COMMENCE.", COME_BACK, "BONNE ROUTE, STEPHANE."];
+const SKIPPED = ["VISITE PASSEE. LE RAID COMMENCE.", COME_BACK];
 
 /** How far the player is in the tutorial: the rank of the current step, or past the last one when done. */
 export interface Tutorial {
@@ -118,10 +119,12 @@ export function miraLines(state: Tutorial): readonly string[] {
 
 export type StepStatus = "done" | "current" | "todo";
 
-/** What the panel of the visor shows. */
+/** What the visor shows of the tutorial: the list of the steps, and the bar at the bottom that leads the player. */
 export interface TutorialPanel {
   readonly shown: boolean;
   readonly steps: readonly { readonly label: string; readonly status: StepStatus }[];
+  /** Rank and name of the current step, such as "Étape 4 / 8 · Mettre en veille", empty once over. */
+  readonly heading: string;
   /** What to do for the current step, empty once the tutorial is over. */
   readonly action: string;
 }
@@ -138,9 +141,10 @@ export function tutorialPanel(state: Tutorial): TutorialPanel {
   return {
     shown,
     steps: STEPS.map(({ label }, rank) => ({ label, status: statusOf(rank, state.step) })),
+    heading: shown ? `Étape ${state.step + 1} / ${STEPS.length} · ${STEPS[state.step].label}` : "",
     action: shown ? STEPS[state.step].action : "",
   };
 }
 
-/** The line of the panel that tells how to skip. */
-export const SKIP_HINT = `${SKIP_KEY} : passer le tutoriel`;
+/** The line that tells how to skip: from the pause menu. */
+export const SKIP_HINT = "Échap puis 2 : passer la visite";

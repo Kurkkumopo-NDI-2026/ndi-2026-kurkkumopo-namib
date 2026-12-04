@@ -125,13 +125,6 @@ body {
   content: "▸ ";
 }
 
-.hud-tutorial p {
-  margin: 0 0 10px;
-  padding: 6px 8px;
-  border-left: 2px solid var(--holo);
-  text-transform: none;
-}
-
 .hud-reticle {
   position: absolute;
   top: 50%;
@@ -149,17 +142,6 @@ body {
   border-radius: 50%;
   background: var(--holo);
   content: "";
-}
-
-.hud-hint {
-  position: absolute;
-  bottom: var(--hud-margin);
-  left: 50%;
-  margin: 0;
-  padding: 8px 18px;
-  border: 1px solid var(--holo-dim);
-  background: var(--holo-backing);
-  transform: translateX(-50%);
 }
 
 .hud-aim {
@@ -208,33 +190,125 @@ body {
   font-size: 22px;
 }
 
+/* The menu takes the cursor, freed while it is open. */
+.hud-pause {
+  top: 50%;
+  left: 50%;
+  gap: 8px;
+  width: min(420px, 80vw);
+  box-sizing: border-box;
+  padding: 24px 36px 26px;
+  background: var(--holo-backing);
+  pointer-events: auto;
+  transform: translate(-50%, -50%);
+}
+
+#pause:not([hidden]) {
+  display: grid;
+}
+
+.hud-pause h2 {
+  margin: 0 0 8px;
+  font-size: 26px;
+  font-weight: normal;
+  letter-spacing: 0.1em;
+  text-align: center;
+}
+
+.hud-pause button {
+  padding: 8px 14px;
+  border: 1px solid var(--holo-dim);
+  background: var(--holo-glass);
+  color: inherit;
+  font: inherit;
+  font-size: 15px;
+  letter-spacing: inherit;
+  text-align: left;
+  text-shadow: inherit;
+  text-transform: inherit;
+  cursor: pointer;
+}
+
+.hud-pause button:hover,
+.hud-pause button:focus-visible {
+  border-color: var(--holo);
+  background: rgb(111 233 255 / 22%);
+  outline: none;
+}
+
+.hud-pause ul {
+  margin: 12px 0 0;
+  padding: 12px 0 0;
+  border-top: 1px solid var(--holo-dim);
+  color: var(--holo-dim);
+  list-style: none;
+  text-transform: none;
+}
+
+.hud-pause li {
+  padding: 2px 0;
+}
+
 .hud-aim:empty,
-.hud-hint-seat,
-.hud-hint-screen,
-.hud-hint-minitel,
-.focused.typing .hud-hint-screen,
-.looking .hud-hint-idle,
-.focused .hud-hint-idle,
 .focused .hud-panel,
 .focused .hud-reticle {
   display: none;
 }
 
-/* The tutorial stays in sight on every monitor, the Minitel first: there, only what to do, over a dark glass. */
-.hud-tutorial:not([hidden]) {
-  display: block;
+/* What to do now during the tutorial: in sight on every monitor too, the Minitel first. */
+.hud-guide {
+  position: absolute;
+  bottom: var(--hud-margin);
+  left: 50%;
+  width: min(560px, 80vw);
+  box-sizing: border-box;
+  padding: 10px 18px 12px;
+  border: 1px solid var(--holo);
+  background: var(--holo-backing);
+  transform: translateX(-50%);
+  text-align: center;
 }
 
-.focused .hud-tutorial {
-  background: rgb(5 6 7 / 72%);
+.hud-guide p {
+  margin: 6px 0;
+  color: #eafcff;
+  font-size: 15px;
+  text-transform: none;
 }
 
-.focused .hud-tutorial ol {
-  display: none;
+.hud-guide-marks {
+  display: flex;
+  justify-content: center;
+  gap: 6px;
+  margin-bottom: 8px;
 }
 
-.looking:not(.focused) .hud-hint-seat,
-.focused .hud-hint-screen,
-.typing .hud-hint-minitel {
-  display: block;
+/* On a monitor, lower and tighter, to keep clear of the input line of the Minitel. */
+.focused .hud-guide {
+  bottom: 6px;
+  padding: 6px 14px 8px;
+}
+
+.focused .hud-guide p {
+  margin: 3px 0;
+}
+
+.focused .hud-guide-marks {
+  margin-bottom: 4px;
+}
+
+.hud-guide-marks span {
+  width: 22px;
+  height: 4px;
+  border: 1px solid var(--holo-dim);
+}
+
+.hud-guide-marks .done {
+  background: var(--holo-dim);
+}
+
+.hud-guide-marks .current {
+  border-color: var(--holo);
+  background: var(--holo);
+  box-shadow: 0 0 6px var(--holo);
 }

@@ -25,7 +25,7 @@ const WALKTHROUGH: readonly TutorialSignal[] = [
 ];
 
 function walk(signals: readonly TutorialSignal[], from = TUTORIAL_START): Tutorial {
-  return signals.reduce(advance, from);
+  return signals.reduce((state, signal) => advance(state, signal), from);
 }
 
 /** The state at the start of the step of a rank. */
@@ -81,12 +81,18 @@ describe("miraLines", () => {
     expect(opening).toContain("NAMIB");
     expect(opening).toContain("4 JOURS");
     expect(opening).toContain("TAB OU CLIC");
-    expect(opening).toContain("F2");
+    expect(opening).toContain("SI TU NE SAIS PLUS QUOI FAIRE, REVIENS ICI");
+    expect(opening).toContain("ECHAP PUIS 2 POUR PASSER LA VISITE.");
   });
 
-  it("starts the raid at the end, or on a skip", () => {
-    expect(miraLines(at(WALKTHROUGH.length)).join(" ")).toContain("LE RAID COMMENCE");
-    expect(miraLines(advance(TUTORIAL_START, { kind: "skip" }))).toEqual(["VISITE PASSEE. LE RAID COMMENCE."]);
+  it("starts the raid at the end, or on a skip, and reminds that the console is there in doubt", () => {
+    const finished = miraLines(at(WALKTHROUGH.length)).join(" ");
+    expect(finished).toContain("LE RAID COMMENCE");
+    expect(finished).toContain("EN CAS DE DOUTE, REVIENS ME VOIR.");
+    expect(miraLines(advance(TUTORIAL_START, { kind: "skip" }))).toEqual([
+      "VISITE PASSEE. LE RAID COMMENCE.",
+      "EN CAS DE DOUTE, REVIENS ME VOIR.",
+    ]);
   });
 
   it("writes lines that fit the tube after the name of MIRA, as the Minitel writes them", () => {
@@ -114,19 +120,23 @@ describe("tutorialPanel", () => {
       "todo",
     ]);
     expect(panel.steps[3].label).toBe("Mettre en veille");
+    expect(panel.heading).toBe("Étape 4 / 8 · Mettre en veille");
     expect(panel.action).toContain("LABO");
   });
 
   it("starts on leaving the Minitel", () => {
-    expect(tutorialPanel(TUTORIAL_START).action).toBe("Tab, Échap ou clic : retour au poste");
+    expect(tutorialPanel(TUTORIAL_START)).toMatchObject({
+      heading: "Étape 1 / 8 · Quitter le Minitel",
+      action: "Tab ou clic : retour au poste",
+    });
   });
 
   it("goes away once the tutorial is over", () => {
-    expect(tutorialPanel(advance(at(4), { kind: "skip" }))).toMatchObject({ shown: false, action: "" });
+    expect(tutorialPanel(advance(at(4), { kind: "skip" }))).toMatchObject({ shown: false, heading: "", action: "" });
     expect(tutorialPanel(at(WALKTHROUGH.length)).steps.every((step) => step.status === "done")).toBe(true);
   });
 
-  it("names the skip key", () => {
-    expect(SKIP_HINT).toBe("F2 : passer le tutoriel");
+  it("tells how to skip from the pause menu", () => {
+    expect(SKIP_HINT).toBe("Échap puis 2 : passer la visite");
   });
 });
