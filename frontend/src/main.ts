@@ -41,7 +41,7 @@ import {
   pressNightfall,
   runNightfall,
 } from "./view/nightfall";
-import { choiceOf, isPaused, letGo, PAUSE_START, type PauseChoice, pauseMenu, soundRow } from "./view/pause";
+import { choiceOf, isPaused, isStart, letGo, PAUSE_START, type PauseChoice, pauseMenu, soundRow } from "./view/pause";
 import {
   advance,
   isRunning,
@@ -344,6 +344,7 @@ const aim = document.querySelector('[data-hud="aim"]')!;
 const ending = document.querySelector<HTMLElement>("#ending")!;
 const nudgeLine = document.querySelector<HTMLElement>("#nudge")!;
 const pauseBox = document.querySelector<HTMLElement>("#pause")!;
+const startBox = document.querySelector<HTMLElement>("#start")!;
 const pauseTitle = document.querySelector("[data-pause-title]")!;
 const soundLevel = document.querySelector("[data-sound-level]")!;
 const muteButton = document.querySelector('[data-sound="mute"]')!;
@@ -353,6 +354,7 @@ for (const button of document.querySelectorAll<HTMLButtonElement>("[data-sound]"
 /** Paints the menu as it stands, with only the entries it offers, and the level of the sound. */
 const showPause = (): void => {
   const menu = pauseMenu(pause, isRunning(tutorial));
+  put(startBox, "hidden", !isStart(pause));
   put(pauseBox, "hidden", !menu.shown);
   put(pauseTitle, "textContent", menu.title);
   const row = soundRow(sound.settings());

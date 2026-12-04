@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { choiceOf, isPaused, letGo, PAUSE_START, pauseMenu, soundRow } from "./pause";
+import { choiceOf, isPaused, isStart, letGo, PAUSE_START, pauseMenu, soundRow } from "./pause";
 
 const shownLabels = (menu: ReturnType<typeof pauseMenu>) =>
   menu.entries.filter(({ shown }) => shown).map(({ key, label }) => `${key} ${label}`);
@@ -19,10 +19,10 @@ describe("the pause", () => {
 });
 
 describe("pauseMenu", () => {
-  it("only offers to start on the first screen", () => {
-    const menu = pauseMenu(PAUSE_START, true);
-    expect(menu).toMatchObject({ shown: true, title: "Raid Dune 7" });
-    expect(shownLabels(menu)).toEqual(["1 Commencer"]);
+  it("is not shown on the first screen, which is black", () => {
+    expect(pauseMenu(PAUSE_START, true).shown).toBe(false);
+    expect(isStart(PAUSE_START)).toBe(true);
+    expect(isStart("open")).toBe(false);
   });
 
   it("offers to skip the visit while it runs", () => {
@@ -51,7 +51,13 @@ describe("choiceOf", () => {
     expect(choiceOf("open", true, "Numpad2")).toBe("skip");
     expect(choiceOf("open", false, "Digit3")).toBe("day");
     expect(choiceOf("open", false, "Numpad4")).toBe("raid");
-    expect(choiceOf(PAUSE_START, true, "Digit1")).toBe("resume");
+  });
+
+  it("starts the simulation on Enter or Space from the first screen, and on no other key", () => {
+    expect(choiceOf(PAUSE_START, true, "Enter")).toBe("resume");
+    expect(choiceOf(PAUSE_START, true, "NumpadEnter")).toBe("resume");
+    expect(choiceOf(PAUSE_START, true, "Space")).toBe("resume");
+    expect(choiceOf(PAUSE_START, true, "Digit1")).toBeNull();
   });
 
   it("ignores the entries not shown, the other keys, and every key once closed", () => {

@@ -1,8 +1,7 @@
 import type { SoundSettings } from "../audio/settings";
 
 /**
- * The menu over the game: open on the first screen, until the first start, then each time the look is let go.
- * While it is open, the game stands still.
+ * What holds the game: the black first screen, until the first start, then the menu each time the look is let go.
  */
 export type Pause = "start" | "open" | "closed";
 
@@ -36,30 +35,43 @@ export function letGo(pause: Pause): Pause {
   return pause === "closed" ? "open" : pause;
 }
 
-/** The menu for a state, with the skip of the visit only while it runs. Before the start, only the start. */
+/** True on the first screen: black, with one line that asks for a click. */
+export function isStart(pause: Pause): boolean {
+  return pause === "start";
+}
+
+/** The menu for a state, with the skip of the visit only while it runs. The first screen has no menu. */
 export function pauseMenu(pause: Pause, tutorialRunning: boolean): PauseMenu {
-  const started = pause !== "start";
   return {
-    shown: isPaused(pause),
-    title: started ? "Pause" : "Raid Dune 7",
+    shown: pause === "open",
+    title: "Pause",
     entries: [
-      { choice: "resume", key: "1", label: started ? "Reprendre" : "Commencer", shown: true },
-      { choice: "skip", key: "2", label: "Passer la visite", shown: started && tutorialRunning },
-      { choice: "day", key: "3", label: "Recommencer le jour", shown: started },
-      { choice: "raid", key: "4", label: "Recommencer le raid", shown: started },
+      { choice: "resume", key: "1", label: "Reprendre", shown: true },
+      { choice: "skip", key: "2", label: "Passer la visite", shown: tutorialRunning },
+      { choice: "day", key: "3", label: "Recommencer le jour", shown: true },
+      { choice: "raid", key: "4", label: "Recommencer le raid", shown: true },
     ],
   };
 }
+
+/** Keys that start the simulation from the first screen, besides a click. */
+const START_CODES: readonly string[] = ["Enter", "NumpadEnter", "Space"];
 
 /** The digit of a key by its `KeyboardEvent.code`, on the top row or the keypad, whatever the layout types. */
 export function digitOf(code: string): string {
   return code.startsWith("Digit") || code.startsWith("Numpad") ? code.slice(-1) : "";
 }
 
-/** What a key picks in the menu, by its `KeyboardEvent.code`: nothing while it is closed, or for another key. */
+/**
+ * What a key picks, by its `KeyboardEvent.code`: on the first screen, Enter or Space starts; in the menu, the digit
+ * of an entry shown. Nothing while it is closed, or for another key.
+ */
 export function choiceOf(pause: Pause, tutorialRunning: boolean, code: string): PauseChoice | null {
   if (!isPaused(pause)) {
     return null;
+  }
+  if (isStart(pause)) {
+    return START_CODES.includes(code) ? "resume" : null;
   }
   const digit = digitOf(code);
   const entry = pauseMenu(pause, tutorialRunning).entries.find(({ key, shown }) => shown && key === digit);

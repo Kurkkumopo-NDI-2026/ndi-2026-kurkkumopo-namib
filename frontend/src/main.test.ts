@@ -142,7 +142,7 @@ function fakePage() {
   const release = (code: string, key = "") => listeners.get("keyup")?.(event(0, 0, "", code, key));
   /** Leaves the first screen with its key, then forgets the keys pressed so far. */
   const start = () => {
-    press("Digit1", "1");
+    press("Enter", "Enter");
     preventDefault.mockClear();
   };
   /** Opens the pause menu on Escape, the way the browser lets the page see it when it holds no pointer. */
@@ -168,6 +168,7 @@ function fakePage() {
     return shows();
   };
   const menu = () => readouts.get("#pause");
+  const firstScreen = () => readouts.get("#start");
   const shownEntries = () => buttons.filter(({ hidden }) => !hidden).map(({ textContent }) => textContent);
   return {
     page,
@@ -190,6 +191,7 @@ function fakePage() {
     pause,
     skipTutorial,
     menu,
+    firstScreen,
     shownEntries,
   };
 }
@@ -289,16 +291,16 @@ it("caps the pixel ratio and fits the view to the window", async () => {
 });
 
 describe("the first screen", () => {
-  it("only offers to start, and holds the game until then", async () => {
-    const { frames, menu, shownEntries, press, fire } = fakePage();
+  it("is black with no menu, and holds the game until the start", async () => {
+    const { frames, menu, firstScreen, press, fire } = fakePage();
     await import("./main");
 
     frames[0](30000);
-    expect(menu()).toMatchObject({ hidden: false });
-    expect(shownEntries()).toEqual(["1 · Commencer"]);
+    expect(firstScreen()).toMatchObject({ hidden: false });
+    expect(menu()).toMatchObject({ hidden: true });
     expect(viewer.render).toHaveBeenLastCalledWith(0, expect.objectContaining({ minute: 300 }));
     press("Digit2", "2");
-    press("Space", " ");
+    press("Tab", "Tab");
     fire("pointermove", 10, 5, "touch");
     expect(viewer.type).not.toHaveBeenCalled();
     expect(viewer.leave).not.toHaveBeenCalled();
@@ -306,37 +308,39 @@ describe("the first screen", () => {
   });
 
   it("stays when the pointer is let go before the start", async () => {
-    const { frames, page, fire, menu } = fakePage();
+    const { frames, page, fire, firstScreen } = fakePage();
     await import("./main");
 
     page.pointerLockElement = null;
     fire("pointerlockchange");
     frames[0](1000);
-    expect(menu()).toMatchObject({ hidden: false });
+    expect(firstScreen()).toMatchObject({ hidden: false });
     expect(viewer.leave).not.toHaveBeenCalled();
   });
 
-  it("starts on 1, whatever the layout types, takes the pointer, and runs the scene from then on", async () => {
-    const { canvas, frames, menu, press, preventDefault } = fakePage();
+  it("starts on Enter or Space, takes the pointer, and runs the scene from then on", async () => {
+    const { canvas, frames, menu, firstScreen, press, preventDefault } = fakePage();
     await import("./main");
 
     frames[0](30000);
-    press("Digit1", "&");
+    press("Space", " ");
     expect(preventDefault).toHaveBeenCalledOnce();
     expect(canvas.requestPointerLock).toHaveBeenCalledOnce();
     frames[1](32000);
+    expect(firstScreen()).toMatchObject({ hidden: true });
     expect(menu()).toMatchObject({ hidden: true });
     expect(viewer.render).toHaveBeenLastCalledWith(2, expect.anything());
   });
 
   it("starts on a click on the scene, without opening what lies under the cursor", async () => {
-    const { canvas, fire, frames, menu } = fakePage();
+    const { canvas, fire, frames, menu, firstScreen } = fakePage();
     await import("./main");
 
     fire("click", 960, 180);
     expect(viewer.click).not.toHaveBeenCalled();
     expect(canvas.requestPointerLock).toHaveBeenCalledOnce();
     frames[0](1000);
+    expect(firstScreen()).toMatchObject({ hidden: true });
     expect(menu()).toMatchObject({ hidden: true });
   });
 });

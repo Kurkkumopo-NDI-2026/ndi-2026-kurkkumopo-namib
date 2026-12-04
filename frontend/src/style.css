@@ -266,6 +266,32 @@ body {
   }
 }
 
+/* The first screen: black, one blinking line. Clicks go through it to the scene, which starts the simulation. */
+.start-screen {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  display: grid;
+  place-items: center;
+  background: #000;
+  color: #9fe8b0;
+  font-family: ui-monospace, "DejaVu Sans Mono", Menlo, Consolas, monospace;
+  font-size: 22px;
+  letter-spacing: 0.3em;
+  text-transform: uppercase;
+  cursor: pointer;
+  pointer-events: none;
+}
+
+.start-screen[hidden] {
+  display: none;
+}
+
+.start-screen p {
+  margin: 0;
+  animation: blink 1.2s steps(2, start) infinite;
+}
+
 /* The menu takes the cursor, freed while it is open. */
 .hud-pause {
   top: 50%;
