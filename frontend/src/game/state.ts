@@ -273,6 +273,8 @@ export interface MissionState {
   readonly crisesOpened: number;
   /** The last crises closed, oldest first. */
   readonly decisions: readonly Decision[];
+  /** Crises MIRA closed in place of the explorer over the whole raid, beyond the few decisions kept. */
+  readonly takeovers: number;
   readonly storm: Storm | null;
   readonly snake: Snake | null;
   readonly kit: KitCheck;
@@ -327,6 +329,7 @@ export function startMission(seed: number): MissionState {
     plannedDay: 0,
     crisesOpened: 0,
     decisions: [],
+    takeovers: 0,
     storm: null,
     snake: null,
     kit: { day: 0, checked: [], faulty: null, level: 100, fixed: false, leavesAt: DAY_START },
