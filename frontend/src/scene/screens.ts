@@ -60,19 +60,13 @@ export interface ScreenPage {
 
 const TONE_INKS: Readonly<Record<Tone, string>> = { warning: AMBER, danger: RED };
 
-/** The page the Minitel opens on, before MIRA speaks. */
+/** The page the Minitel opens on: its title and its keys, before MIRA speaks. */
 export const SCREEN_PAGES = {
   Screen_Minitel: {
     title: "3615 MIRAGE  TELE-ASSISTANCE VIE",
     ink: GREY,
-    lines: [
-      "LIAISON QG ............ OK",
-      "VIGILANCE ............. 92 %",
-      "DERNIER CONTROLE ...... 05:10",
-      "",
-      "MIRA> BONJOUR STEPHANE.",
-      "MIRA> TU AS DORMI 5 H. PRET ?",
-    ],
+    // Empty: the first words on the tube are those of the visit, so that nothing is said twice.
+    lines: [],
     keys: "MENU + ENTREE : AIDE · FLECHES : RELIRE",
   },
 } satisfies Readonly<Record<"Screen_Minitel", ScreenPage>>;
