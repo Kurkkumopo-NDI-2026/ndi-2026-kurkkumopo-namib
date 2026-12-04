@@ -238,4 +238,29 @@ describe("Game", () => {
     game.run(60);
     expect(Object.keys(game.fixes).sort()).toEqual(["drone1", "drone2", "mule", "scout"]);
   });
+
+  it("steers the drone by hand for a second, then lets the stick go", () => {
+    const game = started();
+    expect(game.steer("avant")).toMatchObject({ ok: false });
+    game.pickCamera("drone1");
+    expect(game.steer("tourner")).toEqual({ ok: false, error: expect.stringContaining("Manche : avant, arriere") });
+    const before = game.seconds;
+    expect(game.steer("virer_droite")).toEqual({ ok: true, text: "Drone : virer droite pendant 1 s" });
+    expect(game.seconds).toBe(before + 1);
+    expect(game.mission.survey).toMatchObject({ thrust: 0, strafe: 0, climb: 0 });
+  });
+
+  it("keeps the drone still while a crisis waits for a choice", () => {
+    const game = withCrisis();
+    game.pickCamera("drone1");
+    expect(game.steer("avant")).toEqual({ ok: false, error: "Le drone reste figé tant qu'une crise attend votre choix : /alertes" });
+  });
+
+  it("holds the stick back while the visit asks for something else", () => {
+    const game = new Game();
+    game.pickCamera("drone1");
+    const seconds = game.seconds;
+    expect(game.steer("avant")).toEqual({ ok: false, error: "Pas maintenant : suis la visite de MIRA" });
+    expect(game.seconds).toBe(seconds);
+  });
 });

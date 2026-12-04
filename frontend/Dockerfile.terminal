@@ -9,7 +9,8 @@ RUN npm run build:terminal && npm prune --omit=dev
 
 FROM node:26-alpine
 WORKDIR /app
-ENV NODE_ENV=production PORT=8080
+# BACKEND_URL: the backend whose QG link /qg uses to read and drive the game open on the site.
+ENV NODE_ENV=production PORT=8080 BACKEND_URL=https://kurkkumopo.info
 COPY --from=build /app/package.json ./
 COPY --from=build /app/node_modules ./node_modules
 COPY --from=build /app/dist-terminal ./dist-terminal

@@ -70,5 +70,7 @@ services:
       context: ./frontend
       dockerfile: Dockerfile.terminal
     container_name: namib-terminal
+    environment:
+      BACKEND_URL: ${TERMINAL_BACKEND_URL:-http://backend:8080}
     profiles: ["web"]
     restart: unless-stopped

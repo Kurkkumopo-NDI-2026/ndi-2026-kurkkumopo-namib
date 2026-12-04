@@ -3,7 +3,7 @@ import { applyCommand, type Command } from "../game/commands";
 import { runCountdown } from "../game/decisions";
 import { remembered } from "../game/projection";
 import { MACHINE_IDS, type MachineId, MISSION_MINUTES_PER_SECOND, type MissionState } from "../game/state";
-import { flySurvey } from "../game/survey";
+import { flySurvey, type StickOrder } from "../game/survey";
 import { atDusk, nextDay, tick } from "../game/tick";
 import { heedOrder, runVigilance } from "../game/vigilance";
 import { type Conversation, hush, pressKey, speak, startConversation, tick as tickConversation } from "../mira/conversation";
@@ -65,6 +65,21 @@ function docked(): Record<MachineId, Motion> {
   return Object.fromEntries(MACHINE_IDS.map((id) => [id, { ...DOCKS[id], travelled: 0 }])) as Record<MachineId, Motion>;
 }
 
+const NEUTRAL_STICK: StickOrder = { thrust: 0, strafe: 0, climb: 0, yaw: 0 };
+const TURN = Math.PI / 4;
+export const STICK_SECONDS = 1;
+
+export const STICKS: Readonly<Record<string, StickOrder>> = {
+  avant: { ...NEUTRAL_STICK, thrust: 1 },
+  arriere: { ...NEUTRAL_STICK, thrust: -1 },
+  gauche: { ...NEUTRAL_STICK, strafe: -1 },
+  droite: { ...NEUTRAL_STICK, strafe: 1 },
+  monter: { ...NEUTRAL_STICK, climb: 1 },
+  descendre: { ...NEUTRAL_STICK, climb: -1 },
+  virer_gauche: { ...NEUTRAL_STICK, yaw: -TURN },
+  virer_droite: { ...NEUTRAL_STICK, yaw: TURN },
+};
+
 export class Game {
   mission: MissionState;
   tutorial: Tutorial = TUTORIAL_START;
@@ -77,6 +92,7 @@ export class Game {
   vision: Vision = "JOUR";
   menu: PilotMenu = null;
   mapView: MapView = MAP_START;
+  link: string | null = null;
   fixes: Fixes;
   speeds: Readonly<Record<MachineId, number>> = { mule: 0, scout: 0, drone1: 0, drone2: 0 };
   private checkpoint: Checkpoint;
@@ -146,6 +162,26 @@ export class Game {
 
   switchVision(): void {
     this.vision = nextVision(this.vision);
+  }
+
+  steer(direction: string): Result {
+    if (!canSteer(this.mission, this.camera)) {
+      return { ok: false, error: "Le pilotage se fait depuis la caméra du drone en vol" };
+    }
+    if (this.mission.crises.length > 0) {
+      return { ok: false, error: "Le drone reste figé tant qu'une crise attend votre choix : /alertes" };
+    }
+    const stick = STICKS[direction];
+    if (!stick) {
+      return { ok: false, error: `Manche : ${Object.keys(STICKS).join(", ")}` };
+    }
+    this.stir();
+    const held = this.order({ type: "steer", ...stick }, `Drone : ${direction.replace("_", " ")} pendant ${STICK_SECONDS} s`);
+    if (held.ok) {
+      this.run(this.seconds + STICK_SECONDS);
+      this.dispatch({ type: "steer", ...NEUTRAL_STICK });
+    }
+    return held;
   }
 
   pilot(key: string): Result {

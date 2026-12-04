@@ -1,6 +1,8 @@
 import { CAMERAS } from "../view/feed";
 import type { Game, Result } from "./game";
+import { type CallTool, noHeadquarters } from "./headquarters";
 import { helpPage, homePage } from "./home";
+import { headquartersPage } from "./qg";
 import { type PageContext, ROUTES, SCREEN_ROUTES, screenPage, seatPage } from "./pages";
 
 export interface Visit {
@@ -33,6 +35,9 @@ function fly(game: Game, visit: Visit): Result {
   if (visit.form.has("vision")) {
     game.switchVision();
     return { ok: true, text: `Vision ${game.vision}` };
+  }
+  if (visit.form.has("manche")) {
+    return field(visit, "manche", (direction) => game.steer(direction));
   }
   return field(visit, "pilote", (key) => game.pilot(key));
 }
@@ -90,7 +95,7 @@ function lost(route: string, context: PageContext): string[] {
   return [`Pas d'écran « /${route} ».`, `Écrans : ${ROUTES.join(" ")}`, `Accueil : curl ${context.url}`, `Aide : curl ${context.url}/aide`, ""];
 }
 
-export function respond(game: Game, visit: Visit, context: PageContext): Reply {
+export async function respond(game: Game, visit: Visit, context: PageContext, call: CallTool = noHeadquarters): Promise<Reply> {
   const route = routeOf(visit.path);
   if (route === "") {
     focus(game, route);
@@ -98,6 +103,9 @@ export function respond(game: Game, visit: Visit, context: PageContext): Reply {
   }
   if (route === "aide") {
     return { status: 200, lines: helpPage(context) };
+  }
+  if (route === "qg") {
+    return { status: 200, lines: await headquartersPage(game, visit.method, visit.form, context, call) };
   }
   const seat = SEAT_ACTIONS[route];
   if (seat) {
