@@ -125,4 +125,8 @@ describe("LinkRegistry", () => {
     expect(registry.find("AAAAAA")).toBeUndefined();
     await expect(waiting).resolves.toEqual({ ok: false, error: LINK_CLOSED });
   });
+
+  it("does nothing for a socket closed before it was paired", () => {
+    expect(() => new LinkRegistry(draws(0), manualSchedule().schedule).close(undefined)).not.toThrow();
+  });
 });

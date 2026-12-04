@@ -117,8 +117,11 @@ export class LinkRegistry {
     return this.links.get(normalizeCode(code));
   }
 
-  close(link: GameLink): void {
-    link.close();
-    this.links.delete(link.code);
+  /** Unpairs a tab. Undefined, for a socket closed before it was paired, does nothing. */
+  close(link: GameLink | undefined): void {
+    if (link) {
+      link.close();
+      this.links.delete(link.code);
+    }
   }
 }

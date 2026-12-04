@@ -4,6 +4,7 @@ import { upstreamInference } from "./adapters/inference.js";
 import { createApp } from "./app.js";
 import { readConfig } from "./config.js";
 import { MiraGateway } from "./domain/gateway.js";
+import { LinkRegistry } from "./domain/link.js";
 import type { RandomBytes, Schedule } from "./domain/ports.js";
 import { Quota } from "./domain/quota.js";
 import { Sessions } from "./domain/sessions.js";
@@ -33,8 +34,15 @@ export function start(port = resolvePort(process.env.PORT), env: NodeJS.ProcessE
     clock: Date.now,
     onFailure: (detail) => console.warn(`MIRA: model call failed, ${detail}`),
   });
-  const app = createApp({ gateway, allowedOrigins: config.allowedOrigins, address: clientAddress(config.trustProxy) });
-  return serve({ fetch: app.fetch, port }, (info) => {
+  const { app, injectWebSocket } = createApp({
+    gateway,
+    links: new LinkRegistry(random, schedule),
+    allowedOrigins: config.allowedOrigins,
+    address: clientAddress(config.trustProxy),
+  });
+  const server = serve({ fetch: app.fetch, port }, (info) => {
     console.info(`backend listening on :${info.port}`);
   });
+  injectWebSocket(server);
+  return server;
 }

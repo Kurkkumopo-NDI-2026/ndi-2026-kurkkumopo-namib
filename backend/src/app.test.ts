@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { createApp } from "./app.js";
 import { MiraGateway } from "./domain/gateway.js";
+import { LinkRegistry } from "./domain/link.js";
 import type { Inference } from "./domain/inference.js";
 import { Quota } from "./domain/quota.js";
 import { Sessions } from "./domain/sessions.js";
@@ -19,7 +20,8 @@ function app(inference: Inference | null, openings = 5) {
     clock: () => 0,
     onFailure: () => {},
   });
-  return createApp({ gateway, allowedOrigins: [ORIGIN], address: () => "10.0.0.1" });
+  const links = new LinkRegistry((size) => new Uint8Array(size), () => () => {});
+  return createApp({ gateway, links, allowedOrigins: [ORIGIN], address: () => "10.0.0.1" }).app;
 }
 
 const answering: Inference = async () => ({ ok: true, completion: { text: "9 litres.", toolCall: null } });
