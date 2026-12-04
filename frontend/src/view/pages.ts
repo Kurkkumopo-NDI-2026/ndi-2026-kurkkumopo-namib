@@ -15,6 +15,7 @@ import {
   RAID_DAYS,
   type VigilanceLevel,
 } from "../game/state";
+import { surveyActivity, surveyDrone } from "../game/survey";
 import { HEAT_STROKE, isCooled } from "../game/survival";
 import { TAKEOVER_NOTICE, VIGILANCE_LABELS, vigilanceLevel, vigilanceScore } from "../game/vigilance";
 import { AMBER, BLUE, GREEN } from "../scene/palette";
@@ -115,6 +116,10 @@ function todayLines(state: MissionState, objective: Objective): ScreenLine[] {
     return ["Objectif du jour atteint"];
   }
   const progress = `Objectif du jour  ${Math.floor(objective.progress * 100)} %  ${bar(objective.progress, 14)}`;
+  if (objective.id === "survey") {
+    const tone = surveyDrone(state) ? null : "warning";
+    return [progress, "Il faut : piloter un drone sur la dune 7", toned(surveyActivity(state), tone)];
+  }
   const work = WORK[objective.id];
   if (!work) {
     return [progress];

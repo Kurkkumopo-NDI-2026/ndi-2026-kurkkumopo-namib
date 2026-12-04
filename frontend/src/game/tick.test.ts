@@ -70,7 +70,8 @@ describe("tick", () => {
   });
 
   it("works on the objectives of the day", () => {
-    expect(tick(startMission(1), 60).objectives[0].progress).toBeGreaterThan(0);
+    const flown = { ...startMission(1), survey: { ...startMission(1).survey, mapped: [0, 1, 2, 3] } };
+    expect(tick(flown, 1).objectives[0].progress).toBeGreaterThan(0);
   });
 
   it("replays the same mission from the same seed", () => {

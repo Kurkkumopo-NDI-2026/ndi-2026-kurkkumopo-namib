@@ -101,7 +101,7 @@ describe("a conversation", () => {
   it("remembers the last advice, to explain it", () => {
     const state = sendText(sendText(startConversation([]), "alertes"), "pourquoi", LATER + 10);
     expect(state.topic).toBe("alerts");
-    expect(screenLines(state, LATER + 20).join(" ")).toContain("IL AVANCE TANT QU'IL Y A");
+    expect(screenLines(state, LATER + 20).join(" ")).toContain("IL NE CARTOGRAPHIE QUE CE QU'IL");
   });
 
   it("scrolls, keeping the last lines above the prompt", () => {
