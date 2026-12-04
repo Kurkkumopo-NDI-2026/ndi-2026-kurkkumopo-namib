@@ -13,6 +13,7 @@ export type Command =
   | { readonly type: "economy"; readonly on: boolean }
   | { readonly type: "foldPanels"; readonly folded: boolean }
   | { readonly type: "brakeTurbines"; readonly braked: boolean }
+  | { readonly type: "shelter"; readonly on: boolean }
   | { readonly type: "generator"; readonly on: boolean }
   | { readonly type: "deploy"; readonly machine: MachineId; readonly deployed: boolean }
   | { readonly type: "repair"; readonly machine: MachineId }
@@ -47,6 +48,9 @@ function carryOut(state: MissionState, command: Command): MissionState {
       return { ...state, camp: { ...state.camp, panelsFolded: command.folded } };
     case "brakeTurbines":
       return { ...state, camp: { ...state.camp, turbinesBraked: command.braked } };
+    case "shelter":
+      // The storm lever: panels folded and turbines braked together, or both back to work.
+      return { ...state, camp: { ...state.camp, panelsFolded: command.on, turbinesBraked: command.on } };
     case "generator":
       return { ...state, camp: { ...state.camp, generatorOn: command.on } };
     case "deploy": {

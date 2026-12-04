@@ -174,8 +174,9 @@ describe("orderCue", () => {
     expect(ordered({ type: "deploy", machine: "mule", deployed: true })).toBe("button");
   });
 
-  it("clacks the lever of the economy mode", () => {
+  it("clacks the levers of the economy mode and of the storm shelter", () => {
     expect(ordered({ type: "economy", on: true })).toBe("lever");
+    expect(ordered({ type: "shelter", on: true })).toBe("lever");
   });
 
   it("buzzes an order that cannot be carried out", () => {

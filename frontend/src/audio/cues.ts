@@ -206,6 +206,7 @@ const CONTROL_CUES: Readonly<Partial<Record<Command["type"], CueId>>> = {
   economy: "lever",
   foldPanels: "lever",
   brakeTurbines: "lever",
+  shelter: "lever",
   generator: "lever",
   deploy: "button",
   repair: "button",
