@@ -1,3 +1,4 @@
+import { economize } from "./economy";
 import { events } from "./events";
 import { runExpedition } from "./expedition";
 import { updateMachines } from "./machines";
@@ -32,6 +33,7 @@ function advanceClock(state: MissionState, minutes: number): MissionState {
 const SYSTEMS: readonly System[] = [
   advanceClock,
   events,
+  economize,
   runPower,
   updateMachines,
   survive,

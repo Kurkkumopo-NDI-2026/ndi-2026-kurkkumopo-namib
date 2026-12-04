@@ -8,8 +8,11 @@ import { shout } from "../view/pages";
 import { comparisonLines } from "./projectionText";
 import { projectionSummary } from "./snapshot";
 
-/** An order the tools can give: every command but the stick of the survey drone. */
-export type ToolCommand = Exclude<Command, { readonly type: "steer" | "autopilot" | "expedition" }>;
+/**
+ * An order the tools can give: every command but the stick of the survey drone, the trips of the mule, and the
+ * standing orders of the switchboard, which the backend does not know: MIRA gives the orders they are made of.
+ */
+export type ToolCommand = Exclude<Command, { readonly type: "steer" | "autopilot" | "expedition" | "economy" }>;
 
 /** An order checked against the tool that asked for it, with its name in plain French. */
 export interface Order {
