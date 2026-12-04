@@ -1,5 +1,7 @@
+import { isCharted } from "./cartography";
 import { SHED_ORDER } from "./power";
 import { type DeviceId, type MachineId, type MissionState } from "./state";
+import { shotShare } from "./survey";
 
 const DRONES: readonly MachineId[] = ["drone1", "drone2"];
 const ROBOTS: readonly MachineId[] = ["mule", "scout"];
@@ -9,10 +11,14 @@ function waitsForCharge(state: MissionState, ids: readonly MachineId[]): boolean
   return ids.some((id) => !state.machines[id].deployed && state.machines[id].battery < 100);
 }
 
-/** The antenna sends the report, and keeps the QG within reach while something threatens the camp. */
+/**
+ * The antenna sends the report and the photos of the canyon the QG reads, and keeps the QG within reach while
+ * something threatens the camp.
+ */
 function antennaNeeded(state: MissionState): boolean {
   const report = state.objectives.some(({ id, day, done }) => id === "report" && day === state.day && !done);
-  return report || state.crises.length > 0 || state.forecasts.length > 0 || state.storm !== null;
+  const photos = shotShare(state) === 1 && !isCharted(state);
+  return report || photos || state.crises.length > 0 || state.forecasts.length > 0 || state.storm !== null;
 }
 
 /**

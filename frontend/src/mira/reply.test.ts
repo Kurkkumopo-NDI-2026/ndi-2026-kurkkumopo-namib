@@ -19,7 +19,7 @@ describe("minitelText", () => {
 
 describe("reply", () => {
   it("lists what can be asked on a greeting or a call for help", () => {
-    expect(answer("bonjour mira")).toContain("METEO");
+    expect(answer("bonjour mira")).toContain("TAPE UN MOT, PUIS ENTREE : AIDE : MON CONSEIL DU MOMENT.");
     expect(answer("help")).toBe(answer("Salut !"));
   });
 
@@ -55,7 +55,7 @@ describe("reply", () => {
     expect(answer("quel est mon état ?")).toContain("EAU 12.0 L, HYDRATATION 100 %.");
     expect(answer("météo")).toContain("05:00 AIR 21 C, SOL 22 C.");
     expect(answer("meteo", { mission: { ...MISSION, minute: 14 * 60 }, topic: null })).toContain("14:00 AIR 47 C");
-    expect(answer("check-list")).toContain("CARTOGRAPHIER LA DUNE 7 AU DRONE.");
+    expect(answer("check-list")).toContain("CARTOGRAPHIER LE CANYON.");
     expect(answer("la batterie du camp")).toContain("SOLAIRE 0 W, EOLIEN 225 W.");
     expect(answer("et cette nuit ?")).toContain("TU BOIS 0.6 L, RESTE 11.4 L.");
     expect(answer("des alertes ?")).toContain("RIEN A SIGNALER.");

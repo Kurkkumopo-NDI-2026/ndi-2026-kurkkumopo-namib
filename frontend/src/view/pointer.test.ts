@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { applyCommand } from "../game/commands";
 import { type Autopilot, type MissionState, startMission } from "../game/state";
-import { DUNE_CELLS, flySurvey, type Sight } from "../game/survey";
+import { CANYON_VIEWS, flySurvey, type Sight } from "../game/survey";
 import { ZONES } from "../game/zones";
 import { pilotTarget, pointerOn } from "./pointer";
 
@@ -11,11 +11,12 @@ const blind: Sight = () => null;
 const engaged = (autopilot: Autopilot): MissionState => applyCommand(flying, { type: "autopilot", autopilot });
 
 describe("pilotTarget", () => {
-  it("points at Dune 7 while cells are left and the drone is not over it", () => {
-    expect(pilotTarget(flying, blind)).toEqual({ x: ZONES.dune7.x, z: ZONES.dune7.z, label: "DUNE 7" });
-    const over = { ...flying, survey: { ...flying.survey, x: ZONES.dune7.x, z: ZONES.dune7.z } };
-    expect(pilotTarget(over, blind)).toBeNull();
-    const done = { ...flying, survey: { ...flying.survey, mapped: DUNE_CELLS.map((_, index) => index) } };
+  it("points at the nearest view of the canyon left to photograph, and nowhere once all are taken", () => {
+    const [belvedere, seep] = CANYON_VIEWS;
+    expect(pilotTarget(flying, blind)).toEqual({ x: belvedere.x, z: belvedere.z, label: "PHOTO BELVEDERE" });
+    const shot = { ...flying, survey: { ...flying.survey, shots: [0] } };
+    expect(pilotTarget(shot, blind)).toEqual({ x: seep.x, z: seep.z, label: "PHOTO SOURCE" });
+    const done = { ...flying, survey: { ...flying.survey, shots: CANYON_VIEWS.map((_, index) => index) } };
     expect(pilotTarget(done, blind)).toBeNull();
   });
 

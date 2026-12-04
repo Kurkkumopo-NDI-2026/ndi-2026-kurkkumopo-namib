@@ -30,8 +30,8 @@ describe("machineActivity", () => {
     expect(machineActivity(start, "scout")).toEqual({ short: "Ronde", long: "RONDE AUTOUR DU CAMP" });
   });
 
-  it("maps the dune with a drone out on the day of the survey, and flies over the dunes otherwise", () => {
-    expect(machineActivity(start, "drone1")).toEqual({ short: "Cartographie", long: "CARTOGRAPHIE DE LA DUNE 7" });
+  it("photographs the canyon with a drone out on the day of the survey, and flies over the dunes otherwise", () => {
+    expect(machineActivity(start, "drone1")).toEqual({ short: "Photos canyon", long: "PHOTOS DU CANYON" });
     expect(machineActivity({ ...start, day: 2 }, "drone1")).toEqual({ short: "En vol", long: "SURVOL DES DUNES" });
   });
 

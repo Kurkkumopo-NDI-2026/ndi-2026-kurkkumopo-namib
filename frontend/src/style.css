@@ -266,6 +266,39 @@ body {
   }
 }
 
+/* The first screen: black, one blinking line. Clicks go through it to the scene, which starts the simulation. */
+.start-screen {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  display: grid;
+  place-items: center;
+  background: #000;
+  color: #9fe8b0;
+  font-family: ui-monospace, "DejaVu Sans Mono", Menlo, Consolas, monospace;
+  font-size: 22px;
+  letter-spacing: 0.3em;
+  text-transform: uppercase;
+  cursor: pointer;
+  pointer-events: none;
+}
+
+.start-screen[hidden] {
+  display: none;
+}
+
+/* The line breathes without ever going out: it must read at any moment. */
+.start-screen p {
+  margin: 0;
+  animation: breathe 1.6s ease-in-out infinite alternate;
+}
+
+@keyframes breathe {
+  to {
+    opacity: 0.45;
+  }
+}
+
 /* The menu takes the cursor, freed while it is open. */
 .hud-pause {
   top: 50%;
@@ -291,12 +324,6 @@ body {
   text-align: center;
 }
 
-.hud-pause-goal {
-  margin: 0 0 8px;
-  color: var(--holo-dim);
-  text-align: center;
-}
-
 .hud-pause button {
   padding: 8px 14px;
   border: 1px solid var(--holo-dim);
@@ -316,19 +343,6 @@ body {
   border-color: var(--holo);
   background: rgb(111 233 255 / 22%);
   outline: none;
-}
-
-.hud-pause ul {
-  margin: 12px 0 0;
-  padding: 12px 0 0;
-  border-top: 1px solid var(--holo-dim);
-  color: var(--holo-dim);
-  list-style: none;
-  text-transform: none;
-}
-
-.hud-pause li {
-  padding: 2px 0;
 }
 
 /* The sound: its level, then softer, louder and mute on one row. */
@@ -352,6 +366,44 @@ body {
 .focused .hud-panel,
 .focused .hud-reticle {
   display: none;
+}
+
+/*
+ * The objective of the day and its steps, under the robots: always in sight, on every monitor too, so that what to
+ * do next is never a question.
+ */
+.hud-guide {
+  position: absolute;
+  top: calc(var(--hud-margin) + var(--slot) + 56px);
+  left: var(--hud-margin);
+  margin: 0;
+  padding: 10px 14px;
+  border: 1px solid var(--holo-dim);
+  background: var(--holo-backing);
+  color: #eafcff;
+  font: inherit;
+  letter-spacing: 0.06em;
+  line-height: 1.5;
+  text-transform: none;
+  white-space: pre;
+}
+
+.hud-guide::first-line {
+  color: var(--holo);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.hud-guide:empty {
+  display: none;
+}
+
+/* A monitor fills the view: the guide moves to its corner, clear of the title of the tube. */
+.focused .hud-guide {
+  top: auto;
+  bottom: 6px;
+  left: 6px;
+  font-size: 11px;
 }
 
 /* MIRA waits at the Minitel: one quiet line, in sight on every monitor too, clear of the alert and the proposal. */

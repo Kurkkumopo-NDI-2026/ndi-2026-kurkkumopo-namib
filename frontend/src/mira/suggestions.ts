@@ -1,3 +1,7 @@
+import { ANALYSIS_MINUTES, CANYON_SITES, cartographyStage } from "../game/cartography";
+import { type ExpeditionPlan, planExpedition } from "../game/expedition";
+import { SITES } from "../game/sites";
+import { isFound } from "../game/territory";
 import { workPace } from "../game/kit";
 import { HEAT_LIMIT, OVERHEAT_DEGRADED } from "../game/machines";
 import { WORK } from "../game/mission";
@@ -10,7 +14,7 @@ import {
   type MissionState,
   type Objective,
 } from "../game/state";
-import { surveyDrone } from "../game/survey";
+import { CANYON_VIEWS, nextView, surveyDrone } from "../game/survey";
 import { HOT_AIR, isCooled } from "../game/survival";
 import { vigilanceLevel } from "../game/vigilance";
 import { weatherAt, weatherOf } from "../game/weather";
@@ -435,27 +439,92 @@ function finishAt(state: MissionState, objective: Objective): string {
   return formatClock(Math.min(DUSK, start + minutes));
 }
 
-function flyingStep(state: MissionState, objective: Objective): Suggestion {
+/** How many photos of the canyon are taken, out of how many. */
+function photoCount(state: MissionState): string {
+  return `${state.survey.shots.length} photo(s) sur ${CANYON_VIEWS.length}`;
+}
+
+function flyingStep(state: MissionState): Suggestion {
   const drone = surveyDrone(state)!;
-  const text = `${capital(MACHINE_NAMES[drone.machine])} cartographie la dune 7 : ${percent(objective.progress)}.`;
+  // At the step of the photos, a view is always left to take.
+  const next = nextView(state)!.label.toLowerCase();
+  const text = `${capital(MACHINE_NAMES[drone.machine])} photographie le canyon : ${photoCount(state)}. Prochaine vue : ${next}.`;
   if (drone.autopilot) {
     return step(
       "survey-mira",
       text,
-      "Je le pilote. Ouvre la vue drone pour aller plus vite : Z avance, la souris tourne.",
+      "Je le pilote et je prends les photos. Ouvre la vue drone pour aller plus vite.",
     );
   }
   return step(
     "survey-hand",
     text,
-    "Pilote-le sur la dune 7 : Z avance, la souris tourne. Lâche le manche, je reprends.",
+    "Vue drone : suis le repère PHOTO, Z avance, la souris tourne, P prend la photo. Lâche le manche, je reprends.",
   );
+}
+
+/** The photos are with the QG: the antenna carries them, or must be switched back on. */
+function analysisSuggestion(context: Context): Suggestion {
+  const { state } = context;
+  if (state.devices.antenna.standby) {
+    const text = "Les photos du canyon attendent : elles partent au QG par l'antenne. Rallume-la.";
+    const command: ToolCommand = { type: "standby", device: "antenna", standby: false };
+    return order(context, { id: "objective-antenna", priority: "urgent", text, command });
+  }
+  const left = (1 - state.survey.analysis) * ANALYSIS_MINUTES;
+  const text = `Le QG analyse les photos du canyon : ${percent(state.survey.analysis)}, carte reçue vers ${formatClock(Math.min(DUSK, state.minute + left))}.`;
+  return step("survey-analysis", text, "Rien à faire : garde l'antenne allumée.");
+}
+
+/** True when a trip that leaves now meets the heat the motors bear badly: MIRA would call the mule back from it. */
+function isHot(state: MissionState, plan: ExpeditionPlan): boolean {
+  for (let minute = state.minute; minute <= state.minute + plan.minutes; minute += SCAN_MINUTES) {
+    if (weatherAt(minute).air > HEAT_LIMIT) {
+      return true;
+    }
+  }
+  return false;
+}
+
+/** The trips of the mule to the sites of the canyon known, the shortest first. */
+function canyonPlans(state: MissionState): ExpeditionPlan[] {
+  return CANYON_SITES.filter((site) => isFound(state, site))
+    .map((site) => planExpedition(state, site))
+    .sort((one, other) => one.minutes - other.minutes);
+}
+
+/** The map of the canyon is in: the mule drives to the nearest site of it she can reach, out of the heat. */
+function roverSuggestion(context: Context): Suggestion {
+  const { state } = context;
+  const later = "Je te dirai quand l'envoyer.";
+  if (state.exploration.expedition) {
+    return step("survey-rover-out", "La mule roule vers le canyon avec la carte du QG.", "Rien à faire : elle rentre seule.");
+  }
+  const plans = canyonPlans(state);
+  const ready = plans.find((plan) => !plan.refusal && !isHot(state, plan));
+  if (ready) {
+    const text = `Le QG a envoyé la carte du canyon : envoie la mule l'explorer, ${SITES[ready.site].name.toLowerCase()}.`;
+    const command: ToolCommand = { type: "expedition", site: ready.site };
+    return order(context, { id: `objective-rover-${ready.site}`, priority: "urgent", text, command });
+  }
+  if (plans.some((plan) => !plan.refusal)) {
+    return step("survey-rover-heat", "Carte du canyon reçue, mais il fait trop chaud pour la mule : elle s'abîmerait.", later);
+  }
+  const why = plans.at(0)?.refusal?.toLowerCase() ?? "aucun site connu";
+  return step("survey-rover-wait", `Carte du canyon reçue, mais la mule ne peut pas partir : ${why}.`, later);
 }
 
 function surveySuggestion(context: Context, objective: Objective): Suggestion {
   const { state } = context;
+  const stage = cartographyStage(state);
+  if (stage === "analysis") {
+    return analysisSuggestion(context);
+  }
+  if (stage === "rover") {
+    return roverSuggestion(context);
+  }
   if (surveyDrone(state)) {
-    return flyingStep(state, objective);
+    return flyingStep(state);
   }
   if (state.storm) {
     const until = formatClock(state.storm.until);
@@ -472,21 +541,21 @@ function surveySuggestion(context: Context, objective: Objective): Suggestion {
   if (!best) {
     return step(
       "survey-down",
-      "Les deux drones sont en panne : la dune 7 attend.",
+      "Les deux drones sont en panne : les photos du canyon attendent.",
       "Répare-les au camp, une pièce chacun.",
     );
   }
   const { battery } = state.machines[best];
   if (battery >= DRONE_READY) {
     const name = MACHINE_NAMES[best];
-    const text = `La dune 7 est cartographiée à ${percent(objective.progress)} : lance ${name} au pupitre, puis ouvre la vue drone.`;
+    const text = `Carte du canyon : ${photoCount(state)}. Lance ${name} au pupitre, puis ouvre la vue drone.`;
     const command: ToolCommand = { type: "deploy", machine: best, deployed: true };
     const priority: Priority = objective.progress === 0 ? "urgent" : "useful";
     return order(context, { id: `objective-${best}`, priority, text, command });
   }
   if (state.devices.droneCharger.standby) {
     const command: ToolCommand = { type: "standby", device: "droneCharger", standby: false };
-    const text = `Les drones sont vides et leur recharge est en veille : rallume-la pour finir la dune 7.`;
+    const text = `Les drones sont vides et leur recharge est en veille : rallume-la pour finir les photos du canyon.`;
     return order(context, { id: "objective-droneCharger", priority: "urgent", text, command });
   }
   const at = chargedAt(state, battery, DRONE_READY, DRONE_RECHARGE);

@@ -1,3 +1,4 @@
+import { inCanyonSites, isCharted } from "./cartography";
 import type { Expedition } from "./exploration";
 import { groundsAlong, type Itinerary, itineraryTo } from "./itinerary";
 import { DEGRADED_DRAIN, HEAT_LIMIT, OVERHEAT_DEGRADED, ROBOT_DRAIN } from "./machines";
@@ -94,8 +95,8 @@ function tripRefusal(state: MissionState, itinerary: Itinerary | null, minutes: 
 
 /**
  * The trip of the mule to a site and back as it would go if ordered now: its itinerary, its duration at the speed of
- * the mule, the battery it takes with a reserve left, its hazards, and why it is refused: a site not discovered, the
- * mule away, broken down, kept in by a snake or due on the objective of the day, no way, not enough battery, or a
+ * the mule, the battery it takes with a reserve left, its hazards, and why it is refused: a site not discovered, a
+ * site of the canyon before the QG sent its map, the mule away, broken down, kept in by a snake or due on the objective of the day, no way, not enough battery, or a
  * return after dusk.
  */
 export function planExpedition(state: MissionState, site: SiteId): ExpeditionPlan {
@@ -105,7 +106,8 @@ export function planExpedition(state: MissionState, site: SiteId): ExpeditionPla
   const battery = minutes * ROBOT_DRAIN * (mule.status === "degraded" ? DEGRADED_DRAIN : 1);
   const hazards = itinerary ? hazardsOf(itinerary, state.minute, minutes) : [];
   const unknown = isFound(state, site) ? null : "SITE NON DECOUVERT";
-  const refusal = unknown ?? muleRefusal(state) ?? tripRefusal(state, itinerary, minutes, battery);
+  const uncharted = inCanyonSites(site) && !isCharted(state) ? "CANYON SANS CARTE DU QG" : null;
+  const refusal = unknown ?? uncharted ?? muleRefusal(state) ?? tripRefusal(state, itinerary, minutes, battery);
   return { site, itinerary, minutes, battery, hazards, refusal };
 }
 

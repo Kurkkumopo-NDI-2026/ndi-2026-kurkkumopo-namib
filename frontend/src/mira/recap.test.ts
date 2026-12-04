@@ -36,14 +36,10 @@ function duskOf(changes: Partial<MissionState> = {}): MissionState {
 describe("dayRecap", () => {
   it("opens on the end of the day and the objective of the day, done or how far", () => {
     const lines = read(dayRecap(dawn, duskOf()));
-    expect(lines.slice(0, 3)).toEqual([
-      "MIRA> FIN DU JOUR 1.",
-      "MIRA> CARTOGRAPHIER LA DUNE 7 AU DRONE :",
-      "      FAIT A 0 %.",
-    ]);
+    expect(lines.slice(0, 2)).toEqual(["MIRA> FIN DU JOUR 1.", "MIRA> CARTOGRAPHIER LE CANYON : FAIT A 0 %."]);
     const done = dawn.objectives.map((objective) => ({ ...objective, done: objective.day === 1, progress: 1 }));
     const reached = said(dayRecap(dawn, duskOf({ objectives: done })));
-    expect(reached).toContain("MIRA> CARTOGRAPHIER LA DUNE 7 AU DRONE : ATTEINT.");
+    expect(reached).toContain("MIRA> CARTOGRAPHIER LE CANYON : ATTEINT.");
     expect(said(dayRecap(dawn, duskOf({ objectives: [] })))).not.toContain("CARTOGRAPHIER");
   });
 
@@ -169,7 +165,7 @@ describe("raidRecap", () => {
     const done = dawn.objectives.map((objective) => ({ ...objective, done: objective.day !== 3 }));
     const lines = read(raidRecap({ ...end, objectives: done }, 0));
     expect(lines[0]).toBe("MIRA> 4 JOURS TENUS. OBJECTIFS ATTEINTS : 3");
-    expect(said(lines)).toContain("[X] J1 CARTOGRAPHIER LA DUNE 7 AU DRONE");
+    expect(said(lines)).toContain("[X] J1 CARTOGRAPHIER LE CANYON");
     expect(said(lines)).toContain("[ ] J3 RAPPORTER LES RELEVES DE LA MULE");
   });
 

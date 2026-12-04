@@ -23,6 +23,7 @@
         <div><small>Vent</small><output data-hud="wind"></output></div>
         <div><small>Hygro</small><output data-hud="humidity"></output></div>
       </section>
+      <pre id="guide" class="hud-guide" aria-label="Objectif du jour" aria-live="polite"></pre>
       <p id="nudge" class="hud-nudge" aria-live="polite" hidden></p>
       <div class="hud-reticle"></div>
       <output class="hud-aim" data-hud="aim"></output>
@@ -49,9 +50,8 @@
         <small data-proposal="keys"></small>
       </section>
       <section id="pause" class="hud-panel hud-pause" aria-label="Menu">
-        <h2 data-pause-title>Raid Dune 7</h2>
-        <p class="hud-pause-goal">4 jours à tenir : chaque jour, tiens jusqu'au soir</p>
-        <button type="button" data-pause="resume">1 · Commencer</button>
+        <h2 data-pause-title>Pause</h2>
+        <button type="button" data-pause="resume">1 · Reprendre</button>
         <button type="button" data-pause="skip" hidden>2 · Passer la visite</button>
         <button type="button" data-pause="day" hidden>3 · Recommencer le jour</button>
         <button type="button" data-pause="raid" hidden>4 · Recommencer le raid</button>
@@ -61,16 +61,12 @@
           <button type="button" data-sound="louder" aria-label="Monter le son">+</button>
           <button type="button" data-sound="mute">M · Couper</button>
         </div>
-        <ul>
-          <li>Clic sur un écran : l'ouvrir</li>
-          <li>Clic sur une commande : l'actionner</li>
-          <li>Clic ou Espace : retour au poste</li>
-          <li>Échap : pause</li>
-          <li>M : couper le son</li>
-        </ul>
         <p class="hud-pause-link" data-link hidden></p>
       </section>
     </div>
+    <section id="start" class="start-screen" aria-label="Accueil">
+      <p>Start simulation</p>
+    </section>
     <section id="nightfall" class="nightfall" aria-label="Fin du jour" hidden>
       <p class="nightfall-title" data-nightfall="title"></p>
       <pre class="nightfall-lines" data-nightfall="lines" aria-live="polite"></pre>

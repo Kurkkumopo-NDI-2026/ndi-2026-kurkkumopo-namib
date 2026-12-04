@@ -1,15 +1,15 @@
 import { workPace } from "./kit";
 import type { Autopilot, MachineId, MissionState, Stick, Survey } from "./state";
 import { vigilanceLevel } from "./vigilance";
-import { destination } from "./sites";
-import { inZone, PLAY_AREA, ZONES } from "./zones";
+import { destination, type SiteId, SITES } from "./sites";
+import { PLAY_AREA, ZONES } from "./zones";
 
 /** Metres a drone flies per real second, in any direction, at the full pace of the day's work. */
 export const DRONE_SPEED = 3.5;
 /** Radians the autopilot turns the drone per real second: a half turn takes two seconds. */
 export const TURN_RATE = Math.PI / 2;
-/** Share of DRONE_SPEED MIRA maps at: more carefully than the explorer. */
-export const MIRA_PACE = 0.5;
+/** Share of DRONE_SPEED MIRA flies to the views at: more carefully than the explorer. */
+export const MIRA_PACE = 0.75;
 /** Share of DRONE_SPEED the drone may fly at to keep up with a machine it follows: faster than any of them. */
 export const FOLLOW_PACE = 1.5;
 /** Metres behind a followed machine the drone keeps station: from the cruise height, its camera then sees it. */
@@ -20,42 +20,47 @@ export const AUTOPILOT_DELAY = { alert: 12, drowsy: 4 } as const;
 export const ALTITUDE = { floor: 3, cruise: 12, ceiling: 40 } as const;
 /** Metres per real second the drone climbs or comes down at. */
 export const CLIMB_RATE = 3;
-/** Side of a cell of the grid of Dune 7, in metres. */
-export const CELL_SIZE = 6;
-/**
- * The camera reads the cells within a circle that grows with the height: SENSOR_SPREAD metres of radius per metre
- * of height, at most SENSOR_RANGE. Above MAPPING_CEILING the cells are too small to read and nothing is mapped.
- * At the cruise height the circle is 4.5 m wide, enough to map the dune row after row.
- */
-const SENSOR_SPREAD = 0.375;
-export const SENSOR_RANGE = 7.5;
+/** Metres around a view of the canyon the drone must be within, over the ground, for its photo to show it. */
+export const PHOTO_RANGE = 15;
+/** Above this height, in metres, the canyon is too small in the picture for the QG to read it. */
 export const MAPPING_CEILING = 25;
-/** Longest stretch of real time flown in one go: a long frame is cut so that no cell is skipped. */
+/** Longest stretch of real time flown in one go: a long frame is cut so that no view is flown past. */
 const STEP_SECONDS = 0.1;
 
-/** Centre of a cell of the grid, in the frame of the zones. */
+/** Share of PHOTO_RANGE MIRA comes within before she takes a photo: well inside the frame. */
+const AUTO_FRAMING = 0.8;
+
+/** A point of the ground, in the frame of the zones. */
 export interface Cell {
   readonly x: number;
   readonly z: number;
 }
 
-function gridOfDune(): readonly Cell[] {
-  const { x, z, radius } = ZONES.dune7;
-  const half = Math.ceil(radius / CELL_SIZE);
-  const offsets = Array.from({ length: 2 * half }, (_, i) => (i - half + 0.5) * CELL_SIZE);
-  return offsets
-    .flatMap((dz) => offsets.map((dx) => ({ x: x + dx, z: z + dz })))
-    .filter((cell) => inZone(ZONES.dune7, cell.x, cell.z));
+/** A view of the canyon the QG needs a photo of, to draw its map: a site of the canyon, by its name on the screens. */
+export interface View extends Cell {
+  readonly site: SiteId;
+  readonly label: string;
 }
 
-/** The cells of Dune 7 to map, row after row: their index is the one kept in `Survey.mapped`. */
-export const DUNE_CELLS = gridOfDune();
+const VIEW_LABELS: readonly (readonly [SiteId, string])[] = [
+  ["belvedere", "BELVEDERE"],
+  ["seep", "SOURCE"],
+  ["mouth", "EMBOUCHURE"],
+];
 
-/** Where a drone takes off: on the helisurface, facing Dune 7, bound for the cruise height. */
+/** The views of the canyon to photograph, from the nearest of the camp down to its mouth: their index is the one kept in `Survey.shots`. */
+export const CANYON_VIEWS: readonly View[] = VIEW_LABELS.map(([site, label]) => ({
+  site,
+  label,
+  x: SITES[site].x,
+  z: SITES[site].z,
+}));
+
+/** Where a drone takes off: on the helisurface, facing the first view of the canyon, bound for the cruise height. */
 export const LAUNCH = {
   x: ZONES.helisurface.x,
   z: ZONES.helisurface.z,
-  heading: Math.atan2(ZONES.dune7.z - ZONES.helisurface.z, ZONES.dune7.x - ZONES.helisurface.x),
+  heading: Math.atan2(CANYON_VIEWS[0].z - ZONES.helisurface.z, CANYON_VIEWS[0].x - ZONES.helisurface.x),
   altitude: ALTITUDE.cruise,
 } as const;
 
@@ -111,14 +116,14 @@ export function surveyDrone(state: MissionState): SurveyDrone | null {
   return { machine, x, z, heading, altitude, autopilot };
 }
 
-/** Every cell of Dune 7 and whether it is mapped, for the map TV. */
-export function surveyCells({ survey }: MissionState): readonly (Cell & { readonly mapped: boolean })[] {
-  return DUNE_CELLS.map((cell, index) => ({ ...cell, mapped: survey.mapped.includes(index) }));
+/** Every view of the canyon and whether its photo is taken, for the screens. */
+export function canyonViews({ survey }: MissionState): readonly (View & { readonly shot: boolean })[] {
+  return CANYON_VIEWS.map((view, index) => ({ ...view, shot: survey.shots.includes(index) }));
 }
 
-/** Share of the cells of Dune 7 mapped, from 0 to 1. */
-export function mappedShare({ survey }: MissionState): number {
-  return survey.mapped.length / DUNE_CELLS.length;
+/** Share of the views of the canyon photographed, from 0 to 1. */
+export function shotShare({ survey }: MissionState): number {
+  return survey.shots.length / CANYON_VIEWS.length;
 }
 
 /** Angle from -π to π. */
@@ -145,25 +150,49 @@ export function engage(state: MissionState, autopilot: Autopilot | null): Missio
   return { ...state, survey: { ...state.survey, thrust: 0, strafe: 0, climb: 0, idle: 0, autopilot } };
 }
 
-/** Radius of the ground the camera reads at a height above the sand, in metres: none above MAPPING_CEILING. */
-export function sensorRange(altitude: number): number {
-  return altitude > MAPPING_CEILING ? 0 : Math.min(SENSOR_RANGE, altitude * SENSOR_SPREAD);
+/** Metres around the drone a photo shows from a height above the sand: none above MAPPING_CEILING. */
+export function photoRange(altitude: number): number {
+  return altitude > MAPPING_CEILING ? 0 : PHOTO_RANGE;
 }
 
-function nearestUnmapped(survey: Survey): Cell | null {
-  const distance = (cell: Cell): number => Math.hypot(cell.x - survey.x, cell.z - survey.z);
-  return DUNE_CELLS.filter((_, index) => !survey.mapped.includes(index)).reduce<Cell | null>(
-    (best, cell) => (best && distance(best) <= distance(cell) ? best : cell),
+function gap(view: Cell, from: Cell): number {
+  return Math.hypot(view.x - from.x, view.z - from.z);
+}
+
+/** True when a photo from a height shows a view within a share of its range: never above the ceiling, even right over it. */
+function isFramed(view: Cell, from: Cell, altitude: number, share: number): boolean {
+  return altitude <= MAPPING_CEILING && gap(view, from) <= photoRange(altitude) * share;
+}
+
+/** The view left to photograph nearest to a point, or null once all are taken. */
+function nearestLeft(shots: readonly number[], from: Cell): View | null {
+  return CANYON_VIEWS.filter((_, index) => !shots.includes(index)).reduce<View | null>(
+    (best, view) => (best && gap(best, from) <= gap(view, from) ? best : view),
     null,
   );
 }
 
-function mapUnder(survey: Survey): readonly number[] {
-  const range = sensorRange(survey.altitude);
-  const seen = DUNE_CELLS.flatMap((cell, index) =>
-    Math.hypot(cell.x - survey.x, cell.z - survey.z) <= range && !survey.mapped.includes(index) ? [index] : [],
-  );
-  return seen.length === 0 ? survey.mapped : [...survey.mapped, ...seen];
+/** The view of the canyon the survey drone should photograph next: the nearest one left, or null. */
+export function nextView(state: MissionState): View | null {
+  const drone = surveyDrone(state);
+  return nearestLeft(state.survey.shots, drone ?? LAUNCH);
+}
+
+/** The view a photo taken now would show: one left, within range of the drone, low enough; or null. */
+export function viewInFrame(state: MissionState): View | null {
+  const drone = surveyDrone(state);
+  const view = drone ? nearestLeft(state.survey.shots, drone) : null;
+  return drone && view && isFramed(view, drone, drone.altitude, 1) ? view : null;
+}
+
+function withShot(shots: readonly number[], view: View): readonly number[] {
+  return [...shots, CANYON_VIEWS.indexOf(view)];
+}
+
+/** Takes a photo from the survey drone: kept when it shows a view of the canyon left to take, lost otherwise. */
+export function photograph(state: MissionState): MissionState {
+  const view = viewInFrame(state);
+  return view ? { ...state, survey: { ...state.survey, shots: withShot(state.survey.shots, view) } } : state;
 }
 
 /** What a stretch of flight needs besides the survey: the speed of the day, the delay before MIRA, the followed machine. */
@@ -202,29 +231,36 @@ function byHand(survey: Survey, seconds: number, speed: number): Survey {
   return { ...survey, ...inArea(x, z), altitude };
 }
 
-/** MIRA towards the nearest cell left, nose first; once none is left, she hovers and gives the stick back. */
-function mapCells(survey: Survey, seconds: number, speed: number): Survey {
-  const cell = nearestUnmapped(survey);
-  if (!cell) {
+/**
+ * MIRA towards the nearest view left, nose first, and its photo once it is in the frame; once none is left, she
+ * hovers and gives the stick back.
+ */
+function shootViews(survey: Survey, seconds: number, speed: number): Survey {
+  const view = nearestLeft(survey.shots, survey);
+  if (!view) {
     return { ...survey, autopilot: null };
   }
-  const heading = turnTowards(survey, cell, seconds);
+  const altitude = cruise(survey, seconds);
+  if (isFramed(view, survey, altitude, AUTO_FRAMING)) {
+    return { ...survey, altitude, shots: withShot(survey.shots, view) };
+  }
+  const heading = turnTowards(survey, view, seconds);
   const distance = MIRA_PACE * speed * seconds;
   const place = inArea(survey.x + Math.cos(heading) * distance, survey.z + Math.sin(heading) * distance);
-  return { ...survey, ...place, heading, altitude: cruise(survey, seconds) };
+  return { ...survey, ...place, heading, altitude };
 }
 
 /** Straight to the centre of a zone or a site at full speed, turning to face it; once there, it hovers and gives the stick back. */
 function goTo(survey: Survey, zone: Cell, seconds: number, speed: number): Survey {
   const altitude = cruise(survey, seconds);
   const reach = speed * seconds;
-  const gap = Math.hypot(zone.x - survey.x, zone.z - survey.z);
-  if (gap <= reach) {
+  const left = gap(zone, survey);
+  if (left <= reach) {
     return { ...survey, x: zone.x, z: zone.z, altitude, idle: 0, autopilot: null };
   }
   const heading = turnTowards(survey, zone, seconds);
-  const x = survey.x + ((zone.x - survey.x) * reach) / gap;
-  const z = survey.z + ((zone.z - survey.z) * reach) / gap;
+  const x = survey.x + ((zone.x - survey.x) * reach) / left;
+  const z = survey.z + ((zone.z - survey.z) * reach) / left;
   return { ...survey, x, z, heading, altitude };
 }
 
@@ -239,8 +275,8 @@ function follow(survey: Survey, vehicle: Sighting | null, seconds: number, speed
   const stationX = vehicle.x - Math.cos(vehicle.heading) * FOLLOW_DISTANCE;
   const stationZ = vehicle.z - Math.sin(vehicle.heading) * FOLLOW_DISTANCE;
   const reach = FOLLOW_PACE * speed * seconds;
-  const gap = Math.hypot(stationX - survey.x, stationZ - survey.z);
-  const share = gap <= reach ? 1 : reach / gap;
+  const left = Math.hypot(stationX - survey.x, stationZ - survey.z);
+  const share = left <= reach ? 1 : reach / left;
   const place = inArea(survey.x + (stationX - survey.x) * share, survey.z + (stationZ - survey.z) * share);
   return { ...survey, ...place, heading: turnTowards(survey, vehicle, seconds), altitude: cruise(survey, seconds) };
 }
@@ -252,7 +288,7 @@ function pilot(survey: Survey, autopilot: Autopilot, seconds: number, flight: Fl
     case "follow":
       return follow(survey, flight.vehicle, seconds, flight.speed);
     default:
-      return mapCells(survey, seconds, flight.speed);
+      return shootViews(survey, seconds, flight.speed);
   }
 }
 
@@ -262,8 +298,7 @@ function fly(survey: Survey, seconds: number, flight: Flight): Survey {
   const idle = neutral ? survey.idle + seconds : 0;
   const autopilot = survey.autopilot ?? (neutral && idle >= flight.delay ? MIRA : null);
   const held = { ...survey, idle, autopilot };
-  const moved = autopilot ? pilot(held, autopilot, seconds, flight) : byHand(held, seconds, flight.speed);
-  return { ...moved, mapped: mapUnder(moved) };
+  return autopilot ? pilot(held, autopilot, seconds, flight) : byHand(held, seconds, flight.speed);
 }
 
 /** The machine the autopilot follows, as seen: none once it is docked, or when it is the survey drone itself. */
@@ -276,7 +311,7 @@ function followed(state: MissionState, survey: Survey, sight: Sight): Sighting |
 }
 
 /**
- * Flies the survey drone by real seconds and maps the cells it passes over, whoever flies it. Nothing moves while a
+ * Flies the survey drone by real seconds; the photos are the explorer's, or MIRA's when she flies. Nothing moves while a
  * crisis is open, once the mission is over, or without a survey drone; the speed follows the pace of the day's
  * work, and MIRA flies once the stick is left neutral, sooner when the explorer is not alert. `sight` tells where
  * the screens see the machines, for the autopilot to follow one. A flight is forgotten as soon as its drone lands,
@@ -319,12 +354,9 @@ export function surveyActivity(state: MissionState): string {
   if (drone.autopilot) {
     return drone.autopilot.mode === "mira" ? "MIRA AUX COMMANDES" : "AUTOPILOTE";
   }
-  const mapped = state.survey.mapped.length;
-  if (mapped === DUNE_CELLS.length) {
-    return "DUNE 7 CARTOGRAPHIEE";
+  const shots = state.survey.shots.length;
+  if (shots === CANYON_VIEWS.length) {
+    return "CANYON PHOTOGRAPHIE";
   }
-  if (inZone(ZONES.dune7, drone.x, drone.z)) {
-    return `CARTOGRAPHIE ${mapped} / ${DUNE_CELLS.length}`;
-  }
-  return "EN VOL VERS LA DUNE 7";
+  return viewInFrame(state) ? "VUE DANS LE CADRE" : `PHOTOS DU CANYON ${shots} / ${CANYON_VIEWS.length}`;
 }

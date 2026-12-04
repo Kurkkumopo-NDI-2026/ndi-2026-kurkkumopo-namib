@@ -1,0 +1,52 @@
+# Local services of MIRAGE. `docker compose up -d` starts the inference gateway
+# alone; `docker compose --profile backend up -d --build` adds the backend.
+# Provider keys are read from a `.env` beside this file (see .env.example), or
+# from another file: `docker compose --env-file <path> up -d`.
+services:
+  # Multi-provider inference gateway (github.com/axelfrache/ai-gateway), set as
+  # in Zukquote: it spreads the calls of MIRA over several free tiers and falls
+  # back to the next model when one is rate-limited. A backend run on the host
+  # points at http://localhost:8089/v1, model `ai-gateway:tools`.
+  #
+  # `latest` moves on every push to upstream's main branch: pull to update, and
+  # set AI_GATEWAY_IMAGE to a `sha-…` tag to hold a version.
+  ai-gateway:
+    image: ${AI_GATEWAY_IMAGE:-ghcr.io/axelfrache/ai-gateway:latest}
+    container_name: namib-ai-gateway
+    environment:
+      SERVER_ADDR: ":8080"
+      # A default rather than `:?`: a required variable would break `up` for
+      # anyone who never sets it. It only guards a port bound to this machine.
+      GATEWAY_API_KEYS: ${AI_GATEWAY_API_KEY:-namib-local-gateway}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GROQ_API_KEY: ${GROQ_API_KEY:-}
+      MISTRAL_API_KEY: ${MISTRAL_API_KEY:-}
+      OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
+      # Ordered for a chat on free tiers: fast, high-quota models first.
+      TOOL_MODEL_FALLBACKS: ${AI_GATEWAY_TOOL_MODELS:-gemini:gemini-3.5-flash-lite,groq:openai/gpt-oss-120b,gemini:gemini-3.1-flash-lite,groq:openai/gpt-oss-20b,gemini:gemini-3.5-flash,mistral:ministral-8b-latest,openrouter:openrouter/free,mistral:ministral-3b-latest}
+      # Free-tier Groq refuses a request over 8000 tokens: skipped rather than
+      # spent on a refusal.
+      MODEL_TOKEN_LIMITS: ${AI_GATEWAY_MODEL_TOKEN_LIMITS-groq:openai/gpt-oss-120b=8000,groq:openai/gpt-oss-20b=8000}
+      # The orders of MIRA are applied by the game; the gateway must not run
+      # tools of its own.
+      MCP_SERVERS: ""
+    ports:
+      # 8080 is the port of the backend on the host.
+      - "127.0.0.1:${AI_GATEWAY_PORT:-8089}:8080"
+    restart: unless-stopped
+
+  # The backend of MIRA and of the QG link, wired to the gateway above.
+  backend:
+    build: ./backend
+    container_name: namib-backend
+    environment:
+      ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-http://localhost:5173}
+      INFERENCE_URL: http://ai-gateway:8080/v1
+      INFERENCE_MODEL: ai-gateway:tools
+      INFERENCE_API_KEY: ${AI_GATEWAY_API_KEY:-namib-local-gateway}
+    ports:
+      - "127.0.0.1:${BACKEND_PORT:-8080}:8080"
+    depends_on:
+      - ai-gateway
+    profiles: ["backend"]
+    restart: unless-stopped

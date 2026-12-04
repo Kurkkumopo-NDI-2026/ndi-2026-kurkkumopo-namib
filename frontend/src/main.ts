@@ -29,6 +29,7 @@ import {
   endingTexts,
 } from "./view/ending";
 import type { FocusTarget } from "./view/focus";
+import { guideLines, objectiveGuide } from "./view/guide";
 import { HUD_FIELDS, hudReadouts } from "./view/hud";
 import {
   DAYLIGHT,
@@ -41,9 +42,11 @@ import {
   pressNightfall,
   runNightfall,
 } from "./view/nightfall";
-import { choiceOf, isPaused, letGo, PAUSE_START, type PauseChoice, pauseMenu, soundRow } from "./view/pause";
+import { choiceOf, isPaused, isStart, letGo, PAUSE_START, type PauseChoice, pauseMenu, soundRow } from "./view/pause";
 import {
   advance,
+  allows,
+  HELD_BACK,
   isRunning,
   nudge,
   openingLines,
@@ -51,6 +54,7 @@ import {
   type Progress,
   TUTORIAL_START,
   type TutorialSignal,
+  VISIT_MINUTES_PER_SECOND,
 } from "./view/tutorial";
 import { createViewer } from "./viewer";
 
@@ -76,6 +80,10 @@ const loaded = await Promise.all(
 const sound = createSound(browserContext, browserStore());
 /** Orders from the cockpit change the mission the next frame shows, and may complete a step of the tutorial. */
 const dispatch = (command: Command): void => {
+  if (!allows(tutorial, command)) {
+    heldBackUntil = playSeconds + HELD_BACK_SECONDS;
+    return;
+  }
   const before = mission;
   mission = applyCommand(mission, command);
   sound.order(command, before, mission);
@@ -117,11 +125,15 @@ const DEMO_SEED = 2019;
 let mission = startMission(DEMO_SEED);
 /** The game opens on the Minitel, where MIRA leads the tutorial. The mission waits for it to end. */
 let tutorial = TUTORIAL_START;
+/** Seconds the visor says that an order waits for the end of the visit, and until when it says so. */
+const HELD_BACK_SECONDS = 3;
+let heldBackUntil = -Infinity;
 /** What filled the view on the last frame, to tell the tutorial when it changes. */
 let focused: FocusTarget = "Screen_Minitel";
 /** Opens the tutorial on the Minitel, where MIRA starts it. */
 const openTutorial = (): void => {
   tutorial = TUTORIAL_START;
+  heldBackUntil = -Infinity;
   focused = "Screen_Minitel";
   viewer.focusOn("Screen_Minitel");
   say(openingLines(mission));
@@ -343,7 +355,9 @@ const readouts = HUD_FIELDS.map((field) => [field, document.querySelector(`[data
 const aim = document.querySelector('[data-hud="aim"]')!;
 const ending = document.querySelector<HTMLElement>("#ending")!;
 const nudgeLine = document.querySelector<HTMLElement>("#nudge")!;
+const guideBox = document.querySelector<HTMLElement>("#guide")!;
 const pauseBox = document.querySelector<HTMLElement>("#pause")!;
+const startBox = document.querySelector<HTMLElement>("#start")!;
 const pauseTitle = document.querySelector("[data-pause-title]")!;
 const soundLevel = document.querySelector("[data-sound-level]")!;
 const muteButton = document.querySelector('[data-sound="mute"]')!;
@@ -353,6 +367,7 @@ for (const button of document.querySelectorAll<HTMLButtonElement>("[data-sound]"
 /** Paints the menu as it stands, with only the entries it offers, and the level of the sound. */
 const showPause = (): void => {
   const menu = pauseMenu(pause, isRunning(tutorial));
+  put(startBox, "hidden", !isStart(pause));
   put(pauseBox, "hidden", !menu.shown);
   put(pauseTitle, "textContent", menu.title);
   const row = soundRow(sound.settings());
@@ -473,7 +488,8 @@ const frame = (milliseconds: number): void => {
   mission = runCountdown(mission, elapsed);
   // During the visit, the survey drone flies only while its feed is in view, so that the player sees his stick work.
   mission = flySurvey(mission, focused === "Screen_Drone" ? played : elapsed, viewer.sight);
-  mission = tick(mission, elapsed * MISSION_MINUTES_PER_SECOND);
+  // During the visit the clock runs like a real one, so that nothing happens to the camp while MIRA explains it.
+  mission = tick(mission, isRunning(tutorial) ? played * VISIT_MINUTES_PER_SECOND : elapsed * MISSION_MINUTES_PER_SECOND);
   // MIRA stays quiet while she leads the visit, and while the evening holds the game.
   remote.advise(isRunning(tutorial) || held ? [] : suggestions(mission));
   // A crisis open at dusk is answered first: its countdown runs, the clock already stopped.
@@ -508,7 +524,10 @@ const frame = (milliseconds: number): void => {
   for (const [field, element] of readouts) {
     put(element, "textContent", texts[field]);
   }
-  const waiting = nudge(tutorial);
+  // The objective of the day and its step to do now, kept quiet while MIRA leads the visit and once it is all over.
+  const guided = isRunning(tutorial) || isOver() ? "" : guideLines(objectiveGuide(mission)).join("\n");
+  put(guideBox, "textContent", guided);
+  const waiting = playSeconds < heldBackUntil && isRunning(tutorial) ? HELD_BACK : nudge(tutorial);
   put(nudgeLine, "textContent", waiting);
   put(nudgeLine, "hidden", waiting === "");
   showPause();

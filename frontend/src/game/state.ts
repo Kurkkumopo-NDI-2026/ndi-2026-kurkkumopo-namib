@@ -201,8 +201,8 @@ export interface VigilanceRecord {
 export type Stick = -1 | 0 | 1;
 
 /**
- * Who flies the survey drone in the explorer's place, and what for: MIRA mapping by herself once the stick was left
- * alone, mapping asked by the explorer, a trip to a zone, or station kept behind a machine out at work.
+ * Who flies the survey drone in the explorer's place, and what for: MIRA taking the photos by herself once the stick
+ * was left alone, the photos asked by the explorer, a trip to a zone, or station kept behind a machine out at work.
  */
 export type Autopilot =
   | { readonly mode: "mira" }
@@ -210,7 +210,7 @@ export type Autopilot =
   | { readonly mode: "goto"; readonly zone: Destination }
   | { readonly mode: "follow"; readonly machine: MachineId };
 
-/** The drone that maps Dune 7, as flown by the explorer or by the autopilot. */
+/** The drone that photographs the canyon, as flown by the explorer or by the autopilot, and what the QG made of it. */
 export interface Survey {
   /** Drone this flight belongs to, null when none flies. Another one starts from the helisurface. */
   readonly drone: MachineId | null;
@@ -227,8 +227,10 @@ export interface Survey {
   readonly climb: Stick;
   /** Real seconds the stick has been left neutral during this flight. */
   readonly idle: number;
-  /** Indices of the cells of Dune 7 mapped so far, in the order they were. */
-  readonly mapped: readonly number[];
+  /** Indices of the views of the canyon photographed so far, in the order they were. */
+  readonly shots: readonly number[];
+  /** Share of the analysis of the photos done by the QG, from 0 to 1: at 1, the map of the canyon is in. */
+  readonly analysis: number;
   /** Who flies in the explorer's place, null while the stick is his. */
   readonly autopilot: Autopilot | null;
 }
@@ -302,7 +304,7 @@ const MACHINES: Readonly<Record<MachineId, Machine>> = {
 };
 
 const OBJECTIVES: readonly Objective[] = [
-  { id: "survey", label: "Cartographier la dune 7 au drone", day: 1, done: false, progress: 0 },
+  { id: "survey", label: "Cartographier le canyon", day: 1, done: false, progress: 0 },
   { id: "panels", label: "Nettoyer les panneaux solaires", day: 2, done: false, progress: 0 },
   { id: "samples", label: "Rapporter les relevés de la mule", day: 3, done: false, progress: 0 },
   { id: "report", label: "Envoyer le rapport au QG", day: 4, done: false, progress: 0 },
@@ -345,7 +347,8 @@ export function startMission(seed: number): MissionState {
       strafe: 0,
       climb: 0,
       idle: 0,
-      mapped: [],
+      shots: [],
+      analysis: 0,
       autopilot: null,
     },
     exploration: startExploration(),

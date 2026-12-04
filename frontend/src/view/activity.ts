@@ -41,7 +41,7 @@ function atWork(mission: MissionState, id: MachineId): Activity {
     return muleAtWork(mission);
   }
   const survey = mission.objectives.some(({ id: objective, day, done }) => objective === "survey" && day === mission.day && !done);
-  return survey ? { short: "Cartographie", long: "CARTOGRAPHIE DE LA DUNE 7" } : { short: "En vol", long: "SURVOL DES DUNES" };
+  return survey ? { short: "Photos canyon", long: "PHOTOS DU CANYON" } : { short: "En vol", long: "SURVOL DES DUNES" };
 }
 
 function docked(mission: MissionState, id: MachineId): Activity {

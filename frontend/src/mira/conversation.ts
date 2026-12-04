@@ -38,6 +38,8 @@ export interface Conversation {
   readonly check: number | null;
   /** When MIRA asks the next vigilance question. */
   readonly nextCheck: number;
+  /** Lines the explorer scrolled back up to read again: 0 shows the last ones and the prompt. */
+  readonly scroll: number;
 }
 
 /** Splits a text into lines of the tube, at spaces, the next lines indented. */
@@ -82,12 +84,33 @@ function echo(lines: readonly Line[], text: string, now: number): Line[] {
 
 /** The conversation as the Minitel opens, its first lines typed out from the start. */
 export function startConversation(opening: readonly string[]): Conversation {
-  return { lines: say([], opening, 0), draft: "", topic: null, check: null, nextCheck: FIRST_CHECK };
+  return { lines: say([], opening, 0), draft: "", topic: null, check: null, nextCheck: FIRST_CHECK, scroll: 0 };
 }
 
-/** Keys the Minitel uses: printable characters, Backspace and Enter. */
+/** Lines each key scrolls the conversation by, up being back in time: a line with the arrows, a screen with the pages. */
+const SCROLL_KEYS: Readonly<Record<string, number>> = {
+  ArrowUp: 1,
+  ArrowDown: -1,
+  PageUp: ROWS - 1,
+  PageDown: 1 - ROWS,
+};
+/** What stands for the prompt while the explorer reads back. */
+export const HISTORY_LINE = "-- RELECTURE · FLECHE BAS : REVENIR --";
+
+/** Keys the Minitel uses: printable characters, Backspace, Enter, and the arrows and pages that scroll it. */
 export function isMinitelKey(key: string): boolean {
-  return key.length === 1 || key === "Backspace" || key === "Enter";
+  return key.length === 1 || key === "Backspace" || key === "Enter" || key in SCROLL_KEYS;
+}
+
+/** Lines written so far at a time. */
+function writtenAt(lines: readonly Line[], now: number): number {
+  return lines.filter((line) => line.from <= now).length;
+}
+
+/** Scrolls the conversation by some lines, no further back than its first line, no further down than its last. */
+function scrollBy(state: Conversation, step: number, now: number): Conversation {
+  const most = Math.max(0, writtenAt(state.lines, now) - ROWS);
+  return { ...state, scroll: Math.min(most, Math.max(0, state.scroll + step)) };
 }
 
 function withMira(sentences: readonly string[]): string[] {
@@ -106,7 +129,9 @@ export function tick(state: Conversation, now: number): Conversation {
 /** MIRA speaks unprompted, once done with what she was saying. Her next vigilance question waits for her to be done. */
 export function speak(state: Conversation, sentences: readonly string[], now: number): Conversation {
   const lines = say(state.lines, withMira(sentences), now);
-  return { ...state, lines, nextCheck: Math.max(state.nextCheck, quietFrom(lines) + FIRST_CHECK) };
+  // What he reads back stays under his eyes while she writes below.
+  const scroll = state.scroll > 0 ? state.scroll + lines.length - state.lines.length : 0;
+  return { ...state, lines, scroll, nextCheck: Math.max(state.nextCheck, quietFrom(lines) + FIRST_CHECK) };
 }
 
 /** MIRA stops short at a time: what she has not finished typing is dropped, what the explorer sent stays. */
@@ -136,6 +161,7 @@ function send(state: Conversation, now: number, mission: MissionState): Conversa
     topic: answer.topic,
     check: null,
     nextCheck: state.check === null ? state.nextCheck : now + CHECK_EVERY,
+    scroll: 0,
   };
 }
 
@@ -146,7 +172,7 @@ export function isOpenQuestion(state: Conversation): boolean {
 
 /** Sends the draft without answering it: whoever takes the question answers later, through `speak`. */
 export function handOver(state: Conversation, now: number): Conversation {
-  return { ...state, lines: echo(state.lines, state.draft.trim(), now), draft: "" };
+  return { ...state, lines: echo(state.lines, state.draft.trim(), now), draft: "", scroll: 0 };
 }
 
 /** A Minitel key pressed at a time, in seconds, with the mission as it stands. */
@@ -154,8 +180,11 @@ export function pressKey(state: Conversation, key: string, now: number, mission:
   if (key === "Enter") {
     return send(state, now, mission);
   }
+  if (key in SCROLL_KEYS) {
+    return scrollBy(state, SCROLL_KEYS[key], now);
+  }
   const draft = key === "Backspace" ? state.draft.slice(0, -1) : (state.draft + minitelText(key)).slice(0, MAX_DRAFT);
-  return { ...state, draft };
+  return { ...state, draft, scroll: 0 };
 }
 
 /** What can be heard of the tube at a time. */
@@ -187,11 +216,16 @@ export function typingOf(state: Conversation, now: number): Typing {
   };
 }
 
-/** The last lines typed so far, then the prompt with its blinking cursor. */
+/** The last lines typed so far, then the prompt with its blinking cursor; scrolled back, older lines and how to return. */
 export function screenLines(state: Conversation, now: number): string[] {
   const shown = state.lines
     .filter((line) => line.from <= now)
     .map((line) => line.text.slice(0, Math.floor((now - line.from) * CHARS_PER_SECOND)));
+  if (state.scroll > 0) {
+    // Counted from the last line queued, so that what he reads holds still while MIRA types below.
+    const end = Math.min(shown.length, Math.max(ROWS, state.lines.length - state.scroll));
+    return [...shown.slice(end - ROWS, end), HISTORY_LINE];
+  }
   const cursor = Math.floor(now * BLINKS_PER_SECOND) % 2 === 0 ? CURSOR : "";
   return [...shown.slice(-ROWS), PROMPT + state.draft + cursor];
 }

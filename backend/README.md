@@ -54,6 +54,30 @@ Voir [`.env.example`](.env.example). Aucune valeur secrète dans le dépôt.
 | `RUNS_PER_ADDRESS` | `30` | Missions terminées qu'une adresse IP peut enregistrer par heure. |
 | `CLIENT_ERRORS_PER_ADDRESS` | `60` | Erreurs du navigateur qu'une adresse IP peut signaler par heure. |
 
+## Passerelle d'inférence locale
+
+Le [`compose.yaml`](../compose.yaml) à la racine lance la même passerelle multi-fournisseurs
+que Zukquote ([ai-gateway](https://github.com/axelfrache/ai-gateway)) : elle répartit les
+appels de MIRA sur plusieurs offres gratuites et passe au modèle suivant quand l'un est limité.
+
+```sh
+cp .env.example .env                 # à la racine : au moins une clé de fournisseur
+docker compose up -d                 # passerelle seule, sur http://localhost:8089/v1
+docker compose --profile backend up -d --build   # passerelle et backend (port 8080)
+```
+
+Les clés peuvent aussi venir d'un autre fichier : `docker compose --env-file <chemin> up -d`.
+Pour un backend lancé à la main, `backend/.env` contient alors :
+
+```sh
+INFERENCE_URL=http://localhost:8089/v1
+INFERENCE_MODEL=ai-gateway:tools
+INFERENCE_API_KEY=namib-local-gateway
+```
+
+Le port 8089 est aussi celui de la passerelle de Zukquote : `AI_GATEWAY_PORT` le change pour
+faire tourner les deux.
+
 ## Contrat HTTP
 
 Toutes les routes sont sous `/api`, pour un seul préfixe à router derrière un proxy.

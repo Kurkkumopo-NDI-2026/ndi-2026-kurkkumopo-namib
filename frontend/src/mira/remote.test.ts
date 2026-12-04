@@ -105,18 +105,17 @@ describe("createRemote without a backend", () => {
 });
 
 describe("the link of the QG", () => {
-  it("opens once started, and tells the pairing code on the Minitel and in the menu", () => {
+  it("opens once started, and tells the pairing code in the menu, without a word on the Minitel", () => {
     const { remote, sockets, pair, game } = online();
     expect(remote.linkStatus()).toBe("Liaison QG : hors ligne");
     remote.start();
     remote.start();
     expect(sockets.map(({ url }) => url)).toEqual(["ws://backend:8080/api/link"]);
     pair();
-    expect(game.said).toEqual([["LIAISON QG : CODE K7QX2M", "DONNE CE CODE AU QG."]]);
     expect(remote.linkStatus()).toBe("Liaison QG : code K7QX2M");
     sockets[0].handlers.close();
     expect(remote.linkStatus()).toBe("Liaison QG : hors ligne");
-    expect(game.said).toHaveLength(1);
+    expect(game.said).toEqual([]);
   });
 
   it("answers a question on the link at once, even during the tutorial", () => {
@@ -130,7 +129,6 @@ describe("the link of the QG", () => {
     remote.hear("QG", true);
     expect(game.said).toEqual([
       ["LIAISON QG : HORS LIGNE."],
-      ["LIAISON QG : CODE K7QX2M", "DONNE CE CODE AU QG."],
       ["LIAISON QG : CODE K7QX2M", "DONNE CE CODE AU QG.", "LIAISON SATELLITE COUPEE : ANTENNE EN VEILLE."],
     ]);
   });
@@ -179,7 +177,7 @@ describe("the link of the QG", () => {
     expect(remote.press("Numpad2", true)).toBe(true);
     expect(game.dispatched).toEqual([{ type: "standby", device: "lab", standby: true }]);
     expect(remote.press("Digit2", true)).toBe(false);
-    expect(game.said).toHaveLength(1);
+    expect(game.said).toEqual([]);
   });
 
   it("projects the effect of the order shown again every few seconds, and none for an impossible one", () => {

@@ -1,5 +1,5 @@
 import { MACHINE_IDS, type MachineId, type MissionState, RAID_DAYS } from "../game/state";
-import { CELL_SIZE, DUNE_CELLS, surveyCells } from "../game/survey";
+import { canyonViews } from "../game/survey";
 import { type Zone, ZONES } from "../game/zones";
 import { CAMP_LAYOUT, type ModelName } from "../scene/assets";
 import { snakeAbout } from "../scene/campLook";
@@ -139,37 +139,37 @@ const GLYPH_NAMES: readonly (readonly [ModelName, string])[] = [
   ["helipad", "HELIPAD"],
 ];
 
-function zoneName(zone: Zone, state: MissionState): string {
-  const name = shout(zone.label);
-  if (zone.id !== "dune7") {
-    return name;
-  }
-  return `${name}  ${state.survey.mapped.length} / ${DUNE_CELLS.length}`;
-}
-
-function zoneLabel(zone: Zone, state: MissionState, at: Dot, r: number): Shape[] {
+function zoneLabel(zone: Zone, at: Dot, r: number): Shape[] {
   if (r < TINY_ZONE) {
     return [];
   }
   return r < SMALL_ZONE
-    ? [text(at[0], at[1] + r + 9, zoneName(zone, state), "dim", 11, "center")]
-    : [text(at[0], at[1] - r - 10, zoneName(zone, state), "ink", 16, "center")];
+    ? [text(at[0], at[1] + r + 9, shout(zone.label), "dim", 11, "center")]
+    : [text(at[0], at[1] - r - 10, shout(zone.label), "ink", 16, "center")];
 }
 
-function zoneShapes(state: MissionState, scale: MapScale): Shape[] {
+function zoneShapes(scale: MapScale): Shape[] {
   return Object.values(ZONES).flatMap((zone) => {
     const at = toMapAt(scale, zone.x, zone.z);
     const r = zone.radius * WINDOWS[scale].scale;
-    return [circle(at[0], at[1], r, "dim", false, true), ...zoneLabel(zone, state, at, r)];
+    return [circle(at[0], at[1], r, "dim", false, true), ...zoneLabel(zone, at, r)];
   });
 }
 
-function cellShapes(state: MissionState, scale: MapScale): Shape[] {
-  const side = Math.max(1, Math.round(CELL_SIZE * WINDOWS[scale].scale - 2));
-  return surveyCells(state).map((cell) => {
-    const [x, y] = toMapAt(scale, cell.x - CELL_SIZE / 2, cell.z - CELL_SIZE / 2);
-    return rect(x + 1, y + 1, side, side, "dim", cell.mapped);
-  });
+/** Side of the mark of a view of the canyon to photograph, in pixels. */
+const VIEW_MARK = 12;
+
+/** The views of the canyon the drone has yet to photograph: a square and the word, until the photo is taken. */
+function viewShapes(state: MissionState, scale: MapScale): Shape[] {
+  return canyonViews(state)
+    .filter(({ shot }) => !shot)
+    .flatMap((view) => {
+      const [x, y] = toMapAt(scale, view.x, view.z);
+      return [
+        rect(x - VIEW_MARK / 2, y - VIEW_MARK / 2, VIEW_MARK, VIEW_MARK, "ink", false),
+        text(x + VIEW_MARK, y, `PHOTO ${view.label}`, "ink", 12),
+      ];
+    });
 }
 
 function campShapes(): Shape[] {
@@ -274,8 +274,7 @@ const LEGEND_ROWS: readonly (readonly [(x: number, y: number) => Shape[], string
     ],
     "TRACE RECENTE",
   ],
-  [(x, y) => [rect(x - 6, y - 6, 12, 12, "dim", true)], "CASE CARTOGRAPHIEE"],
-  [(x, y) => [rect(x - 6, y - 6, 12, 12, "dim", false)], "CASE A CARTOGRAPHIER"],
+  [(x, y) => [rect(x - 6, y - 6, 12, 12, "ink", false)], "PHOTO A PRENDRE"],
   [(x, y) => [circle(x, y, 7, "dim", false, true)], "ZONE"],
   [(x, y) => [circle(x, y, 7, "warning", false)], "SITE DECOUVERT"],
   [(x, y) => [circle(x, y, 7, "danger", false), circle(x, y, 3, "danger", true)], "SERPENT"],
@@ -298,8 +297,8 @@ function legendShapes(): Shape[] {
 
 /**
  * Everything the map TV draws, back to front, for the mission as it stands, the last fixes of the machines and the
- * view picked: the relief, the territory not explored yet in the dark, the zones, the camp, the cells of Dune 7, the
- * sites discovered, the itinerary of the mule, the threats, the machines live or as last known, the scale, and the
+ * view picked: the relief, the territory not explored yet in the dark, the zones, the camp, the views of the canyon
+ * to photograph, the sites discovered, the itinerary of the mule, the threats, the machines live or as last known, the scale, and the
  * legend on the map of the camp or the sites and the expedition of the mule on the map of the territory.
  */
 export function mapShapes(state: MissionState, fixes: Fixes, view: MapView = CAMP_VIEW): Shape[] {
@@ -314,8 +313,8 @@ export function mapShapes(state: MissionState, fixes: Fixes, view: MapView = CAM
     { kind: "relief", scale, x: FRAME.left, y: FRAME.top, width: FRAME.width, height: FRAME.height, tone: "back" },
     ...fogShapes(state, scale),
     rect(FRAME.left, FRAME.top, FRAME.width, FRAME.height, "dim", false),
-    ...cellShapes(state, scale),
-    ...zoneShapes(state, scale),
+    ...zoneShapes(scale),
+    ...viewShapes(state, scale),
     ...(scale === "camp" ? campShapes() : []),
     ...siteShapes(state, view),
     ...routeShapes(state, view),

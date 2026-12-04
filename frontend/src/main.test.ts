@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { type MissionState, startMission } from "./game/state";
 import type { Suggestion } from "./mira/suggestions";
 import { MODEL_NAMES } from "./scene/assets";
-import { NUDGE, openingLines } from "./view/tutorial";
+import { HELD_BACK, NUDGE, openingLines } from "./view/tutorial";
 
 /** What MIRA says as the game opens. */
 const OPENING = openingLines(startMission(2019));
@@ -142,7 +142,7 @@ function fakePage() {
   const release = (code: string, key = "") => listeners.get("keyup")?.(event(0, 0, "", code, key));
   /** Leaves the first screen with its key, then forgets the keys pressed so far. */
   const start = () => {
-    press("Digit1", "1");
+    press("Enter", "Enter");
     preventDefault.mockClear();
   };
   /** Opens the pause menu on Escape, the way the browser lets the page see it when it holds no pointer. */
@@ -168,6 +168,7 @@ function fakePage() {
     return shows();
   };
   const menu = () => readouts.get("#pause");
+  const firstScreen = () => readouts.get("#start");
   const shownEntries = () => buttons.filter(({ hidden }) => !hidden).map(({ textContent }) => textContent);
   return {
     page,
@@ -190,6 +191,7 @@ function fakePage() {
     pause,
     skipTutorial,
     menu,
+    firstScreen,
     shownEntries,
   };
 }
@@ -222,9 +224,9 @@ it("loads every model and hands them to the viewer", async () => {
 });
 
 it("carries out the orders given from the cockpit on the mission", async () => {
-  const { frames, start } = fakePage();
+  const { frames, skipTutorial } = fakePage();
   await import("./main");
-  start();
+  skipTutorial();
 
   const dispatch = createViewer.mock.calls[0][3] as (command: unknown) => void;
   dispatch({ type: "standby", device: "lab", standby: true });
@@ -253,10 +255,10 @@ it("flies the survey drone on each frame, as the stick was set", async () => {
   const shown = () => viewer.render.mock.lastCall?.[1] as MissionState;
 
   const dispatch = createViewer.mock.calls[0][3] as (command: unknown) => void;
-  dispatch({ type: "steer", thrust: 1, strafe: 0, climb: 0, yaw: 0 });
   frames[0](2000);
   expect(shown().survey.drone).toBeNull();
   skipTutorial();
+  dispatch({ type: "steer", thrust: 1, strafe: 0, climb: 0, yaw: 0 });
   frames[1](4000);
   expect(shown().survey).toMatchObject({ drone: "drone1", strafe: 0, thrust: 1 });
   expect(Math.hypot(shown().survey.x - 14, shown().survey.z - 5)).toBeCloseTo(7);
@@ -289,16 +291,16 @@ it("caps the pixel ratio and fits the view to the window", async () => {
 });
 
 describe("the first screen", () => {
-  it("only offers to start, and holds the game until then", async () => {
-    const { frames, menu, shownEntries, press, fire } = fakePage();
+  it("is black with no menu, and holds the game until the start", async () => {
+    const { frames, menu, firstScreen, press, fire } = fakePage();
     await import("./main");
 
     frames[0](30000);
-    expect(menu()).toMatchObject({ hidden: false });
-    expect(shownEntries()).toEqual(["1 · Commencer"]);
+    expect(firstScreen()).toMatchObject({ hidden: false });
+    expect(menu()).toMatchObject({ hidden: true });
     expect(viewer.render).toHaveBeenLastCalledWith(0, expect.objectContaining({ minute: 300 }));
     press("Digit2", "2");
-    press("Space", " ");
+    press("Tab", "Tab");
     fire("pointermove", 10, 5, "touch");
     expect(viewer.type).not.toHaveBeenCalled();
     expect(viewer.leave).not.toHaveBeenCalled();
@@ -306,37 +308,39 @@ describe("the first screen", () => {
   });
 
   it("stays when the pointer is let go before the start", async () => {
-    const { frames, page, fire, menu } = fakePage();
+    const { frames, page, fire, firstScreen } = fakePage();
     await import("./main");
 
     page.pointerLockElement = null;
     fire("pointerlockchange");
     frames[0](1000);
-    expect(menu()).toMatchObject({ hidden: false });
+    expect(firstScreen()).toMatchObject({ hidden: false });
     expect(viewer.leave).not.toHaveBeenCalled();
   });
 
-  it("starts on 1, whatever the layout types, takes the pointer, and runs the scene from then on", async () => {
-    const { canvas, frames, menu, press, preventDefault } = fakePage();
+  it("starts on Enter or Space, takes the pointer, and runs the scene from then on", async () => {
+    const { canvas, frames, menu, firstScreen, press, preventDefault } = fakePage();
     await import("./main");
 
     frames[0](30000);
-    press("Digit1", "&");
+    press("Space", " ");
     expect(preventDefault).toHaveBeenCalledOnce();
     expect(canvas.requestPointerLock).toHaveBeenCalledOnce();
     frames[1](32000);
+    expect(firstScreen()).toMatchObject({ hidden: true });
     expect(menu()).toMatchObject({ hidden: true });
     expect(viewer.render).toHaveBeenLastCalledWith(2, expect.anything());
   });
 
   it("starts on a click on the scene, without opening what lies under the cursor", async () => {
-    const { canvas, fire, frames, menu } = fakePage();
+    const { canvas, fire, frames, menu, firstScreen } = fakePage();
     await import("./main");
 
     fire("click", 960, 180);
     expect(viewer.click).not.toHaveBeenCalled();
     expect(canvas.requestPointerLock).toHaveBeenCalledOnce();
     frames[0](1000);
+    expect(firstScreen()).toMatchObject({ hidden: true });
     expect(menu()).toMatchObject({ hidden: true });
   });
 });
@@ -527,7 +531,7 @@ describe("the pause menu", () => {
     press("Digit1", "1");
     viewer.render.mockReturnValueOnce({ ...seatedFrame, focused: "Screen_Minitel" });
     frames[2](2000);
-    expect(viewer.say).toHaveBeenLastCalledWith(expect.arrayContaining(["PUPITRE DESSOUS, CARTE A GAUCHE."]));
+    expect(viewer.say).toHaveBeenLastCalledWith(expect.arrayContaining(["LE PUPITRE DE COMMANDE EST DESSOUS."]));
   });
 
   it("restarts the raid and the visit from the start on 4, or on a click on its entry", async () => {
@@ -542,8 +546,10 @@ describe("the pause menu", () => {
     expect(viewer.focusOn).toHaveBeenLastCalledWith("Screen_Minitel");
     expect(viewer.say).toHaveBeenLastCalledWith(OPENING);
     expect(canvas.requestPointerLock).toHaveBeenCalledTimes(3);
+    // A minute of the visit again: the clock of the new raid runs at the pace of a real one.
     frames[1](160000);
-    expect(shown()).toMatchObject({ day: 1, minute: 300, vigilance: { idleSeconds: 0 } });
+    expect(shown()).toMatchObject({ day: 1, vigilance: { idleSeconds: 0 } });
+    expect(shown().minute).toBeCloseTo(301);
 
     pause();
     buttons[3].click();
@@ -570,7 +576,7 @@ describe("the pause menu", () => {
     expect(viewer.focusOn).toHaveBeenCalledOnce();
     expect(readouts.get("#nightfall")).toMatchObject({ hidden: false });
     expect(readouts.get('[data-nightfall="title"]')?.textContent).toBe(
-      "JOUR 1 / 4 · 05:00\nCARTOGRAPHIER LA DUNE 7 AU DRONE",
+      "JOUR 1 / 4 · 05:00\nCARTOGRAPHIER LE CANYON",
     );
 
     pause();
@@ -692,6 +698,24 @@ it("draws every frame and keeps the visor readouts up to date", async () => {
   expect(readouts.get('[data-hud="clock"]')?.textContent).toBe("08:20");
   expect(readouts.get('[data-hud="air"]')?.textContent).toMatch(/^\d+ °C$/);
   expect(frames).toHaveLength(2);
+});
+
+it("shows the objective of the day on the visor once the visit is over, with the step to do now", async () => {
+  const { frames, readouts, skipTutorial } = fakePage();
+  await import("./main");
+  skipTutorial();
+
+  frames[0](1000);
+  expect(readouts.get("#guide")?.textContent).toBe(
+    [
+      "Jour 1 · Cartographier le canyon",
+      "[X] 1. Lancer un drone",
+      " >  2. Photographier le canyon 0 / 3",
+      "       Écran drone : suis le repère PHOTO, touche P",
+      "[ ] 3. Le QG analyse les photos 0 %",
+      "[ ] 4. Envoyer la mule explorer le canyon",
+    ].join("\n"),
+  );
 });
 
 it("runs the mission clock: a day of watch in four and a half minutes, then stops at dusk", async () => {
@@ -816,6 +840,7 @@ describe("the end of the raid", () => {
 
     expect(playUntil(() => readouts.get("#ending")?.hidden === false)).toBe(true);
     expect(shown()).toMatchObject({ day: 1, outcome: "lost", lossReason: "heat" });
+    expect(readouts.get("#guide")?.textContent).toBe("");
     expect(readouts.get('[data-ending="title"]')?.textContent).toBe("Stéphane n'a pas tenu");
     expect(readouts.get('[data-ending="reason"]')?.textContent).toContain("Coup de chaleur");
     expect(readouts.get('[data-ending="recap"]')?.textContent).toBe("");
@@ -1005,15 +1030,33 @@ describe("the tutorial", () => {
     expect(viewer.say).toHaveBeenCalledExactlyOnceWith(OPENING);
   });
 
-  it("holds the mission clock, the countdowns and the idle time while it runs", async () => {
+  it("runs the mission clock at the pace of a real one while it runs, and holds the idle time", async () => {
     const { frames, start } = fakePage();
     await import("./main");
     start();
 
     frames[0](60000);
     expect(viewer.render).toHaveBeenLastCalledWith(60, expect.anything());
-    expect(shown()).toMatchObject({ day: 1, minute: 300, vigilance: { idleSeconds: 0 } });
+    expect(shown()).toMatchObject({ day: 1, vigilance: { idleSeconds: 0 } });
+    expect(shown().minute).toBeCloseTo(301);
+    frames[1](150000);
+    expect(shown().minute).toBeCloseTo(302.5);
+    expect(shown().vigilance.idleSeconds).toBe(0);
   });
+
+  /** Plays the visit up to its flying step, a frame a second from the start of the frames played; returns the next. */
+  const toFlying = (frames: ((milliseconds: number) => void)[], dispatch: (command: unknown) => void): number => {
+    for (const [index, focused] of [null, "Screen_Minitel", "Screen_Aux_2", null].entries()) {
+      viewing(focused);
+      frames[index](index * 1000);
+    }
+    dispatch({ type: "economy", on: true });
+    viewing("Screen_Alerts");
+    frames[4](4000);
+    viewing(null);
+    frames[5](5000);
+    return 6;
+  };
 
   it("flies the survey drone only while its feed is in view", async () => {
     const { frames, start } = fakePage();
@@ -1021,16 +1064,17 @@ describe("the tutorial", () => {
     start();
     const dispatch = createViewer.mock.calls[0][3] as (command: unknown) => void;
 
-    frames[0](1000);
+    const next = toFlying(frames, dispatch);
+    expect(viewer.say).toHaveBeenLastCalledWith(expect.arrayContaining(["OUVRE L'ECRAN DRONE, EN BAS AU MILIEU."]));
     expect(shown().survey.drone).toBeNull();
     viewing("Screen_Drone");
-    frames[1](2000);
+    frames[next](6000);
     dispatch({ type: "steer", thrust: 1, strafe: 0, climb: 0, yaw: 0 });
-    frames[2](3000);
+    frames[next + 1](7000);
     const { x, z } = shown().survey;
-    frames[3](4000);
+    frames[next + 2](8000);
     expect(shown().survey).toMatchObject({ drone: "drone1", x, z });
-    expect(shown().minute).toBe(300);
+    expect(shown().minute).toBeCloseTo(300 + 8 / 60);
   });
 
   it("is done by doing each step for real, then hands over the day and lets the mission run", async () => {
@@ -1044,19 +1088,20 @@ describe("the tutorial", () => {
       viewing(focused);
       frames[index](index * 1000);
     }
-    expect(viewer.say).toHaveBeenLastCalledWith(expect.arrayContaining(["PUPITRE : A GAUCHE DU MINITEL."]));
-    dispatch({ type: "standby", device: "droneCharger", standby: true });
+    expect(viewer.say).toHaveBeenLastCalledWith(expect.arrayContaining(["CLIQUE SON LEVIER ECO."]));
+    dispatch({ type: "economy", on: true });
     viewing("Screen_Alerts");
     frames[4](4000);
     dispatch({ type: "steer", thrust: 1, strafe: 0, climb: 0, yaw: 0 });
     viewing("Screen_Map");
     frames[5](5000);
     hear("ETAT");
-    expect(viewer.say).toHaveBeenLastCalledWith(expect.arrayContaining(["JOUR 1 : TIENS JUSQU'AU SOIR."]));
-    expect(shown()).toMatchObject({ minute: 300, devices: { droneCharger: { standby: true } } });
+    expect(viewer.say).toHaveBeenLastCalledWith(expect.arrayContaining(["LA VISITE EST FINIE. JOUR 1 : A TOI DE JOUER."]));
+    expect(shown()).toMatchObject({ modes: { economy: true } });
+    expect(shown().minute).toBeCloseTo(300 + 5 / 60);
 
     frames[6](15000);
-    expect(shown().minute).toBeGreaterThan(300);
+    expect(shown().minute).toBeGreaterThan(301);
     expect(shown().vigilance.idleSeconds).toBe(10);
   });
 
@@ -1074,7 +1119,49 @@ describe("the tutorial", () => {
     frames[2](27000);
     expect(line()).toMatchObject({ hidden: true, textContent: "" });
     expect(readouts.has("#tutorial")).toBe(false);
-    expect(readouts.has("#guide")).toBe(false);
+    expect(readouts.get("#guide")?.textContent).toBe("");
+  });
+
+  it("holds back an order the step does not ask for, and says so on the visor for 3 played seconds", async () => {
+    const { frames, readouts, start } = fakePage();
+    await import("./main");
+    start();
+    const dispatch = createViewer.mock.calls[0][3] as (command: unknown) => void;
+    const line = () => readouts.get("#nudge");
+
+    frames[0](1000);
+    const before = shown();
+    dispatch({ type: "standby", device: "lab", standby: true });
+    dispatch({ type: "steer", thrust: 1, strafe: 0, climb: 0, yaw: 0 });
+    frames[1](2000);
+    expect(shown()).toMatchObject({ devices: before.devices, survey: before.survey, modes: before.modes });
+    expect(line()).toMatchObject({ hidden: false, textContent: HELD_BACK });
+    frames[2](3900);
+    expect(line()).toMatchObject({ hidden: false, textContent: HELD_BACK });
+    frames[3](4100);
+    expect(line()).toMatchObject({ hidden: true, textContent: "" });
+  });
+
+  it("lets the answer to a crisis through, and every order once skipped, the visor then quiet", async () => {
+    const { frames, readouts, start, pause, press } = fakePage();
+    await import("./main");
+    start();
+    const dispatch = createViewer.mock.calls[0][3] as (command: unknown) => void;
+    const line = () => readouts.get("#nudge");
+
+    frames[0](1000);
+    dispatch({ type: "choose", crisis: 1, option: 0 });
+    frames[1](2000);
+    expect(line()).toMatchObject({ hidden: true, textContent: "" });
+    dispatch({ type: "standby", device: "lab", standby: true });
+    pause();
+    press("Digit2", "2");
+    frames[2](2500);
+    expect(line()).toMatchObject({ hidden: true, textContent: "" });
+    dispatch({ type: "standby", device: "lab", standby: true });
+    frames[3](3000);
+    expect(shown().devices.lab.standby).toBe(true);
+    expect(line()).toMatchObject({ hidden: true, textContent: "" });
   });
 
   it("is skipped from the pause menu, once, with the day handed over, and the game resumes", async () => {
@@ -1226,7 +1313,7 @@ describe("with a backend", () => {
 
     sockets[0].onmessage?.({ data: JSON.stringify({ type: "paired", code: "K7QX2M" }) });
     frames[1](1000);
-    expect(viewer.say).toHaveBeenLastCalledWith(["LIAISON QG : CODE K7QX2M", "DONNE CE CODE AU QG."]);
+    expect(viewer.say).not.toHaveBeenCalledWith(expect.arrayContaining(["DONNE CE CODE AU QG."]));
     expect(readouts.get("[data-link]")?.textContent).toBe("Liaison QG : code K7QX2M");
   });
 

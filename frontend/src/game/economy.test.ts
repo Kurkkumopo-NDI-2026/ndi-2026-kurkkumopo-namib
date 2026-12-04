@@ -41,6 +41,16 @@ describe("isNeeded", () => {
     expect(isNeeded({ ...start, forecasts: [forecast] }, "antenna")).toBe(true);
     expect(isNeeded({ ...start, storm: { day: 1, until: 900 } }, "antenna")).toBe(true);
   });
+
+  it("needs the antenna while the QG reads the photos of the canyon, not before nor after", () => {
+    const photos = (shots: readonly number[], analysis: number): MissionState => ({
+      ...start,
+      survey: { ...start.survey, shots, analysis },
+    });
+    expect(isNeeded(photos([0, 1], 0), "antenna")).toBe(false);
+    expect(isNeeded(photos([0, 1, 2], 0.5), "antenna")).toBe(true);
+    expect(isNeeded(photos([0, 1, 2], 1), "antenna")).toBe(false);
+  });
 });
 
 describe("the economy mode", () => {

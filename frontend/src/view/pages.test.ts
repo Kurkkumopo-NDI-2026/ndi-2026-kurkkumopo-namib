@@ -83,20 +83,23 @@ describe("checklistPage", () => {
     expect(read(page)).toEqual([
       "JOUR 1 / 4 · TIENS JUSQU'AU SOIR",
       "PAQUETAGE : CONTROLE AU LEVER DU JOUR",
-      "[ ] J1 CARTOGRAPHIER LA DUNE 7 AU DRONE",
+      "[ ] J1 CARTOGRAPHIER LE CANYON",
       "[ ] J2 NETTOYER LES PANNEAUX SOLAIRES",
       "[ ] J3 RAPPORTER LES RELEVES DE LA MULE",
       "[ ] J4 ENVOYER LE RAPPORT AU QG",
       explorationLabel(fresh),
       "",
       "OBJECTIF DU JOUR  0 %  [..............]",
-      "IL FAUT : PILOTER UN DRONE SUR LA DUNE 7",
-      "EN VOL VERS LA DUNE 7",
+      "ETAPE 2 / 4 : PHOTOGRAPHIER LE CANYON 0 / 3",
+      "ECRAN DRONE : SUIS LE REPERE PHOTO, TOUCHE P",
     ]);
   });
 
-  it("warns when no drone flies to map Dune 7", () => {
-    expect(read(checklistPage(withMachine(fresh, "drone1", { deployed: false }))).at(-1)).toBe("w:AU SOL");
+  it("asks to launch a drone when none flies for the map of the canyon", () => {
+    expect(read(checklistPage(withMachine(fresh, "drone1", { deployed: false }))).slice(-2)).toEqual([
+      "ETAPE 1 / 4 : LANCER UN DRONE",
+      "AU PUPITRE : CLIQUE LE LEVIER D'UN DRONE",
+    ]);
   });
 
   it("warns when nothing moves the objective of the day", () => {
@@ -114,7 +117,7 @@ describe("checklistPage", () => {
       index === 0 ? { ...objective, done: true, progress: 1 } : { ...objective, progress: 0.996 },
     );
     expect(read(checklistPage({ ...fresh, objectives })).slice(2, 4)).toEqual([
-      "[X] J1 CARTOGRAPHIER LA DUNE 7 AU DRONE",
+      "[X] J1 CARTOGRAPHIER LE CANYON",
       "[ ] J2 NETTOYER LES PANNEAUX SOLAIRES",
     ]);
     expect(read(checklistPage({ ...fresh, objectives })).at(-1)).toBe("OBJECTIF DU JOUR ATTEINT");

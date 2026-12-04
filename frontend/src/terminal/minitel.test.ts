@@ -40,6 +40,6 @@ describe("minitelPage", () => {
     const shown = canvas.plain().slice(box.y, box.y + box.height).map((line) => [...line].slice(box.x).join(""));
     expect(shown[1]).toContain("3615 MIRAGE");
     expect(shown[3]).toMatch(/> _?\s*┃$/);
-    expect(shown[4]).toContain("SOMMAIRE");
+    expect(shown[4]).toContain("MENU + ENTREE");
   });
 });

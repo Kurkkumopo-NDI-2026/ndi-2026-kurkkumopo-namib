@@ -5,27 +5,29 @@ import { type Autopilot, type MachineId, type MissionState, type Stick, startMis
 import {
   ALTITUDE,
   AUTOPILOT_DELAY,
+  CANYON_VIEWS,
+  canyonViews,
   CLIMB_RATE,
+  DRONE_SPEED,
   FOLLOW_DISTANCE,
   FOLLOW_PACE,
-  MAPPING_CEILING,
-  CELL_SIZE,
-  DRONE_SPEED,
-  DUNE_CELLS,
   flySurvey,
   LAUNCH,
+  MAPPING_CEILING,
   MIRA_PACE,
-  mappedShare,
-  SENSOR_RANGE,
+  nextView,
+  PHOTO_RANGE,
+  photoRange,
+  photograph,
   type Sight,
-  sensorRange,
+  shotShare,
   surveyActivity,
-  surveyCells,
   surveyDrone,
   TURN_RATE,
+  viewInFrame,
 } from "./survey";
 import { SITES } from "./sites";
-import { inZone, PLAY_AREA, ZONES } from "./zones";
+import { PLAY_AREA, ZONES } from "./zones";
 
 /** The explorer's stick: forward, right, up, and a turn of the heading. */
 const steer = (state: MissionState, thrust: Stick, strafe: Stick = 0, climb: Stick = 0, yaw = 0): MissionState =>
@@ -54,20 +56,47 @@ function wait(state: MissionState, seconds: number, sight?: Sight): MissionState
 
 const gap = (state: MissionState, x: number, z: number): number => Math.hypot(state.survey.x - x, state.survey.z - z);
 
-describe("DUNE_CELLS", () => {
-  it("cuts Dune 7 into a few dozen cells, all inside it", () => {
-    expect(DUNE_CELLS).toHaveLength(32);
-    for (const cell of DUNE_CELLS) {
-      expect(inZone(ZONES.dune7, cell.x, cell.z)).toBe(true);
-      expect(Math.abs(cell.x - ZONES.dune7.x) % CELL_SIZE).toBe(CELL_SIZE / 2);
+const [BELVEDERE, SEEP, MOUTH] = CANYON_VIEWS;
+
+/** The mission with drone 1 out some metres east of a view, at a height, and some views already photographed. */
+function besideView(
+  view: { x: number; z: number },
+  metres: number,
+  altitude: number = ALTITUDE.cruise,
+  shots: readonly number[] = [],
+): MissionState {
+  const state = flyingAt(view.x + metres, view.z, 0);
+  return { ...state, survey: { ...state.survey, altitude, shots } };
+}
+
+describe("CANYON_VIEWS", () => {
+  it("are the belvedere, the seep and the mouth of the canyon, at their sites", () => {
+    expect(CANYON_VIEWS.map(({ site, label }) => [site, label])).toEqual([
+      ["belvedere", "BELVEDERE"],
+      ["seep", "SOURCE"],
+      ["mouth", "EMBOUCHURE"],
+    ]);
+    for (const view of CANYON_VIEWS) {
+      expect(view).toMatchObject({ x: SITES[view.site].x, z: SITES[view.site].z });
     }
   });
 });
 
+describe("canyonViews and shotShare", () => {
+  it("tell which views are photographed, and their share", () => {
+    const shot = { ...startMission(1), survey: { ...startMission(1).survey, shots: [2] } };
+    expect(canyonViews(shot).map(({ shot: taken }) => taken)).toEqual([false, false, true]);
+    expect(canyonViews(shot)[2]).toMatchObject(MOUTH);
+    expect(shotShare(startMission(1))).toBe(0);
+    expect(shotShare(shot)).toBeCloseTo(1 / 3);
+  });
+});
+
 describe("surveyDrone", () => {
-  it("is drone 1 on the helisurface, facing Dune 7, when the raid starts", () => {
+  it("is drone 1 on the helisurface, facing the first view of the canyon, when the raid starts", () => {
     expect(surveyDrone(startMission(1))).toEqual({ machine: "drone1", ...LAUNCH, autopilot: null });
     expect(LAUNCH).toMatchObject({ x: ZONES.helisurface.x, z: ZONES.helisurface.z, altitude: ALTITUDE.cruise });
+    expect(LAUNCH.heading).toBeCloseTo(Math.atan2(BELVEDERE.z - LAUNCH.z, BELVEDERE.x - LAUNCH.x));
   });
 
   it("falls back on drone 2, then on none, as drone 1 is docked or broken", () => {
@@ -119,13 +148,60 @@ describe("engage", () => {
   });
 });
 
-describe("sensorRange", () => {
-  it("widens with the height up to a limit, and reads nothing above the mapping ceiling", () => {
-    expect(sensorRange(ALTITUDE.floor)).toBeCloseTo(1.125);
-    expect(sensorRange(ALTITUDE.cruise)).toBeCloseTo(4.5);
-    expect(sensorRange(MAPPING_CEILING)).toBe(SENSOR_RANGE);
-    expect(sensorRange(MAPPING_CEILING + 0.1)).toBe(0);
-    expect(sensorRange(ALTITUDE.ceiling)).toBe(0);
+describe("photoRange", () => {
+  it("shows the photo range up to the mapping ceiling, and nothing above it", () => {
+    expect(photoRange(ALTITUDE.floor)).toBe(PHOTO_RANGE);
+    expect(photoRange(MAPPING_CEILING)).toBe(PHOTO_RANGE);
+    expect(photoRange(MAPPING_CEILING + 0.1)).toBe(0);
+    expect(photoRange(ALTITUDE.ceiling)).toBe(0);
+  });
+});
+
+describe("nextView", () => {
+  it("is the nearest view left to the survey drone, or to the helisurface without one, and none once all are shot", () => {
+    expect(nextView(startMission(1))).toBe(BELVEDERE);
+    expect(nextView(besideView(MOUTH, 5))).toBe(MOUTH);
+    expect(nextView(besideView(MOUTH, 5, ALTITUDE.cruise, [2]))).toBe(SEEP);
+    expect(nextView(deploy(startMission(1), "drone1", false))).toBe(BELVEDERE);
+    expect(nextView(besideView(MOUTH, 5, ALTITUDE.cruise, [0, 1, 2]))).toBeNull();
+  });
+});
+
+describe("viewInFrame", () => {
+  it("is the view left within the photo range of the drone, low enough", () => {
+    expect(viewInFrame(besideView(SEEP, PHOTO_RANGE))).toBe(SEEP);
+    expect(viewInFrame(besideView(SEEP, 5, MAPPING_CEILING))).toBe(SEEP);
+    expect(viewInFrame(startMission(1))).toBeNull();
+    expect(viewInFrame(besideView(SEEP, PHOTO_RANGE + 0.1))).toBeNull();
+    expect(viewInFrame(besideView(SEEP, 5, MAPPING_CEILING + 1))).toBeNull();
+    expect(viewInFrame(besideView(SEEP, 5, ALTITUDE.cruise, [1]))).toBeNull();
+    expect(viewInFrame(deploy(besideView(SEEP, 5), "drone1", false))).toBeNull();
+  });
+});
+
+describe("photograph", () => {
+  it("keeps the photo of a view in the frame, once, as a command of the explorer", () => {
+    const shot = applyCommand(besideView(SEEP, 10), { type: "photo" });
+    expect(shot.survey.shots).toEqual([1]);
+    const again = photograph(shot);
+    expect(again).toBe(shot);
+    expect(photograph(besideView(MOUTH, 3, ALTITUDE.floor, [1])).survey.shots).toEqual([1, 2]);
+  });
+
+  it("loses a photo of nothing, taken too high, or without a drone", () => {
+    const far = besideView(SEEP, 20);
+    expect(photograph(far)).toBe(far);
+    const high = besideView(SEEP, 5, ALTITUDE.ceiling);
+    expect(photograph(high)).toBe(high);
+    const landed = deploy(besideView(SEEP, 5), "drone1", false);
+    expect(photograph(landed)).toBe(landed);
+  });
+
+  it("loses a photo taken above the ceiling even right over the view, by the explorer or by MIRA", () => {
+    const over = besideView(SEEP, 0, ALTITUDE.ceiling);
+    expect(photograph(over)).toBe(over);
+    const engaged = { ...over, survey: { ...over.survey, autopilot: { mode: "map" as const } } };
+    expect(flySurvey(engaged, 0.1).survey.shots).toEqual([]);
   });
 });
 
@@ -203,36 +279,14 @@ describe("flySurvey", () => {
     expect(handed.survey).toMatchObject({ drone: "drone2", x: LAUNCH.x, z: LAUNCH.z, autopilot: null });
   });
 
-  it("maps the cells the drone passes over, once, for good", () => {
-    const first = DUNE_CELLS[0];
-    const over = flySurvey(steer(flyingAt(first.x - 10, first.z, 0), 1), 10 / DRONE_SPEED);
-    expect(over.survey.mapped).toContain(0);
-    expect(surveyCells(over)[0]).toEqual({ ...first, mapped: true });
-    const again = flySurvey(steer(over, -1), 10 / DRONE_SPEED);
-    expect(again.survey.mapped.filter((index) => index === 0)).toHaveLength(1);
-    expect(surveyCells(again).filter(({ mapped }) => mapped).length).toBe(again.survey.mapped.length);
-    expect(mappedShare(again)).toBe(again.survey.mapped.length / DUNE_CELLS.length);
+  it("takes no photo by flying over a view with the stick", () => {
+    const start = steer(flyingAt(BELVEDERE.x - 10, BELVEDERE.z, 0), 1);
+    const over = flySurvey(start, 20 / DRONE_SPEED);
+    expect(over.survey.x).toBeCloseTo(BELVEDERE.x + 10);
+    expect(over.survey.shots).toEqual([]);
   });
 
-  it("skips no cell over a long frame", () => {
-    const row = DUNE_CELLS.filter(({ z }) => z === DUNE_CELLS[0].z);
-    const start = steer(flyingAt(row[0].x - 5, row[0].z, 0), 1);
-    const across = flySurvey(start, 40 / DRONE_SPEED);
-    expect(row.every((cell) => surveyCells(across).some((seen) => seen.x === cell.x && seen.mapped))).toBe(true);
-  });
-
-  it("maps a wider strip higher up, and nothing above the mapping ceiling", () => {
-    const row = DUNE_CELLS.filter(({ z }) => z === DUNE_CELLS[0].z);
-    const pass = (altitude: number) => {
-      const start = steer(flyingAt(row[0].x - 5, row[0].z + CELL_SIZE, 0), 1);
-      return flySurvey({ ...start, survey: { ...start.survey, altitude } }, 40 / DRONE_SPEED).survey.mapped.length;
-    };
-    expect(pass(ALTITUDE.cruise)).toBeGreaterThan(0);
-    expect(pass(MAPPING_CEILING)).toBeGreaterThan(pass(ALTITUDE.cruise));
-    expect(pass(MAPPING_CEILING + 1)).toBe(0);
-  });
-
-  it("lets MIRA fly towards the nearest cell left once the stick is neutral long enough", () => {
+  it("lets MIRA fly towards the nearest view left once the stick is neutral long enough", () => {
     const left = steer(flyingAt(LAUNCH.x, LAUNCH.z, Math.PI), 0);
     const waiting = wait(left, AUTOPILOT_DELAY.alert - 1);
     expect(waiting.survey).toMatchObject({ x: LAUNCH.x, autopilot: null });
@@ -240,7 +294,7 @@ describe("flySurvey", () => {
     expect(taken.survey.autopilot).toEqual({ mode: "mira" });
     const later = flySurvey(taken, 1);
     const flown = Math.hypot(later.survey.x - taken.survey.x, later.survey.z - taken.survey.z);
-    // Half the speed of the explorer, a little less in a straight line as she turns towards the cell.
+    // Slower than the explorer, a little less in a straight line as she turns towards the view.
     expect(flown).toBeLessThanOrEqual(DRONE_SPEED * MIRA_PACE);
     expect(flown).toBeGreaterThan(DRONE_SPEED * MIRA_PACE * 0.9);
     expect(steer(later, 0).survey.autopilot).toBeNull();
@@ -252,37 +306,35 @@ describe("flySurvey", () => {
     expect(left.survey.autopilot).toEqual({ mode: "mira" });
   });
 
-  it("maps the whole dune with MIRA alone, then hovers", () => {
+  it("photographs every view with MIRA alone, then hovers", () => {
     let state = startMission(1);
     for (let second = 0; second < 150; second += 1) {
       state = flySurvey(state, 1);
     }
-    expect(mappedShare(state)).toBe(1);
+    expect(shotShare(state)).toBe(1);
     expect(state.survey.autopilot).toBeNull();
     expect(flySurvey(state, 1).survey).toMatchObject({ x: state.survey.x, z: state.survey.z });
   });
 
-  it("maps the whole dune in one flight with mapping asked at once, before the battery calls the drone home", () => {
+  it("photographs every view in one flight with the photos asked at once, before the battery calls the drone home", () => {
     let state = engage(startMission(1), { mode: "map" });
     let seconds = 0;
-    while (mappedShare(state) < 1 && seconds < 200) {
+    while (shotShare(state) < 1 && seconds < 200) {
       state = flySurvey(state, 1);
       seconds += 1;
     }
-    expect(mappedShare(state)).toBe(1);
+    expect(state.survey.shots).toEqual([0, 1, 2]);
     // About two real minutes of battery: see the drain of the drones.
     expect(seconds).toBeLessThan(110);
   });
 
-  it("maps the cells it passes over whoever flies, even far from the cruise height when asked to map", () => {
-    const high = flyingAt(DUNE_CELLS[0].x, DUNE_CELLS[0].z, 0);
-    const asked = engage({ ...high, survey: { ...high.survey, altitude: ALTITUDE.ceiling } }, { mode: "map" });
+  it("takes the photo itself once the view is in the frame, coming down under the mapping ceiling first", () => {
+    const asked = engage(besideView(BELVEDERE, 5, ALTITUDE.ceiling), { mode: "map" });
     const first = flySurvey(asked, 1);
     expect(first.survey.altitude).toBeCloseTo(ALTITUDE.ceiling - CLIMB_RATE);
-    expect(first.survey.mapped).toEqual([]);
+    expect(first.survey.shots).toEqual([]);
     const lower = wait(first, 10);
-    expect(lower.survey.altitude).toBe(ALTITUDE.cruise);
-    expect(lower.survey.mapped.length).toBeGreaterThan(0);
+    expect(lower.survey.shots).toEqual([0]);
     expect(lower.survey.autopilot).toEqual({ mode: "map" });
   });
 });
@@ -368,12 +420,12 @@ describe("the autopilot", () => {
 describe("surveyActivity", () => {
   it("tells what the survey drone is doing", () => {
     expect(surveyActivity(deploy(startMission(1), "drone1", false))).toBe("AU SOL");
-    expect(surveyActivity(startMission(1))).toBe("EN VOL VERS LA DUNE 7");
-    const over = flyingAt(ZONES.dune7.x, ZONES.dune7.z, 0);
-    expect(surveyActivity({ ...over, survey: { ...over.survey, mapped: [1, 2] } })).toBe("CARTOGRAPHIE 2 / 32");
+    expect(surveyActivity(startMission(1))).toBe("PHOTOS DU CANYON 0 / 3");
+    expect(surveyActivity(besideView(BELVEDERE, 5, ALTITUDE.cruise, [2]))).toBe("VUE DANS LE CADRE");
+    expect(surveyActivity(besideView(BELVEDERE, 5, ALTITUDE.cruise, [0, 2]))).toBe("PHOTOS DU CANYON 2 / 3");
+    const over = besideView(BELVEDERE, 0);
     expect(surveyActivity({ ...over, survey: { ...over.survey, autopilot: { mode: "mira" } } })).toBe("MIRA AUX COMMANDES");
     expect(surveyActivity({ ...over, survey: { ...over.survey, autopilot: { mode: "map" } } })).toBe("AUTOPILOTE");
-    const all = DUNE_CELLS.map((_, index) => index);
-    expect(surveyActivity({ ...over, survey: { ...over.survey, mapped: all } })).toBe("DUNE 7 CARTOGRAPHIEE");
+    expect(surveyActivity(besideView(BELVEDERE, 5, ALTITUDE.cruise, [0, 1, 2]))).toBe("CANYON PHOTOGRAPHIE");
   });
 });

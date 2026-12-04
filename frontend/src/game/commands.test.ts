@@ -99,6 +99,13 @@ describe("applyCommand", () => {
     expect(applyCommand(idle, { type: "repair", machine: "scout" }).vigilance.idleSeconds).toBe(0);
   });
 
+  it("takes a photo from the survey drone, lost far from the canyon but still an order of the explorer", () => {
+    const idle = runVigilance(startMission(1), 120);
+    const shot = applyCommand(idle, { type: "photo" });
+    expect(shot.survey).toBe(idle.survey);
+    expect(shot.vigilance.idleSeconds).toBe(0);
+  });
+
   it("ignores orders once the mission is over", () => {
     const lost: MissionState = { ...startMission(1), outcome: "lost" };
     expect(applyCommand(lost, { type: "generator", on: true })).toBe(lost);

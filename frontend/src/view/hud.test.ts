@@ -37,6 +37,6 @@ describe("hudReadouts", () => {
   });
 
   it("captions the robot holograms with what they are doing", () => {
-    expect(hudReadouts(mission)).toMatchObject({ mule: "Au camp", scout: "Ronde", drone: "Cartographie" });
+    expect(hudReadouts(mission)).toMatchObject({ mule: "Au camp", scout: "Ronde", drone: "Photos canyon" });
   });
 });
