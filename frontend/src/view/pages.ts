@@ -270,7 +270,7 @@ const DECIDERS: Readonly<Record<DecidedBy, string>> = {
 /** Why the option was taken when Stéphane did not take it. */
 const UNANSWERED: Readonly<Record<DecidedBy, string>> = {
   explorer: "",
-  timeout: "Pas de réponse à temps : celle qui ne fait rien.",
+  timeout: "Pas de réponse : l'option par défaut.",
   mira: "Tu ne répondais plus : la plus sûre.",
 };
 

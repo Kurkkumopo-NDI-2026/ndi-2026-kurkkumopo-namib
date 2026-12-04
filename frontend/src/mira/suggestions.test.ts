@@ -62,6 +62,7 @@ describe("suggest", () => {
       "Je surveille. Jette un œil vers 10:00.",
     );
     expect(suggest(at(1, 18 * 60 + 30, docked))[0].hint).toBe("Rien de prévu avant ce soir.");
+    expect(suggest(at(1, 13 * 60 + 13, docked))[0].hint).toBe("Je surveille. Jette un œil vers 16:00.");
   });
 
   it("says an order called for twice once, as the most pressing", () => {

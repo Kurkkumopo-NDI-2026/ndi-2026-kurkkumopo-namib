@@ -644,7 +644,8 @@ function calm(state: MissionState): Suggestion {
   const out = MACHINE_IDS.filter((id) => state.machines[id].deployed).map((id) => MACHINE_NAMES[id]);
   const running = out.length > 0 ? `${out.join(", ")} dehors` : "toutes les machines au camp";
   const announced = state.forecasts.filter(({ day }) => day === state.day).map(({ minute }) => minute);
-  const next = Math.min(state.minute + LOOK_AGAIN, ...announced);
+  // On the hour, so that the line holds still while the minutes go by.
+  const next = Math.min(Math.ceil((state.minute + LOOK_AGAIN) / 60) * 60, ...announced);
   const look = next >= DUSK ? "Rien de prévu avant ce soir." : `Je surveille. Jette un œil vers ${formatClock(next)}.`;
   const text = `Objectif du jour atteint, rien d'urgent : ${running}.`;
   return advice(`calm-${state.day}-${Math.floor(state.minute / CALM_MINUTES)}`, "useful", text, look);

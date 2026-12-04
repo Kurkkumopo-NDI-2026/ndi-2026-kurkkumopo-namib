@@ -48,6 +48,8 @@ const HELP = [
 
 const UNKNOWN = ["JE N'AI PAS COMPRIS.", "ESSAIE : METEO, ETAT, ALERTES, ROBOTS."];
 
+const NO_CRISIS = ["AUCUNE CRISE N'ATTEND CE CHIFFRE."];
+
 const NO_ADVICE = ["JE NE T'AI ENCORE RIEN CONSEILLE.", "DEMANDE-MOI LA METEO OU TON ETAT."];
 
 /** Uppercase words without accents, as typed on the Minitel. */
@@ -98,11 +100,15 @@ export function nowLines(suggestions: readonly Suggestion[]): string[] {
   return [`MAINTENANT : ${top.text}`, ...(how ? [how] : [])].map(minitelText);
 }
 
+/** True when a message is a single digit, the way an option of a crisis is answered. */
+function isDigit(text: string): boolean {
+  return /^\d$/.test(text.trim());
+}
+
 /** The answer to the first open crisis a message gives when it is only the number of one of its options. */
 export function crisisAnswer(text: string, mission: MissionState): { crisis: number; option: number } | null {
   const crisis = mission.crises.at(0);
-  const typed = text.trim();
-  const option = /^\d$/.test(typed) ? Number(typed) - 1 : -1;
+  const option = isDigit(text) ? Number(text.trim()) - 1 : -1;
   return crisis && option >= 0 && option < crisis.options.length ? { crisis: crisis.id, option } : null;
 }
 
@@ -111,7 +117,7 @@ export function crisisAnswer(text: string, mission: MissionState): { crisis: num
  * she did not understand.
  */
 export function isFreeQuestion(input: string): boolean {
-  return intentOf(input) === null && !isWhatIf(input) && !/^\d$/.test(input.trim());
+  return intentOf(input) === null && !isWhatIf(input) && !isDigit(input);
 }
 
 /**
@@ -120,6 +126,9 @@ export function isFreeQuestion(input: string): boolean {
  */
 export function reply(input: string, context: MiraContext): MiraReply {
   const answer = crisisAnswer(input, context.mission);
+  if (isDigit(input) && !answer) {
+    return { lines: NO_CRISIS, topic: context.topic };
+  }
   if (answer) {
     const { label } = context.mission.crises[0].options[answer.option];
     return { lines: [minitelText(`Entendu : ${answer.option + 1}, ${label}.`)], topic: context.topic };
