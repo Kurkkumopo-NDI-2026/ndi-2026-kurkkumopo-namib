@@ -4,6 +4,7 @@ import { SCREEN_NAMES } from "./scene/screens";
 import { fakeModels } from "./scene/testModels";
 import { LOOK_LIMITS } from "./view/look";
 import { createViewer, type Renderer } from "./viewer";
+import { startMission } from "./game/state";
 
 interface Pass {
   readonly scene: Scene;
@@ -55,10 +56,12 @@ function setup() {
   return { ...fake, viewer };
 }
 
+const mission = startMission(1);
+
 describe("createViewer", () => {
   it("films the camp with the drone, then draws the cockpit, then the holograms on top", () => {
     const { viewer, passes, log } = setup();
-    viewer.render(1);
+    viewer.render(1, mission);
     expect(passes.map((pass) => pass.target)).toEqual(["target 768x576", "screen", "screen"]);
     expect(passes[1].viewport).toBe("0,0,1600,900");
     expect(passes[2].viewport).toBe("24,760,348,116");
@@ -68,15 +71,15 @@ describe("createViewer", () => {
 
   it("leaves the renderer ready for the next frame", () => {
     const { viewer, renderer, passes } = setup();
-    viewer.render(1);
-    viewer.render(2);
+    viewer.render(1, mission);
+    viewer.render(2, mission);
     expect(renderer.autoClear).toBe(true);
     expect(passes).toHaveLength(6);
   });
 
   it("puts a live picture on every monitor of the cockpit", () => {
     const { viewer, passes } = setup();
-    viewer.render(3);
+    viewer.render(3, mission);
     const room = passes[1].scene;
     for (const name of SCREEN_NAMES) {
       const glass = room.getObjectByName(name) as Mesh;
@@ -86,7 +89,7 @@ describe("createViewer", () => {
 
   it("shows the drone feed on the drone TV only", () => {
     const { viewer, passes } = setup();
-    viewer.render(0);
+    viewer.render(0, mission);
     const room = passes[1].scene;
     const picture = (name: string) => ((room.getObjectByName(name) as Mesh).material as ShaderMaterial).uniforms.uMap.value;
     expect(picture("Screen_Drone").isRenderTargetTexture).toBe(true);
@@ -95,7 +98,7 @@ describe("createViewer", () => {
 
   it("sits the player at the seat, facing the monitor wall", () => {
     const { viewer, passes } = setup();
-    viewer.render(0);
+    viewer.render(0, mission);
     const eye = passes[1].camera as PerspectiveCamera;
     expect(eye.position.toArray()).toEqual([0, 1.25, 0]);
     expect(eye.rotation.y).toBe(0);
@@ -106,7 +109,7 @@ describe("createViewer", () => {
     const { viewer, passes } = setup();
     viewer.look(-200, 0);
     viewer.look(-100000, 100000);
-    viewer.render(0);
+    viewer.render(0, mission);
     const eye = passes[1].camera as PerspectiveCamera;
     expect(eye.rotation.y).toBe(LOOK_LIMITS.yaw);
     expect(eye.rotation.x).toBeCloseTo(0.1 - LOOK_LIMITS.pitch);
@@ -116,7 +119,7 @@ describe("createViewer", () => {
   it("resizes the picture with the window", () => {
     const { viewer, log, passes } = setup();
     viewer.resize(800, 800);
-    viewer.render(0);
+    viewer.render(0, mission);
     expect(log).toContain("size 800x800");
     expect((passes[1].camera as PerspectiveCamera).aspect).toBe(1);
     expect(passes[2].viewport).toBe("24,660,348,116");
@@ -131,31 +134,31 @@ describe("focusing a monitor", () => {
 
   it("tells which monitor is under the centre of the view", () => {
     const { viewer } = setup();
-    expect(viewer.render(0).aimed).toBe("Screen_Drone");
+    expect(viewer.render(0, mission).aimed).toBe("Screen_Drone");
     viewer.look(0, -100000);
-    expect(viewer.render(1).aimed).toBeNull();
+    expect(viewer.render(1, mission).aimed).toBeNull();
   });
 
   it("opens the clicked monitor behind a burst of glitch", () => {
     const { viewer, passes } = setup();
-    viewer.render(10);
+    viewer.render(10, mission);
     viewer.click(0, 0);
-    expect(viewer.render(10.06)).toMatchObject({ focused: null, aimed: null });
-    expect(viewer.render(10.06).glitch).toBeCloseTo(0.5);
-    expect(viewer.render(10.13)).toMatchObject({ focused: "Screen_Drone", aimed: null });
-    expect(viewer.render(10.13).glitch).toBeGreaterThan(0.95);
-    expect(viewer.render(12)).toEqual({ glitch: 0, focused: "Screen_Drone", aimed: null });
+    expect(viewer.render(10.06, mission)).toMatchObject({ focused: null, aimed: null });
+    expect(viewer.render(10.06, mission).glitch).toBeCloseTo(0.5);
+    expect(viewer.render(10.13, mission)).toMatchObject({ focused: "Screen_Drone", aimed: null });
+    expect(viewer.render(10.13, mission).glitch).toBeGreaterThan(0.95);
+    expect(viewer.render(12, mission)).toEqual({ glitch: 0, focused: "Screen_Drone", aimed: null });
     passes.length = 0;
-    viewer.render(12);
+    viewer.render(12, mission);
     expect(passes.map((pass) => pass.target)).toEqual(["target 768x576", "screen"]);
   });
 
   it("draws the cockpit off screen and tears it apart while the view changes", () => {
     const { viewer, passes } = setup();
-    viewer.render(10);
+    viewer.render(10, mission);
     viewer.click(0, 0);
     passes.length = 0;
-    viewer.render(10.06);
+    viewer.render(10.06, mission);
     expect(passes.map((pass) => pass.target)).toEqual(["target 768x576", "target 1600x900", "screen"]);
     const tear = passes[2].scene.children[0] as Mesh;
     const { uAmount, uPicture, uTime } = (tear.material as ShaderMaterial).uniforms;
@@ -166,19 +169,19 @@ describe("focusing a monitor", () => {
 
   it("drops the holograms while the picture is broken", () => {
     const { viewer, passes } = setup();
-    viewer.render(10);
+    viewer.render(10, mission);
     viewer.click(-0.9, -0.9);
     viewer.click(0, 0);
     passes.length = 0;
-    viewer.render(10.2);
+    viewer.render(10.2, mission);
     expect(passes.every((pass) => pass.autoClear)).toBe(true);
   });
 
   it("fills the view with the monitor, seen straight on", () => {
     const { viewer, passes } = setup();
-    viewer.render(0);
+    viewer.render(0, mission);
     viewer.click(0, 0);
-    viewer.render(5);
+    viewer.render(5, mission);
     const eye = eyeOf(passes);
     expect(eye.position.x).toBeCloseTo(0);
     expect(eye.position.y).toBeCloseTo(1.25);
@@ -188,66 +191,66 @@ describe("focusing a monitor", () => {
 
   it("opens the monitor under the pointer when the click is off centre", () => {
     const { viewer } = setup();
-    viewer.render(0);
+    viewer.render(0, mission);
     viewer.click(0.92, 0);
-    expect(viewer.render(5).focused).toBe("Screen_Minitel");
+    expect(viewer.render(5, mission).focused).toBe("Screen_Minitel");
   });
 
   it("does nothing when the click misses every monitor", () => {
     const { viewer } = setup();
-    viewer.render(0);
+    viewer.render(0, mission);
     viewer.click(-0.9, -0.9);
-    expect(viewer.render(5)).toEqual({ glitch: 0, focused: null, aimed: "Screen_Drone" });
+    expect(viewer.render(5, mission)).toEqual({ glitch: 0, focused: null, aimed: "Screen_Drone" });
   });
 
   it("keeps the head still while a monitor fills the view", () => {
     const { viewer, passes } = setup();
-    viewer.render(0);
+    viewer.render(0, mission);
     viewer.click(0, 0);
     viewer.look(-500, 0);
-    viewer.render(5);
+    viewer.render(5, mission);
     viewer.leave();
-    viewer.render(10);
+    viewer.render(10, mission);
     expect(eyeOf(passes).rotation.y).toBe(0);
   });
 
   it("goes back to the seat on the next click, through the glitch again", () => {
     const { viewer, passes } = setup();
-    viewer.render(0);
+    viewer.render(0, mission);
     viewer.click(0, 0);
-    viewer.render(5);
+    viewer.render(5, mission);
     viewer.click(0, 0);
-    expect(viewer.render(5.05).focused).toBe("Screen_Drone");
-    expect(viewer.render(7)).toEqual({ glitch: 0, focused: null, aimed: "Screen_Drone" });
+    expect(viewer.render(5.05, mission).focused).toBe("Screen_Drone");
+    expect(viewer.render(7, mission)).toEqual({ glitch: 0, focused: null, aimed: "Screen_Drone" });
     expect(eyeOf(passes).position.toArray()).toEqual([0, 1.25, 0]);
     expect(passes.slice(-3).map((pass) => pass.autoClear)).toEqual([true, true, false]);
   });
 
   it("goes back to the seat when asked to leave", () => {
     const { viewer } = setup();
-    viewer.render(0);
+    viewer.render(0, mission);
     viewer.click(0, 0);
-    viewer.render(5);
+    viewer.render(5, mission);
     viewer.leave();
-    expect(viewer.render(7).focused).toBeNull();
+    expect(viewer.render(7, mission).focused).toBeNull();
   });
 
   it("takes no key while seated or on another monitor than the Minitel", () => {
     const { viewer } = setup();
-    viewer.render(0);
+    viewer.render(0, mission);
     expect(viewer.type("a")).toBe(false);
     viewer.click(0, 0);
-    viewer.render(5);
+    viewer.render(5, mission);
     expect(viewer.type("a")).toBe(false);
   });
 
   it("ignores clicks while the picture is broken", () => {
     const { viewer } = setup();
-    viewer.render(0);
+    viewer.render(0, mission);
     viewer.click(0, 0);
-    viewer.render(0.2);
+    viewer.render(0.2, mission);
     viewer.click(0, 0);
-    expect(viewer.render(5).focused).toBe("Screen_Drone");
+    expect(viewer.render(5, mission).focused).toBe("Screen_Drone");
   });
 });
 
@@ -258,33 +261,33 @@ describe("typing on the Minitel", () => {
     const canvas = () => ({ getContext: () => pen }) as unknown as HTMLCanvasElement;
     const viewer = createViewer(wall(), fakeRenderer().renderer, canvas);
     viewer.resize(1600, 900);
-    viewer.render(0);
+    viewer.render(0, mission);
     viewer.click(0.92, 0);
     return { viewer, texts };
   }
 
   it("waits for the Minitel to fill the view", () => {
     const { viewer } = setupMinitel();
-    viewer.render(0.1);
+    viewer.render(0.1, mission);
     expect(viewer.type("a")).toBe(false);
   });
 
   it("writes the typed keys on its tube, and leaves the other keys alone", () => {
     const { viewer, texts } = setupMinitel();
-    viewer.render(5);
+    viewer.render(5, mission);
     expect(viewer.type("a")).toBe(true);
     expect(viewer.type(" ")).toBe(true);
     expect(viewer.type("Tab")).toBe(false);
-    viewer.render(5);
+    viewer.render(5, mission);
     expect(texts.at(-2)).toBe("> A _");
   });
 
   it("keeps talking while the player is elsewhere", () => {
     const { viewer, texts } = setupMinitel();
-    viewer.render(5);
+    viewer.render(5, mission);
     viewer.leave();
-    viewer.render(50);
-    viewer.render(52);
+    viewer.render(50, mission);
+    viewer.render(52, mission);
     expect(texts.join(" ")).toContain("TOUJOURS LA ?");
     expect(viewer.type("a")).toBe(false);
   });

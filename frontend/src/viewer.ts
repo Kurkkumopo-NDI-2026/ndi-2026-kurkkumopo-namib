@@ -7,6 +7,7 @@ import {
   Vector2,
   WebGLRenderTarget,
 } from "three";
+import { DAY_START, type MissionState } from "./game/state";
 import { buildCockpitScene, facingPose, findScreen, fitScreens, mountDevices, seatPosition } from "./scene/cockpit";
 import { createCrtMaterial, DRONE_FEED, TOOL_SCREEN, updateCrt } from "./scene/crt";
 import { flyDrone } from "./scene/drone";
@@ -53,8 +54,8 @@ export interface Frame {
 }
 
 export interface Viewer {
-  /** Draws one frame at a time since start, in seconds. */
-  render(seconds: number): Frame;
+  /** Draws one frame at a time since start, in seconds, of the mission as it stands. */
+  render(seconds: number, mission: MissionState): Frame;
   /** Turns the head by a pointer movement, in pixels. Ignored while a monitor fills the view. */
   look(dx: number, dy: number): void;
   resize(width: number, height: number): void;
@@ -105,6 +106,7 @@ export function createViewer(models: Models, renderer: Renderer, makeCanvas: () 
   let look: Look = { yaw: 0, pitch: 0 };
   let focus: FocusState = SEATED;
   let now = 0;
+  let minute = DAY_START;
   let width = 1;
   let height = 1;
 
@@ -144,7 +146,7 @@ export function createViewer(models: Models, renderer: Renderer, makeCanvas: () 
       focus = moveFocus(focus, null, now);
     },
     type(key) {
-      return focus.to === "Screen_Minitel" && isSettled(focus, now) && minitel.press(key, now);
+      return focus.to === "Screen_Minitel" && isSettled(focus, now) && minitel.press(key, now, minute);
     },
     resize(newWidth, newHeight) {
       width = newWidth;
@@ -154,8 +156,9 @@ export function createViewer(models: Models, renderer: Renderer, makeCanvas: () 
       eye.aspect = width / height;
       eye.updateProjectionMatrix();
     },
-    render(seconds) {
+    render(seconds, mission) {
       now = seconds;
+      minute = mission.minute;
       const focused = shownTarget(focus, now);
       placeEye(focused);
       const seated = focused === null && isSettled(focus, now);

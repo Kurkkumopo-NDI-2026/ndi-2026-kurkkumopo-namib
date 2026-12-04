@@ -1,0 +1,35 @@
+import type { DeviceId, MachineId, MissionState } from "./state";
+
+/** An order given from the cockpit, by the player or by MIRA. */
+export type Command =
+  | { readonly type: "standby"; readonly device: DeviceId; readonly standby: boolean }
+  | { readonly type: "foldPanels"; readonly folded: boolean }
+  | { readonly type: "brakeTurbines"; readonly braked: boolean }
+  | { readonly type: "generator"; readonly on: boolean }
+  | { readonly type: "deploy"; readonly machine: MachineId; readonly deployed: boolean }
+  | { readonly type: "choose"; readonly crisis: number; readonly option: number };
+
+/** The mission once an order is carried out. Orders are ignored once the mission is over. */
+export function applyCommand(state: MissionState, command: Command): MissionState {
+  if (state.outcome !== "running") {
+    return state;
+  }
+  switch (command.type) {
+    case "standby": {
+      const device = { ...state.devices[command.device], standby: command.standby };
+      return { ...state, devices: { ...state.devices, [command.device]: device } };
+    }
+    case "foldPanels":
+      return { ...state, camp: { ...state.camp, panelsFolded: command.folded } };
+    case "brakeTurbines":
+      return { ...state, camp: { ...state.camp, turbinesBraked: command.braked } };
+    case "generator":
+      return { ...state, camp: { ...state.camp, generatorOn: command.on } };
+    case "deploy": {
+      const machine = { ...state.machines[command.machine], deployed: command.deployed };
+      return { ...state, machines: { ...state.machines, [command.machine]: machine } };
+    }
+    case "choose":
+      return { ...state, crises: state.crises.filter((crisis) => crisis.id !== command.crisis) };
+  }
+}

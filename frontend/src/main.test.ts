@@ -19,7 +19,7 @@ type Listener = (event: FakeEvent) => void;
 
 const seatedFrame = { glitch: 0, focused: null as string | null, aimed: null as string | null };
 const viewer = {
-  render: vi.fn((_seconds: number) => seatedFrame),
+  render: vi.fn((_seconds: number, _mission: { day: number; minute: number }) => seatedFrame),
   look: vi.fn(),
   resize: vi.fn(),
   click: vi.fn(),
@@ -288,8 +288,22 @@ it("draws every frame and keeps the visor readouts up to date", async () => {
 
   expect(frames).toHaveLength(1);
   frames[0](60000);
-  expect(viewer.render).toHaveBeenCalledWith(60);
-  expect(readouts.get('[data-hud="clock"]')?.textContent).toBe("05:30");
+  expect(viewer.render).toHaveBeenCalledWith(60, expect.objectContaining({ day: 1, minute: 500 }));
+  expect(readouts.get('[data-hud="day"]')?.textContent).toBe("Jour 1 / 4 · Désert du Namib");
+  expect(readouts.get('[data-hud="clock"]')?.textContent).toBe("08:20");
   expect(readouts.get('[data-hud="air"]')?.textContent).toMatch(/^\d+ °C$/);
   expect(frames).toHaveLength(2);
+});
+
+it("runs the mission clock: a day of watch in four and a half minutes, then the next dawn", async () => {
+  const { frames, readouts } = fakePage();
+  await import("./main");
+
+  frames[0](135000);
+  expect(readouts.get('[data-hud="clock"]')?.textContent).toBe("12:30");
+  expect(viewer.render).toHaveBeenLastCalledWith(135, expect.objectContaining({ day: 1, minute: 750 }));
+
+  frames[1](270000);
+  expect(readouts.get('[data-hud="day"]')?.textContent).toBe("Jour 2 / 4 · Désert du Namib");
+  expect(readouts.get('[data-hud="clock"]')?.textContent).toBe("05:00");
 });
