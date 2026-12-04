@@ -1,9 +1,8 @@
-import { score } from "../game/mission";
 import { type LossReason, type MissionState, RAID_DAYS } from "../game/state";
 import { SITE_IDS } from "../game/sites";
 import { territoryShare } from "../game/territory";
 
-export const ENDING_FIELDS = ["title", "reason", "objectives", "exploration", "score"] as const;
+export const ENDING_FIELDS = ["title", "reason", "objectives", "exploration"] as const;
 export type EndingField = (typeof ENDING_FIELDS)[number];
 
 const LOSS_REASONS: Readonly<Record<LossReason, string>> = {
@@ -22,7 +21,7 @@ function reasonOf(mission: MissionState): string {
 /** Text of the end screen, all empty while the mission runs. */
 export function endingTexts(mission: MissionState): Readonly<Record<EndingField, string>> {
   if (mission.outcome === "running") {
-    return { title: "", reason: "", objectives: "", exploration: "", score: "" };
+    return { title: "", reason: "", objectives: "", exploration: "" };
   }
   const done = mission.objectives.filter((objective) => objective.done).length;
   return {
@@ -30,6 +29,5 @@ export function endingTexts(mission: MissionState): Readonly<Record<EndingField,
     reason: reasonOf(mission),
     objectives: `Objectifs remplis : ${done} / ${mission.objectives.length}`,
     exploration: `Exploration : ${mission.exploration.found.length} / ${SITE_IDS.length} sites, ${Math.floor(territoryShare(mission) * 100)} % du territoire`,
-    score: `Score ${score(mission)}`,
   };
 }

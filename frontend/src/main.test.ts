@@ -653,7 +653,7 @@ it("runs the mission clock: a day of watch in four and a half minutes, then the 
   expect(readouts.get('[data-hud="clock"]')?.textContent).toBe("05:00");
 });
 
-it("shows the end screen with the outcome and the score once the mission is over", async () => {
+it("shows the end screen with the outcome once the mission is over", async () => {
   const { frames, readouts, skipTutorial } = fakePage();
   await import("./main");
   skipTutorial();
@@ -666,7 +666,6 @@ it("shows the end screen with the outcome and the score once the mission is over
   }
   expect(readouts.get("#ending")).toMatchObject({ hidden: false });
   expect(readouts.get('[data-ending="title"]')?.textContent).toBe("Mission accomplie");
-  expect(readouts.get('[data-ending="score"]')?.textContent).toMatch(/^Score \d+$/);
 });
 
 it("records the finished mission and shows the record of the camp", async () => {
@@ -674,7 +673,7 @@ it("records the finished mission and shows the record of the camp", async () => 
   const fetch = vi.fn(async (url: string) => ({
     status: 201,
     ok: true,
-    json: async () => (url.endsWith("/best") ? { runs: [{ score: 1800 }] } : { id: 1 }),
+    json: async () => (url.endsWith("/best") ? { runs: [{ score: 4 }] } : { id: 1 }),
   }));
   vi.stubGlobal("fetch", fetch);
   await import("./main");
@@ -689,7 +688,7 @@ it("records the finished mission and shows the record of the camp", async () => 
 
   expect(fetch).toHaveBeenCalledWith("/api/runs", expect.objectContaining({ method: "POST" }));
   expect(fetch.mock.calls.filter(([url]) => url === "/api/runs")).toHaveLength(1);
-  expect(readouts.get("[data-run-record]")?.textContent).toBe("Record du camp : 1800");
+  expect(readouts.get("[data-run-record]")?.textContent).toBe("Record du camp : 4 / 4 jours tenus");
 });
 
 it("reports the errors of the page to the backend", async () => {

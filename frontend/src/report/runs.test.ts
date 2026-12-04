@@ -1,5 +1,4 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { score } from "../game/mission";
 import { type MissionState, startMission } from "../game/state";
 import { bestLine, browserGet, createRunRecorder, runOf } from "./runs";
 
@@ -26,19 +25,19 @@ describe("runOf", () => {
   it("sums up a finished mission", () => {
     expect(runOf(won)).toEqual({
       outcome: "won",
-      score: score(won),
+      score: 4,
       day: 4,
       objectivesDone: running.objectives.length - 1,
       objectivesTotal: running.objectives.length,
       lossReason: null,
     });
-    expect(runOf(lost)).toMatchObject({ outcome: "lost", day: 2, lossReason: "heat", objectivesDone: 0 });
+    expect(runOf(lost)).toMatchObject({ outcome: "lost", score: 1, day: 2, lossReason: "heat", objectivesDone: 0 });
   });
 });
 
 describe("bestLine", () => {
-  it("shows the best score of the camp", () => {
-    expect(bestLine({ runs: [{ score: 1800 }, { score: 400 }] })).toBe("Record du camp : 1800");
+  it("shows the most days the camp held", () => {
+    expect(bestLine({ runs: [{ score: 3 }, { score: 1 }] })).toBe("Record du camp : 3 / 4 jours tenus");
   });
 
   it.each([null, {}, { runs: [] }, { runs: "nope" }, { runs: [{ score: "high" }] }])("stays empty for %j", (answer) => {
@@ -47,7 +46,7 @@ describe("bestLine", () => {
 });
 
 describe("createRunRecorder", () => {
-  function recorder(get = vi.fn(async (_url: string): Promise<unknown> => ({ runs: [{ score: 1800 }] }))) {
+  function recorder(get = vi.fn(async (_url: string): Promise<unknown> => ({ runs: [{ score: 4 }] }))) {
     const post = vi.fn(async (_url: string, _body: string) => ({ status: 201 }));
     return { runs: createRunRecorder("/api/runs", post, get), post, get };
   }
@@ -63,7 +62,7 @@ describe("createRunRecorder", () => {
     expect(post).toHaveBeenCalledTimes(1);
     expect(post).toHaveBeenCalledWith("/api/runs", JSON.stringify(runOf(won)));
     expect(get).toHaveBeenCalledWith("/api/runs/best");
-    expect(runs.best()).toBe("Record du camp : 1800");
+    expect(runs.best()).toBe("Record du camp : 4 / 4 jours tenus");
   });
 
   it("records again once the mission starts over", async () => {

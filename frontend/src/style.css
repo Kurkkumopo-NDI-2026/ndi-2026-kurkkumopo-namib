@@ -185,11 +185,6 @@ body {
   text-transform: none;
 }
 
-.hud-ending output {
-  margin-top: 6px;
-  font-size: 22px;
-}
-
 /* The menu takes the cursor, freed while it is open. */
 .hud-pause {
   top: 50%;

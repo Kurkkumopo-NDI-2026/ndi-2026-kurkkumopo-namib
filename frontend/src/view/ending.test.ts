@@ -1,5 +1,4 @@
 import { describe, expect, it } from "vitest";
-import { score } from "../game/mission";
 import { type MissionState, startMission } from "../game/state";
 import { territoryShare } from "../game/territory";
 import { ENDING_FIELDS, endingTexts } from "./ending";
@@ -8,7 +7,7 @@ const someDone = startMission(1).objectives.map((objective, index) => ({ ...obje
 
 describe("endingTexts", () => {
   it("shows nothing while the mission runs", () => {
-    expect(endingTexts(startMission(1))).toEqual({ title: "", reason: "", objectives: "", exploration: "", score: "" });
+    expect(endingTexts(startMission(1))).toEqual({ title: "", reason: "", objectives: "", exploration: "" });
   });
 
   it("gives a text for every field of the end screen", () => {
@@ -16,14 +15,13 @@ describe("endingTexts", () => {
     expect(Object.keys(endingTexts(won)).sort()).toEqual([...ENDING_FIELDS].sort());
   });
 
-  it("tells a won mission, the objectives done and the score", () => {
+  it("tells a won mission, and the objectives done", () => {
     const won: MissionState = { ...startMission(1), day: 4, outcome: "won", objectives: someDone };
     expect(endingTexts(won)).toEqual({
       title: "Mission accomplie",
       reason: "Stéphane a tenu les 4 jours du raid Dune 7.",
       objectives: "Objectifs remplis : 3 / 4",
       exploration: `Exploration : 0 / 10 sites, ${Math.floor(territoryShare(won) * 100)} % du territoire`,
-      score: `Score ${score(won)}`,
     });
   });
 
