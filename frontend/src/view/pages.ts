@@ -7,6 +7,8 @@ import {
   type CrisisOption,
   type CrisisKind,
   DEVICE_IDS,
+  type DecidedBy,
+  type Decision,
   type DeviceId,
   ENERGY_CAPACITY,
   MACHINE_IDS,
@@ -19,7 +21,7 @@ import {
 import { surveyActivity, surveyDrone } from "../game/survey";
 import { explorationLabel, recentDiscovery } from "../game/territory";
 import { HEAT_STROKE, isCooled } from "../game/survival";
-import { TAKEOVER_NOTICE, VIGILANCE_LABELS, vigilanceLevel, vigilanceScore } from "../game/vigilance";
+import { VIGILANCE_LABELS, vigilanceLevel, vigilanceScore } from "../game/vigilance";
 import { optionCosts } from "../mira/projectionText";
 import { recommendedOption } from "../mira/suggestions";
 import { AMBER, BLUE, GREEN } from "../scene/palette";
@@ -238,7 +240,6 @@ function warnings(state: MissionState): ScreenLine[] {
   const found = recentDiscovery(state);
   return [
     ...(found ? [`Découverte : ${found.name}`] : []),
-    ...flag(state.vigilance.takeover !== null, TAKEOVER_NOTICE, "warning"),
     ...(snake ? toneAll([`Serpent près du camp jusqu'à ${formatClock(snake.until)}`], "warning") : []),
     ...flag(kitReport(state).faulty, clip(kitReport(state).text), "warning"),
     ...state.forecasts.map(({ kind, minute, probability }): ScreenLine => ({
@@ -260,13 +261,56 @@ function warnings(state: MissionState): ScreenLine[] {
   ];
 }
 
-/** Alerts: the open crisis if there is one, or else the forecasts and the standing warnings. */
+/** How a crisis was closed, by whom. */
+const DECIDERS: Readonly<Record<DecidedBy, string>> = {
+  explorer: "Tu as choisi",
+  timeout: "Sans réponse, option",
+  mira: "MIRA a choisi",
+};
+/** Why the option was taken when Stéphane did not take it. */
+const UNANSWERED: Readonly<Record<DecidedBy, string>> = {
+  explorer: "",
+  timeout: "Pas de réponse à temps : celle qui ne fait rien.",
+  mira: "Tu ne répondais plus : la plus sûre.",
+};
+
+/** A crisis closed: when and what, then what was taken, then why and what it costs when Stéphane did not answer. */
+function decisionLines({ minute, title, by, option, label, cost }: Decision): ScreenLine[] {
+  const tone = by === "explorer" ? null : "warning";
+  return [
+    toned(clip(`${formatClock(minute)} ${title}`), tone),
+    clip(`  ${DECIDERS[by]} ${option + 1} : ${label}`),
+    ...(by === "explorer"
+      ? []
+      : [`  ${UNANSWERED[by]}`, ...wrap(`= ${cost}`, PAGE_COLUMNS - 2, 2).map((line) => `  ${line}`)]),
+  ];
+}
+
+/** The crises of the day closed, the last first, as many as fit in `room` lines; the last one always. */
+function historyLines(state: MissionState, room: number): ScreenLine[] {
+  const today = state.decisions.filter(({ day }) => day === state.day).reverse();
+  const lines: ScreenLine[] = [];
+  for (const decision of today) {
+    const more = decisionLines(decision);
+    if (lines.length > 0 && lines.length + more.length > room) {
+      break;
+    }
+    lines.push(...more);
+  }
+  return lines;
+}
+
+/**
+ * Alerts: the open crisis if there is one, or else the crises of the day closed, the last first, then the forecasts
+ * and the standing warnings.
+ */
 export function alertsPage(state: MissionState): ScreenPage {
   const crisis = state.crises.at(0);
   if (crisis) {
     return crisisPage(state, crisis);
   }
-  const lines = warnings(state);
+  const standing = warnings(state);
+  const lines = [...historyLines(state, PAGE_LINES - standing.length), ...standing];
   return page("Alertes", GREEN, lines.length > 0 ? lines : ["Rien à signaler"]);
 }
 

@@ -190,10 +190,40 @@ describe("vigilance on the pages", () => {
     expect(read(metricsPage(gone))[4]).toBe("d:  VIGILANCE           10 % SANS REACTION");
   });
 
-  it("tells on the alerts that MIRA decided in his place", () => {
-    const takeover = { crisis: 1, title: "Tempête", option: "Tout mettre à l'abri", level: "tired" as const };
-    const taken = { ...fresh, vigilance: { ...fresh.vigilance, takeover } };
-    expect(read(alertsPage(taken))).toEqual(["w:MIRA A DECIDE A VOTRE PLACE"]);
+  it("tells on the alerts what was decided today, the last first, and what MIRA chose in his place", () => {
+    const kit = {
+      crisis: 1,
+      kind: "kit" as const,
+      title: "TELEPHONE SAT : BATTERIE A 21 %",
+      day: 1,
+      minute: 360,
+      option: 0,
+      label: "REPARER AVANT LE DEPART",
+      cost: "0,5 kWh",
+      by: "mira" as const,
+    };
+    const storm = { ...kit, crisis: 2, title: "Tempête", minute: 600, label: "Tout à l'abri", by: "explorer" as const };
+    const late = {
+      ...kit,
+      crisis: 3,
+      title: "Serpent",
+      minute: 700,
+      option: 2,
+      label: "Continuer",
+      by: "timeout" as const,
+    };
+    const old = { ...kit, crisis: 0, day: 0 };
+    expect(read(alertsPage({ ...fresh, decisions: [old, kit, storm] }))).toEqual([
+      "10:00 TEMPETE",
+      "  TU AS CHOISI 1 : TOUT A L'ABRI",
+      "w:06:00 TELEPHONE SAT : BATTERIE A 21 %",
+      "  MIRA A CHOISI 1 : REPARER AVANT LE DEPART",
+      "  TU NE REPONDAIS PLUS : LA PLUS SURE.",
+      "  = 0,5 KWH",
+    ]);
+    const crowded = { ...withCamp(fresh, { turbinesBroken: true }), decisions: Array.from({ length: 4 }, () => late) };
+    expect(read(alertsPage(crowded))).toHaveLength(9);
+    expect(read(alertsPage(crowded))[1]).toBe("  SANS REPONSE, OPTION 3 : CONTINUER");
   });
 });
 
@@ -205,7 +235,10 @@ describe("alertsPage", () => {
   });
 
   it("names the site discovered last while it is news", () => {
-    const found = { ...fresh, exploration: { ...fresh.exploration, found: [{ site: "seep" as const, day: 1, minute: fresh.minute }] } };
+    const found = {
+      ...fresh,
+      exploration: { ...fresh.exploration, found: [{ site: "seep" as const, day: 1, minute: fresh.minute }] },
+    };
     expect(read(alertsPage(found))).toEqual(["DECOUVERTE : SOURCE DU CANYON"]);
   });
 

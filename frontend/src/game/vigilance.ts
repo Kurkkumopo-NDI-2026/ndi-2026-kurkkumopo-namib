@@ -46,9 +46,6 @@ function ramp(value: number, from: number, to: number): number {
 /** How much faster the countdown runs for an unresponsive explorer: MIRA decides after 10 s of 30. */
 export const MIRA_HASTE = 3;
 
-/** What a screen tells the explorer once MIRA closed a crisis in his place. */
-export const TAKEOVER_NOTICE = "MIRA a décidé à votre place";
-
 /**
  * Notes how long a crisis took to close, out of the seconds there were, keeping the last few.
  * Whoever closed it, a takeover of MIRA noted before is about an older crisis: it is cleared.

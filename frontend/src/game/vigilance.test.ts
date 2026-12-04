@@ -10,7 +10,6 @@ import {
   noteReaction,
   REACTIONS_KEPT,
   runVigilance,
-  TAKEOVER_NOTICE,
   takeOver,
   VIGILANCE_LABELS,
   vigilanceLevel,
@@ -116,7 +115,6 @@ describe("takeOver and countdownPace", () => {
     const taken = takeOver(startMission(1), takeover);
     expect(taken.vigilance.takeover).toEqual(takeover);
     expect(noteReaction(taken, 3, 30).vigilance.takeover).toBeNull();
-    expect(TAKEOVER_NOTICE).toBe("MIRA a décidé à votre place");
   });
 
   it("hurries the countdown only for an unresponsive explorer", () => {
