@@ -1,11 +1,20 @@
 import type { Command } from "../game/commands";
 import { DRONE_RETURN_BATTERY } from "../game/machines";
-import { type Crisis, MACHINE_IDS, type MissionState } from "../game/state";
+import { type Crisis, type CrisisKind, MACHINE_IDS, type MissionState } from "../game/state";
 import { vigilanceLevel } from "../game/vigilance";
 import type { Typing } from "../mira/conversation";
 import { cameraOfKey } from "../view/feed";
 import type { FocusTarget } from "../view/focus";
 import type { CueId } from "./recipes";
+
+/** The crisis waiting for Stéphane, as the page sees it. */
+export interface Alert {
+  readonly crisis: number;
+  readonly kind: CrisisKind;
+  /** He has looked at it, on the Minitel or on the Alerts screen. */
+  readonly acknowledged: boolean;
+  readonly secondsLeft: number;
+}
 
 /** What the cues compare from one frame to the next. */
 export interface Moment {
@@ -17,6 +26,7 @@ export interface Moment {
   readonly minitel: Typing;
   /** An order was carried out since the last frame. */
   readonly ordered: boolean;
+  readonly alert: Alert | null;
 }
 
 /** One rule: the cues a change from one moment to the next raises. */
@@ -81,11 +91,14 @@ const closeRule: Rule = (before, after) =>
     return answered ? "resolved" : "failed";
   });
 
-/** The countdown of the oldest crisis ticks through its last seconds, twice a second at the very end. */
+/**
+ * The countdown of the oldest crisis ticks through its last seconds, twice a second at the very end, once Stéphane
+ * looked at it: before, the alarm itself hurries instead.
+ */
 const tickRule: Rule = (before, after) => {
   const now = after.mission.crises[0];
   const was = before.mission.crises.find(({ id }) => id === now?.id);
-  if (!now || !was || now.secondsLeft > TICK_FROM) {
+  if (!now || !was || now.secondsLeft > TICK_FROM || after.alert?.acknowledged === false) {
     return [];
   }
   const step = now.secondsLeft <= FAST_TICK_FROM ? 0.5 : 1;
@@ -167,6 +180,24 @@ function restarted(before: Moment, after: Moment): boolean {
 export function cues(before: Moment, after: Moment): CueId[] {
   const rules = restarted(before, after) ? PAGE_RULES : [...PAGE_RULES, ...MISSION_RULES];
   return rules.flatMap((rule) => rule(before, after));
+}
+
+/** Seconds of play between two alarms of a crisis no one looked at, then in its last seconds, then once looked at. */
+export const ALARM_EVERY = 2.5;
+export const HURRIED_ALARM_EVERY = 1.25;
+export const REMINDER_EVERY = 8;
+
+const BEEPS: Readonly<Record<CrisisKind, CueId>> = { sandstorm: "beepSandstorm", snake: "beepSnake", kit: "beepKit" };
+
+/**
+ * The sound a crisis waiting repeats, and how often: its alarm until Stéphane looks at it, faster in the last seconds
+ * of its countdown, then a soft reminder until he decides.
+ */
+export function alarmPace(alert: Alert): { readonly cue: CueId; readonly every: number } {
+  if (alert.acknowledged) {
+    return { cue: "reminder", every: REMINDER_EVERY };
+  }
+  return { cue: BEEPS[alert.kind], every: alert.secondsLeft <= TICK_FROM ? HURRIED_ALARM_EVERY : ALARM_EVERY };
 }
 
 /** The sound of each switchboard order, by the control it works. Other orders make no sound of their own. */

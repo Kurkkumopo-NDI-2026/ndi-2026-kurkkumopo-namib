@@ -1,12 +1,12 @@
 import { describe, expect, it, vi } from "vitest";
 import { applyCommand } from "../game/commands";
 import { type MissionState, startMission } from "../game/state";
-import { createSound, MUTE_CODE } from "./engine";
+import { createSound, MUTE_CODE, type PageState } from "./engine";
 import { fakeContext } from "./fakeContext";
 import type { Store } from "./settings";
 
 const MORNING = startMission(2019);
-const PLAYING = { paused: false, proposal: false };
+const PLAYING: PageState = { paused: false, proposal: false, alert: null };
 
 function memoryStore(): Store & { entries: Map<string, string> } {
   const entries = new Map<string, string>();
@@ -19,7 +19,8 @@ function setup(state: AudioContextState = "running") {
   const open = vi.fn(() => fake.context);
   const store = memoryStore();
   const sound = createSound(open, store);
-  const started = () => fake.nodes.filter(({ kind, started }) => kind !== "destination" && started !== null && started > 0);
+  const started = () =>
+    fake.nodes.filter(({ kind, started }) => kind !== "destination" && started !== null && started > 0);
   const hear = (seconds: number, mission: MissionState = MORNING, focused: string | null = null, page = PLAYING) =>
     sound.hear(seconds, mission, { focused: focused as never }, page);
   return { ...fake, open, store, sound, started, hear };
@@ -94,6 +95,32 @@ describe("createSound", () => {
     expect(started()).toHaveLength(beaten + 2);
   });
 
+  it("repeats the alarm of a crisis waiting at its pace, then reminds of it once looked at, never while paused", () => {
+    const { sound, started, hear } = setup();
+    sound.wake();
+    const waiting = { crisis: 1, kind: "kit" as const, acknowledged: false, secondsLeft: 25 };
+    const frames: [number, typeof waiting | null, boolean, number][] = [
+      // The alarm of the opening sounds by itself: the repeats come a pace later, three beeps each.
+      [10, waiting, false, 0],
+      [12.4, waiting, false, 0],
+      [12.5, waiting, false, 3],
+      [13.7, { ...waiting, secondsLeft: 9 }, false, 0],
+      [15, { ...waiting, secondsLeft: 8 }, false, 3],
+      [16.25, { ...waiting, secondsLeft: 7 }, false, 3],
+      [17, { ...waiting, acknowledged: true }, false, 0],
+      [24.9, { ...waiting, acknowledged: true }, false, 0],
+      [25, { ...waiting, acknowledged: true }, false, 1],
+      [30, null, false, 0],
+      [31, waiting, true, 1],
+      [40, waiting, true, 0],
+    ];
+    for (const [seconds, alert, paused, more] of frames) {
+      const before = started().length;
+      hear(seconds, MORNING, null, { ...PLAYING, alert, paused });
+      expect(started().length - before, `at ${seconds}`).toBe(more);
+    }
+  });
+
   it("follows MIRA on the Minitel as she types, and the messages sent to her", () => {
     const { sound, started, hear } = setup();
     sound.wake();
@@ -123,7 +150,7 @@ describe("createSound", () => {
     expect(clicked).toBeGreaterThan(0);
     sound.key("Screen_Alerts", "a", "KeyQ");
     expect(started()).toHaveLength(clicked);
-    hear(2, MORNING, null, { paused: false, proposal: true });
+    hear(2, MORNING, null, { ...PLAYING, proposal: true });
     const command = { type: "generator", on: true } as const;
     const after = applyCommand(MORNING, command);
     sound.order(command, MORNING, after);
