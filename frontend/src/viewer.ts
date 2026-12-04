@@ -270,9 +270,9 @@ export function createViewer(
       held.clear();
     }
     const wanted = stickOf(held);
-    if (wanted.turn !== stick.turn || wanted.thrust !== stick.thrust) {
+    if (wanted.thrust !== stick.thrust || wanted.strafe !== stick.strafe || wanted.climb !== stick.climb) {
       stick = wanted;
-      dispatch({ type: "steer", ...wanted });
+      dispatch({ type: "steer", ...wanted, yaw: 0 });
     }
   };
 

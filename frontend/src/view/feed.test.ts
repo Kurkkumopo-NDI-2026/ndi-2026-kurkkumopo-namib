@@ -39,25 +39,32 @@ describe("cameraOfKey", () => {
 
 describe("stickOf", () => {
   it("is neutral without keys", () => {
-    expect(stickOf(new Set())).toEqual({ turn: 0, thrust: 0 });
+    expect(stickOf(new Set())).toEqual({ thrust: 0, strafe: 0, climb: 0 });
   });
 
   it("goes forward on W (Z on AZERTY) or up, back on S or down", () => {
-    expect(stickOf(new Set(["KeyW"]))).toEqual({ turn: 0, thrust: 1 });
-    expect(stickOf(new Set(["ArrowUp"]))).toEqual({ turn: 0, thrust: 1 });
-    expect(stickOf(new Set(["KeyS"]))).toEqual({ turn: 0, thrust: -1 });
-    expect(stickOf(new Set(["ArrowDown"]))).toEqual({ turn: 0, thrust: -1 });
+    expect(stickOf(new Set(["KeyW"]))).toEqual({ thrust: 1, strafe: 0, climb: 0 });
+    expect(stickOf(new Set(["ArrowUp"]))).toEqual({ thrust: 1, strafe: 0, climb: 0 });
+    expect(stickOf(new Set(["KeyS"]))).toEqual({ thrust: -1, strafe: 0, climb: 0 });
+    expect(stickOf(new Set(["ArrowDown"]))).toEqual({ thrust: -1, strafe: 0, climb: 0 });
   });
 
-  it("turns left on A (Q on AZERTY) or left, right on D or right, both with thrust", () => {
-    expect(stickOf(new Set(["KeyA", "KeyW"]))).toEqual({ turn: -1, thrust: 1 });
-    expect(stickOf(new Set(["ArrowLeft"]))).toEqual({ turn: -1, thrust: 0 });
-    expect(stickOf(new Set(["KeyD"]))).toEqual({ turn: 1, thrust: 0 });
-    expect(stickOf(new Set(["ArrowRight"]))).toEqual({ turn: 1, thrust: 0 });
+  it("slides left on A (Q on AZERTY) or left, right on D or right, both with thrust", () => {
+    expect(stickOf(new Set(["KeyA", "KeyW"]))).toEqual({ thrust: 1, strafe: -1, climb: 0 });
+    expect(stickOf(new Set(["ArrowLeft"]))).toEqual({ thrust: 0, strafe: -1, climb: 0 });
+    expect(stickOf(new Set(["KeyD"]))).toEqual({ thrust: 0, strafe: 1, climb: 0 });
+    expect(stickOf(new Set(["ArrowRight"]))).toEqual({ thrust: 0, strafe: 1, climb: 0 });
+  });
+
+  it("climbs on Space and comes down on either Shift", () => {
+    expect(stickOf(new Set(["Space"]))).toEqual({ thrust: 0, strafe: 0, climb: 1 });
+    expect(stickOf(new Set(["ShiftLeft"]))).toEqual({ thrust: 0, strafe: 0, climb: -1 });
+    expect(stickOf(new Set(["ShiftRight", "KeyW"]))).toEqual({ thrust: 1, strafe: 0, climb: -1 });
   });
 
   it("cancels out two opposite keys", () => {
-    expect(stickOf(new Set(["KeyA", "KeyD", "KeyW", "ArrowDown"]))).toEqual({ turn: 0, thrust: 0 });
+    const all = ["KeyA", "KeyD", "KeyW", "ArrowDown", "Space", "ShiftLeft"];
+    expect(stickOf(new Set(all))).toEqual({ thrust: 0, strafe: 0, climb: 0 });
   });
 });
 
@@ -83,7 +90,7 @@ describe("feedTitle", () => {
     expect(feedTitle(flying, "drone1", "", true)).toBe("CAMERA DRONE 1 · EN VOL VERS LA DUNE 7");
     const over = { ...flying, survey: { ...flying.survey, x: ZONES.dune7.x, z: ZONES.dune7.z, mapped: [0, 1] } };
     expect(feedTitle(over, "drone1", "", true)).toBe(`CAMERA DRONE 1 · CARTOGRAPHIE 2 / ${DUNE_CELLS.length}`);
-    const mira = { ...flying, survey: { ...flying.survey, autopilot: true } };
+    const mira = { ...flying, survey: { ...flying.survey, autopilot: { mode: "mira" as const } } };
     expect(feedTitle(mira, "drone1", "", true)).toBe("CAMERA DRONE 1 · MIRA AUX COMMANDES");
   });
 

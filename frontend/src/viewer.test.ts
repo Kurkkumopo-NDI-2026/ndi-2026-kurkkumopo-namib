@@ -649,10 +649,10 @@ describe("steering the survey drone from its camera", () => {
     viewer.release("KeyW");
     viewer.release("KeyA");
     expect(orders).toEqual([
-      { type: "steer", turn: 0, thrust: 1 },
-      { type: "steer", turn: -1, thrust: 1 },
-      { type: "steer", turn: -1, thrust: 0 },
-      { type: "steer", turn: 0, thrust: 0 },
+      { type: "steer", thrust: 1, strafe: 0, climb: 0, yaw: 0 },
+      { type: "steer", thrust: 1, strafe: -1, climb: 0, yaw: 0 },
+      { type: "steer", thrust: 0, strafe: -1, climb: 0, yaw: 0 },
+      { type: "steer", thrust: 0, strafe: 0, climb: 0, yaw: 0 },
     ]);
   });
 
@@ -660,7 +660,7 @@ describe("steering the survey drone from its camera", () => {
     const { viewer, orders } = setupSteer();
     viewer.type("ArrowRight", "ArrowRight");
     viewer.leave();
-    expect(orders.at(-1)).toEqual({ type: "steer", turn: 0, thrust: 0 });
+    expect(orders.at(-1)).toEqual({ type: "steer", thrust: 0, strafe: 0, climb: 0, yaw: 0 });
     expect(viewer.type("ArrowUp", "ArrowUp")).toBe(false);
     viewer.release("ArrowRight");
     expect(orders).toHaveLength(2);
@@ -670,7 +670,7 @@ describe("steering the survey drone from its camera", () => {
     const { viewer, orders } = setupSteer();
     viewer.type("s", "KeyS");
     viewer.type("1", "Digit1");
-    expect(orders.at(-1)).toEqual({ type: "steer", turn: 0, thrust: 0 });
+    expect(orders.at(-1)).toEqual({ type: "steer", thrust: 0, strafe: 0, climb: 0, yaw: 0 });
     expect(viewer.type("s", "KeyS")).toBe(false);
     expect(orders).toHaveLength(2);
   });
@@ -679,6 +679,6 @@ describe("steering the survey drone from its camera", () => {
     const { viewer, orders } = setupSteer();
     viewer.type("d", "KeyD");
     viewer.render(6, { ...mission, machines: { ...mission.machines, drone1: { ...mission.machines.drone1, deployed: false } } });
-    expect(orders.at(-1)).toEqual({ type: "steer", turn: 0, thrust: 0 });
+    expect(orders.at(-1)).toEqual({ type: "steer", thrust: 0, strafe: 0, climb: 0, yaw: 0 });
   });
 });

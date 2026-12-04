@@ -10,20 +10,26 @@ export type CameraId = (typeof CAMERAS)[number];
 const CAMERA_LABELS: Readonly<Record<CameraId, string>> = { mast: "MAT", drone1: "DRONE 1", drone2: "DRONE 2" };
 const CAMERA_DIGITS = ["1", "2", "3"];
 
-/** The position of the stick on both axes, as the `steer` order sends it. */
+/** The position of the stick on its three axes, as the `steer` order sends it. */
 export interface StickPosition {
-  readonly turn: Stick;
   readonly thrust: Stick;
+  readonly strafe: Stick;
+  readonly climb: Stick;
 }
 
-export const NEUTRAL: StickPosition = { turn: 0, thrust: 0 };
+export const NEUTRAL: StickPosition = { thrust: 0, strafe: 0, climb: 0 };
 
-/** Keys of the stick by `KeyboardEvent.code`, so that the same keys work on AZERTY (ZQSD) and QWERTY (WASD). */
+/**
+ * Keys of the stick by `KeyboardEvent.code`, so that the same keys work on AZERTY (ZQSD) and QWERTY (WASD). Space
+ * climbs and Shift comes down; Control is left out, as Control with W closes the tab in most browsers.
+ */
 const FORWARD = ["KeyW", "ArrowUp"];
 const BACK = ["KeyS", "ArrowDown"];
 const LEFT = ["KeyA", "ArrowLeft"];
 const RIGHT = ["KeyD", "ArrowRight"];
-export const STEER_CODES: readonly string[] = [...FORWARD, ...BACK, ...LEFT, ...RIGHT];
+const UP = ["Space"];
+const DOWN = ["ShiftLeft", "ShiftRight"];
+export const STEER_CODES: readonly string[] = [...FORWARD, ...BACK, ...LEFT, ...RIGHT, ...UP, ...DOWN];
 
 /** The camera picked by a key: 1 to 3 on the digit row, whatever the layout, or on the keypad. */
 export function cameraOfKey(key: string, code: string): CameraId | null {
@@ -36,9 +42,9 @@ function axis(held: ReadonlySet<string>, minus: readonly string[], plus: readonl
   return (pressed(plus) - pressed(minus)) as Stick;
 }
 
-/** The stick as the held keys set it: forward and right are 1; two opposite keys cancel out. */
+/** The stick as the held keys set it: forward, right and up are 1; two opposite keys cancel out. */
 export function stickOf(held: ReadonlySet<string>): StickPosition {
-  return { turn: axis(held, LEFT, RIGHT), thrust: axis(held, BACK, FORWARD) };
+  return { thrust: axis(held, BACK, FORWARD), strafe: axis(held, LEFT, RIGHT), climb: axis(held, DOWN, UP) };
 }
 
 /** The camera of the survey drone, or `null` when none flies. */

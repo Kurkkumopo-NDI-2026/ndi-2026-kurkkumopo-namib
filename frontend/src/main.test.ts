@@ -201,12 +201,12 @@ it("flies the survey drone on each frame, as the stick was set", async () => {
   const shown = () => viewer.render.mock.lastCall?.[1] as MissionState;
 
   const dispatch = createViewer.mock.calls[0][3] as (command: unknown) => void;
-  dispatch({ type: "steer", turn: 0, thrust: 1 });
+  dispatch({ type: "steer", thrust: 1, strafe: 0, climb: 0, yaw: 0 });
   frames[0](2000);
   expect(shown().survey.drone).toBeNull();
   skipTutorial();
   frames[1](4000);
-  expect(shown().survey).toMatchObject({ drone: "drone1", turn: 0, thrust: 1 });
+  expect(shown().survey).toMatchObject({ drone: "drone1", strafe: 0, thrust: 1 });
   expect(Math.hypot(shown().survey.x - 14, shown().survey.z - 5)).toBeCloseTo(7);
 });
 
