@@ -1,42 +1,42 @@
 # greenskill-analyser
 
-Claude skill for the Nuit de l'Info 2026 "Eco-conception" challenge: detect and fix code that wastes CPU, memory, I/O or network, **with measured proof**.
+Skill Claude pour le défi « GreenSkill » (éco-conception) de la Nuit de l'Info 2026. Il détecte et corrige le code qui gaspille CPU, mémoire, I/O ou réseau, **avec des mesures à l'appui**.
 
-## What makes it different
+## Ce qui le distingue
 
-1. **Profile-guided.** It runs the code (`node --cpu-prof`) and fixes only hot spots. Cold code is left alone and reported as "skipped, cold".
-2. **Measured before/after.** `bench.sh` gives CPU time, wall time, peak RAM and an energy/CO₂e estimate for each fix.
-3. **Safe.** `guard.sh` snapshots files, runs the tests, and rolls back automatically if they fail.
-4. **Learns the project.** Each proven fix is added to `references/project-patterns.md` and reused next time.
-5. **Lean itself.** grep pre-filters before reading code, and reference sections are loaded only when needed, to save tokens.
+1. **Guidé par le profilage.** Il lance le code (`node --cpu-prof`) et ne corrige que les points chauds. Le code froid est laissé tel quel et signalé « ignoré, froid ».
+2. **Mesuré avant et après.** Pour chaque correctif, `bench.sh` donne le temps CPU, le temps réel, le pic de RAM et une estimation énergie / CO₂e.
+3. **Sûr.** `guard.sh` sauvegarde les fichiers, lance les tests et annule automatiquement le correctif s'ils échouent.
+4. **Il apprend le projet.** Chaque correctif prouvé est ajouté à `references/project-patterns.md` et réutilisé la fois suivante.
+5. **Sobre lui-même.** Un grep filtre avant toute lecture de code, et les sections du catalogue ne sont chargées qu'au besoin, pour économiser des tokens.
 
-## Use
+## Utilisation
 
-In Claude Code, from this repo:
+Dans Claude Code, depuis ce repo :
 
-- `/greenskill-analyser` (on the current diff, or the whole repo)
-- or plain words: "reduce the consumption of backend/src/app.ts", « réduis la consommation de … »
+- `/greenskill-analyser` (sur le diff en cours, sinon tout le repo)
+- ou en clair : « réduis la consommation de backend/src/app.ts », "reduce the consumption of …"
 
-The report is written to [`green-reports/`](../../../green-reports/).
+Le rapport est écrit dans [`green-reports/`](../../../green-reports/).
 
-## Proof
+## Preuves
 
-- Demo run: [green-reports/2026-12-03-demo-sample-app.md](../../../green-reports/2026-12-03-demo-sample-app.md): CPU −97 %, one bad fix rolled back by the tests, cold code left alone.
-- Script self-check: `bash .claude/skills/greenskill-analyser/scripts/selftest.sh`
-- Trigger and judgement test cases (including two traps where the right answer is "change nothing"): [evals/evals.json](evals/evals.json)
+- Démo : [green-reports/2026-12-03-demo-sample-app.md](../../../green-reports/2026-12-03-demo-sample-app.md). CPU −97 %, un correctif faux annulé par les tests, le code froid laissé tel quel.
+- Vérification des scripts : `bash .claude/skills/greenskill-analyser/scripts/selftest.sh`
+- Cas de test du déclenchement et du jugement, dont deux pièges où la bonne réponse est de ne rien changer : [evals/evals.json](evals/evals.json)
 
-## Layout
+## Contenu
 
-| Path | Role |
+| Chemin | Rôle |
 |---|---|
-| `SKILL.md` | Triggers and procedure read by Claude |
-| `references/patterns.md` | Anti-pattern catalogue (CPU, memory, I/O, front, infra) with grep pre-filters |
-| `references/project-patterns.md` | Patterns learned on this project |
-| `scripts/hotspots.sh` | Top functions by CPU time from `.cpuprofile` files |
-| `scripts/bench.sh` | Before/after measurement + energy estimate |
-| `scripts/guard.sh` | Snapshot, test, automatic rollback |
-| `scripts/selftest.sh` | Checks the three scripts |
-| `evals/evals.json` | Test prompts with expected behaviour |
+| `SKILL.md` | Déclencheurs et procédure lus par Claude (en anglais) |
+| `references/patterns.md` | Catalogue d'anti-patterns (CPU, mémoire, I/O, front, infra) avec filtres grep |
+| `references/project-patterns.md` | Patterns appris sur ce projet |
+| `scripts/hotspots.sh` | Fonctions les plus coûteuses en CPU, à partir des fichiers `.cpuprofile` |
+| `scripts/bench.sh` | Mesure avant/après et estimation d'énergie |
+| `scripts/guard.sh` | Sauvegarde, tests, retour arrière automatique |
+| `scripts/selftest.sh` | Vérifie les trois scripts |
+| `evals/evals.json` | Prompts de test et comportement attendu |
 
-Scripts are bash + jq (no JS) so SonarCloud does not count them as uncovered code.
-Energy figures are estimates (CPU time × 15 W/core × 50 gCO₂e/kWh, overridable via `WATTS_PER_CORE` and `CARBON_G_PER_KWH`), not hardware measurements.
+Les scripts sont en bash + jq, sans JS : SonarCloud ne les compte donc pas comme du code non couvert.
+Les chiffres d'énergie sont des estimations (temps CPU × 15 W par cœur × 50 gCO₂e/kWh, réglables avec `WATTS_PER_CORE` et `CARBON_G_PER_KWH`), pas des mesures matérielles.
