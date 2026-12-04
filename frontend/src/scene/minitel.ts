@@ -1,12 +1,13 @@
 import { type CanvasTexture } from "three";
+import type { MissionState } from "../game/state";
 import { isMinitelKey, pressKey, screenLines, startConversation, tick } from "../mira/conversation";
 import { createPageTexture, paintPage, penOf, SCREEN_PAGES } from "./screens";
 
 /** The Minitel of the desk, where the explorer talks with MIRA. */
 export interface Minitel {
   readonly texture: CanvasTexture;
-  /** A key pressed at a time, in seconds, and a minute of the mission clock. False when the Minitel has no use for it. */
-  press(key: string, seconds: number, minute: number): boolean;
+  /** A key pressed at a time, in seconds, with the mission as it stands. False when the Minitel has no use for it. */
+  press(key: string, seconds: number, mission: MissionState): boolean;
   /** Lets MIRA speak at a time, in seconds, and repaints the tube when its text changed. */
   update(seconds: number): void;
 }
@@ -20,11 +21,11 @@ export function createMinitel(canvas: HTMLCanvasElement): Minitel {
 
   return {
     texture,
-    press(key, seconds, minute) {
+    press(key, seconds, mission) {
       if (!isMinitelKey(key)) {
         return false;
       }
-      conversation = pressKey(conversation, key, seconds, minute);
+      conversation = pressKey(conversation, key, seconds, mission);
       return true;
     },
     update(seconds) {

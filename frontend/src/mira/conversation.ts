@@ -1,3 +1,4 @@
+import type { MissionState } from "../game/state";
 import { type MiraReply, minitelText, reply, type Topic } from "./reply";
 
 /** Widest line the tube shows. */
@@ -106,14 +107,14 @@ function checkReply(seconds: number, topic: Topic | null): MiraReply {
   return { lines: [`PRESENCE CONFIRMEE EN ${Math.round(seconds)} S.`, advice, "RAPPORT ENVOYE AU QG."], topic };
 }
 
-function send(state: Conversation, now: number, minute: number): Conversation {
+function send(state: Conversation, now: number, mission: MissionState): Conversation {
   const input = state.draft.trim();
   if (input === "") {
     return state;
   }
   const answer =
     state.check === null
-      ? reply(input, { minute, topic: state.topic })
+      ? reply(input, { mission, topic: state.topic })
       : checkReply(Math.max(0, now - state.check), state.topic);
   return {
     lines: say(echo(state.lines, input, now), withMira(answer.lines), now),
@@ -124,10 +125,10 @@ function send(state: Conversation, now: number, minute: number): Conversation {
   };
 }
 
-/** A Minitel key pressed at a time, in seconds, and a minute of the mission clock. */
-export function pressKey(state: Conversation, key: string, now: number, minute: number): Conversation {
+/** A Minitel key pressed at a time, in seconds, with the mission as it stands. */
+export function pressKey(state: Conversation, key: string, now: number, mission: MissionState): Conversation {
   if (key === "Enter") {
-    return send(state, now, minute);
+    return send(state, now, mission);
   }
   const draft = key === "Backspace" ? state.draft.slice(0, -1) : (state.draft + minitelText(key)).slice(0, MAX_DRAFT);
   return { ...state, draft };
