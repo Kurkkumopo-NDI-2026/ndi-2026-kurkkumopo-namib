@@ -3,9 +3,18 @@
 Défi [« IA qu'à demander »](https://www.nuitdelinfo.com/defis/01a21d6c-59ac-7989-829e-9b1e89e6bf0b) (Cyberg).
 
 MIRAGE est le jeu de l'équipe pour le sujet national : Stéphane est seul dans le désert du Namib pour un raid de
-quatre jours, aidé par MIRA, l'intelligence de bord de son camp. Le serveur MCP ajoute un troisième rôle, le **QG** :
-un assistant IA externe (Claude Desktop, Claude Code, VS Code, tout client MCP) suit la partie **en cours dans le
-navigateur** et propose des ordres à Stéphane, en langage naturel.
+quatre jours. Le serveur MCP **branche une IA du cloud sur la partie en cours** : il lui donne des outils pour
+
+- **récolter des données du jeu** (état du camp, alertes, robots, vigilance de Stéphane, projection de la journée) ;
+- **prendre des décisions dans le jeu** (replier les panneaux, lancer un robot, répondre à une crise, mettre un
+  appareil en veille), que le joueur valide.
+
+Les mêmes outils servent deux IA :
+
+- **MIRA**, l'assistante du jeu : le backend envoie la question du joueur à un modèle du cloud avec ces outils, et le
+  modèle répond ou propose un ordre ;
+- **tout client MCP** (Claude Desktop, Claude Code, VS Code…) : le serveur `/api/mcp` expose ces outils par le
+  protocole MCP, pour piloter la partie depuis un assistant externe, en langage naturel.
 
 Ce n'est pas une démo à part : chaque appel d'outil est relayé à l'onglet du jeu, qui répond avec l'état réel de la
 partie et applique les ordres avec ses propres règles.
@@ -24,8 +33,11 @@ partie et applique les ordres avec ses propres règles.
 
 ### 1. Obtenir le code d'appairage
 
-Ouvrir le jeu (en ligne : <https://kurkkumopo.info>, ou en local, voir plus bas). Le code de six caractères de
-l'onglet s'obtient de deux façons :
+Un client MCP externe doit dire **quelle partie** il pilote : plusieurs joueurs peuvent jouer en même temps, chacun
+dans son onglet. À l'ouverture, chaque onglet reçoit donc du backend un code de six caractères, qui sert aussi de
+jeton d'accès. (MIRA n'en a pas besoin : elle est déjà dans l'onglet.)
+
+Ouvrir le jeu (en ligne : <https://kurkkumopo.info>, ou en local, voir plus bas). Le code s'obtient de deux façons :
 
 - sur le Minitel du jeu, taper `CODE` puis Entrée : MIRA répond `LIAISON QG : CODE K7QX2M` ;
 - dans le menu de pause (Échap) : ligne `Liaison QG : code K7QX2M`.

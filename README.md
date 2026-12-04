@@ -103,7 +103,7 @@ Un skill Claude qui détecte et corrige le code qui surconsomme CPU, mémoire, I
 
 [Page du défi](https://www.nuitdelinfo.com/defis/01a21d6c-59ac-7989-829e-9b1e89e6bf0b) · Cyberg
 
-Un serveur MCP branché sur le jeu : une IA externe (assistant de bureau, éditeur) suit Stéphane depuis le « QG » avec les sept outils de MIRAGE, et lui propose des ordres qu'il valide dans le jeu.
+Un serveur MCP qui branche une IA du cloud sur la partie en cours : sept outils pour récolter les données du jeu et y prendre des décisions, que le joueur valide. Les mêmes outils servent MIRA, l'assistante du jeu, et tout client MCP externe (assistant de bureau, éditeur).
 
 **Documentation complète : [docs/mcp.md](docs/mcp.md)** (brancher un client, outils, sécurité, scénario de démonstration, dépannage).
 
