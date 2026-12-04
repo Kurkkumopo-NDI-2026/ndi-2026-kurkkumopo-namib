@@ -11,12 +11,12 @@ import {
 } from "three";
 import { MACHINE_IDS, type MachineId, type MissionState } from "../game/state";
 import { surveyDrone } from "../game/survey";
-import { CAMP_LAYOUT, groundPosition, type ModelName } from "./assets";
+import { CAMP_LAYOUT, groundPosition, type ModelName, type Placement } from "./assets";
 import { approach, lookOf, rotorSpeed, snakeAbout } from "./campLook";
-import { buildDuneMarks } from "./duneMarks";
 import { airborne, type Attitude, followSurvey, type Hover, hoverAt, LEVEL, STILL, stepAttitude } from "./flight";
 import { DOCKS, FLYERS, type Motion, type Pose, stepMotion } from "./routes";
 import { SAND_TILE_METRES, sandTexture } from "./sand";
+import { buildRidges, strewn, sunkIn, tintTerrain } from "./scenery";
 import { heightAt } from "./terrain";
 
 const SKY = 0xe9c9a0;
@@ -131,9 +131,10 @@ function buildTerrain(): Mesh {
     position.setY(i, heightAt(position.getX(i), position.getZ(i)));
   }
   geometry.computeVertexNormals();
+  tintTerrain(geometry);
   const sand = sandTexture();
   sand.repeat.setScalar(TERRAIN_SIZE / SAND_TILE_METRES);
-  const terrain = new Mesh(geometry, new MeshStandardMaterial({ color: SAND, map: sand, roughness: 1 }));
+  const terrain = new Mesh(geometry, new MeshStandardMaterial({ color: SAND, map: sand, roughness: 1, vertexColors: true }));
   terrain.name = "Terrain";
   terrain.receiveShadow = true;
   return terrain;
@@ -152,6 +153,16 @@ function buildSun(): DirectionalLight {
   reach.bottom = -SHADOW_REACH;
   reach.far = 260;
   return sun;
+}
+
+/** A copy of the model of a placement, named after it and set where it stands, at a height. */
+function stand(models: Models, placement: Placement, height: number): Object3D {
+  const model = pickModel(models, placement.model);
+  model.name = placement.model;
+  model.position.set(placement.x, height, placement.z);
+  model.rotation.y = placement.turn;
+  model.scale.setScalar(placement.scale ?? 1);
+  return model;
 }
 
 function castShadows(model: Object3D): void {
@@ -260,17 +271,14 @@ export function buildOutdoor(models: Models): Outdoor {
   const sky = new HemisphereLight(0xfff1dc, 0x9a6a3c, 1.3);
   scene.background = new Color(SKY);
   scene.fog = fog;
-  scene.add(sky, sun, buildTerrain());
+  scene.add(sky, sun, buildTerrain(), buildRidges());
 
   for (const placement of CAMP_LAYOUT) {
-    const model = pickModel(models, placement.model);
-    model.name = placement.model;
-    model.position.set(...groundPosition(placement));
-    model.rotation.y = placement.turn;
-    model.scale.setScalar(placement.scale ?? 1);
+    const model = stand(models, placement, groundPosition(placement)[1]);
     castShadows(model);
     scene.add(model);
   }
+  scene.add(...strewn().map((placement) => stand(models, placement, sunkIn(placement))));
 
   const rigs = {} as Record<MachineId, Rig>;
   const motions = {} as Record<MachineId, Motion>;
@@ -305,8 +313,6 @@ export function buildOutdoor(models: Models): Outdoor {
     viper,
   };
   const view: CampView = { fold: 0, dust: 0, rotorSpeed: 0, rotorAngle: 0 };
-  const marks = buildDuneMarks();
-  scene.add(marks.group);
   const spinners = collectSpinners(scene);
   let last = 0;
 
@@ -322,7 +328,6 @@ export function buildOutdoor(models: Models): Outdoor {
         part.rotation[axis] = seconds * speed;
       }
       showCamp(camp, view, mission, step);
-      marks.show(mission);
       const survey = surveyDrone(mission);
       for (const id of MACHINE_IDS) {
         const before = motions[id];

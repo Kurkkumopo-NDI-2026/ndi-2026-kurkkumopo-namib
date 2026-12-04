@@ -13,14 +13,15 @@ import { CAMP_LAYOUT } from "./assets";
 import { buildOutdoor, pickModel } from "./outdoor";
 import { SURVEY_HEIGHT } from "./flight";
 import { DOCKS } from "./routes";
+import { strewn, sunkIn } from "./scenery";
 import { heightAt } from "./terrain";
 import { fakeModels } from "./testModels";
 
 describe("buildOutdoor", () => {
-  it("places every model of the layout, the four machines at their docks, the viper and the marks of Dune 7", () => {
+  it("places every model of the layout, what is strewn over the dunes, the four machines at their docks and the viper", () => {
     const { scene, machines } = buildOutdoor(fakeModels());
     const placed = scene.children.filter((child) => child.type === "Group");
-    expect(placed).toHaveLength(CAMP_LAYOUT.length + 6);
+    expect(placed).toHaveLength(CAMP_LAYOUT.length + strewn().length + 5);
     expect(machines.drone2.position.toArray()).toEqual([0, 0, 0]);
     expect(machines.mule.name).toBe("mule");
   });
@@ -52,6 +53,23 @@ describe("buildOutdoor", () => {
     for (const i of [0, 500, 4000, position.count - 1]) {
       expect(position.getY(i)).toBeCloseTo(heightAt(position.getX(i), position.getZ(i)), 4);
     }
+  });
+
+  it("tints the sand by height and slope, and closes the horizon with ridges", () => {
+    const { scene } = buildOutdoor(fakeModels());
+    const terrain = scene.getObjectByName("Terrain") as Mesh;
+    expect((terrain.material as MeshStandardMaterial).vertexColors).toBe(true);
+    expect(terrain.geometry.getAttribute("color").count).toBe(terrain.geometry.getAttribute("position").count);
+    expect(scene.getObjectByName("Ridges")).toBeDefined();
+  });
+
+  it("sinks what is strewn over the dunes a little in the sand", () => {
+    const { scene } = buildOutdoor(fakeModels());
+    const [first] = strewn();
+    const far = scene.children.find((child) => child.position.x === first.x && child.position.z === first.z);
+    expect(far?.name).toBe(first.model);
+    expect(far?.position.y).toBeCloseTo(sunkIn(first));
+    expect(far?.scale.x).toBeCloseTo(first.scale as number);
   });
 
   it("finds the parts that spin on their own: the antenna, the mast and the scout", () => {
