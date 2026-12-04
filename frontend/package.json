@@ -7,9 +7,11 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "test": "vitest run",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "terminal": "vite build --ssr src/terminal/serve.ts --outDir dist-terminal && node dist-terminal/serve.js"
   },
   "devDependencies": {
+    "@types/node": "^26.6.11",
     "@types/three": "0.187.0",
     "@vitest/coverage-v8": "5.1.2",
     "typescript": "7.0.2",
