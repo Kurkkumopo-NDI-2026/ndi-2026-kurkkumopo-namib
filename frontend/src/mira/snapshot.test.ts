@@ -80,6 +80,8 @@ describe("missionSnapshot", () => {
     expect(snapshot.machines[0].battery).toBe(100);
     expect(snapshot.crises).toHaveLength(2);
     expect(snapshot.crises[0]).toEqual({ id: 1, title: "x".repeat(80), options: Array(3).fill("x".repeat(80)), secondsLeft: 600 });
-    expect(JSON.stringify({ question: "x".repeat(120), snapshot }).length).toBeLessThan(8192);
+    const history = Array(3).fill({ question: "é".repeat(120), answer: "é".repeat(280) });
+    const worst = JSON.stringify({ question: "é".repeat(120), snapshot, history, projection: "é".repeat(600) });
+    expect(new TextEncoder().encode(worst).length).toBeLessThan(8192);
   });
 });

@@ -69,7 +69,7 @@ Au-delà de `MIRA_SESSIONS_PER_ADDRESS` : `429 {"kind":"fallback","reason":"quot
 
 ### `POST /api/mira`
 
-En-têtes `Authorization: Bearer <jeton>` et `Content-Type: application/json`. Corps (16 Kio au plus) :
+En-têtes `Authorization: Bearer <jeton>` et `Content-Type: application/json`. Corps (8 Kio au plus ; le pire cas du jeu, historique et projection compris, en fait moins de 5) :
 
 ```json
 {
