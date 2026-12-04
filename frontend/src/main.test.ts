@@ -664,6 +664,46 @@ it("shows the end screen with the outcome and the score once the mission is over
   expect(readouts.get('[data-ending="score"]')?.textContent).toMatch(/^Score \d+$/);
 });
 
+it("records the finished mission and shows the record of the camp", async () => {
+  const { frames, readouts, skipTutorial } = fakePage();
+  const fetch = vi.fn(async (url: string) => ({
+    status: 201,
+    ok: true,
+    json: async () => (url.endsWith("/best") ? { runs: [{ score: 1800 }] } : { id: 1 }),
+  }));
+  vi.stubGlobal("fetch", fetch);
+  await import("./main");
+  skipTutorial();
+
+  frames[0](1000);
+  for (let day = 1; day <= 4; day += 1) {
+    frames[day](day * 270000);
+  }
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  frames[5](5 * 270000);
+
+  expect(fetch).toHaveBeenCalledWith("/api/runs", expect.objectContaining({ method: "POST" }));
+  expect(fetch.mock.calls.filter(([url]) => url === "/api/runs")).toHaveLength(1);
+  expect(readouts.get("[data-run-record]")?.textContent).toBe("Record du camp : 1800");
+});
+
+it("reports the errors of the page to the backend", async () => {
+  const { fire } = fakePage();
+  const fetch = vi.fn(async () => ({ status: 204 }));
+  vi.stubGlobal("fetch", fetch);
+  await import("./main");
+
+  fire("error");
+  await new Promise((resolve) => setTimeout(resolve, 0));
+
+  expect(fetch).toHaveBeenCalledWith("/api/client-errors", expect.objectContaining({ method: "POST", keepalive: true }));
+  expect(JSON.parse((fetch.mock.calls[0] as unknown as [string, { body: string }])[1].body)).toMatchObject({
+    kind: "error",
+    message: "Unknown error",
+    page: "/",
+  });
+});
+
 it("stops the clock on the kit check of the first morning, and lets its countdown run out in real time", async () => {
   const { frames, skipTutorial } = fakePage();
   await import("./main");

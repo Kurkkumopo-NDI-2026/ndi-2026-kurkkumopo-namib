@@ -11,6 +11,9 @@ import { flySurvey } from "./game/survey";
 import { tick } from "./game/tick";
 import { heedOrder, runVigilance } from "./game/vigilance";
 import { BROWSER_WIRES, createRemote } from "./mira/remote";
+import { apiUrl, browserPost } from "./report/api";
+import { installErrorReporting } from "./report/errors";
+import { browserGet, createRunRecorder } from "./report/runs";
 import { MODEL_NAMES, modelUrl } from "./scene/assets";
 import { ENDING_FIELDS, endingTexts } from "./view/ending";
 import type { FocusTarget } from "./view/focus";
@@ -26,6 +29,15 @@ import {
   tutorialPanel,
 } from "./view/tutorial";
 import { createViewer } from "./viewer";
+
+const backend = import.meta.env.VITE_BACKEND_URL;
+installErrorReporting(
+  window,
+  browserPost,
+  apiUrl(backend, "/api/client-errors"),
+  Date.now,
+  () => globalThis.location?.pathname ?? "/",
+);
 
 const canvas = document.querySelector<HTMLCanvasElement>("#view")!;
 const renderer = new WebGLRenderer({ canvas, antialias: true });
@@ -51,7 +63,7 @@ const say = (lines: readonly string[]): void => {
   sound.say(lines);
 };
 /** MIRA through the backend, when one is set, and the orders she and the QG propose. */
-const remote = createRemote(import.meta.env.VITE_BACKEND_URL, BROWSER_WIRES, {
+const remote = createRemote(backend, BROWSER_WIRES, {
   mission: () => mission,
   dispatch,
   say,
@@ -277,6 +289,8 @@ const showRemote = (): void => {
   linkLine.hidden = link === null;
   linkLine.textContent = link ?? "";
 };
+const runs = createRunRecorder(apiUrl(backend, "/api/runs"), browserPost, browserGet);
+const recordLine = document.querySelector<HTMLElement>("[data-run-record]")!;
 const endingLines = ENDING_FIELDS.map((field) => [field, document.querySelector(`[data-ending="${field}"]`)!] as const);
 /** What filled the view on the last frame, to tell the tutorial when it changes. */
 let focused: FocusTarget = null;
@@ -313,6 +327,8 @@ const frame = (milliseconds: number): void => {
   for (const [field, element] of endingLines) {
     element.textContent = endTexts[field];
   }
+  runs.observe(mission);
+  recordLine.textContent = runs.best();
   requestAnimationFrame(frame);
 };
 requestAnimationFrame(frame);
