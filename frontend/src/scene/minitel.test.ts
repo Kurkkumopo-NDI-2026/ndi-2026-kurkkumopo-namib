@@ -133,28 +133,36 @@ describe("createMinitel", () => {
     expect(lastPaint(texts).join(" ")).toContain("TOUJOURS LA ?");
   });
 
-  it("hands the open questions to whoever claims them, and answers the others itself", () => {
+  it("offers every message to whoever claims them, told which ones MIRA answers by her script", () => {
     const { canvas, texts } = fakeCanvas();
     const sent: [string, boolean][] = [];
-    const offered: string[] = [];
-    const claims = (text: string) => {
-      offered.push(text);
-      return text.startsWith("QUE");
+    const offered: [string, boolean][] = [];
+    const claims = (text: string, scripted: boolean) => {
+      offered.push([text, scripted]);
+      return text.startsWith("QUE") || text === "1";
     };
     const minitel = createMinitel(canvas, (text, claimed) => sent.push([text, claimed]), claims);
     const mission = startMission(2019);
-    for (const key of [..."que faire", "Enter", ..."bof", "Enter", ..."etat", "Enter"]) {
+    for (const key of [..."que faire", "Enter", ..."bof", "Enter", ..."etat", "Enter", "1", "Enter"]) {
       minitel.press(key, 10, mission);
     }
     minitel.update(60);
-    expect(offered).toEqual(["QUE FAIRE", "BOF"]);
+    expect(offered).toEqual([
+      ["QUE FAIRE", false],
+      ["BOF", false],
+      ["ETAT", true],
+      ["1", true],
+    ]);
     expect(sent).toEqual([
       ["QUE FAIRE", true],
       ["BOF", false],
       ["ETAT", false],
+      ["1", true],
     ]);
     const tube = lastPaint(texts).join(" ");
-    expect(tube).toContain("> BOF MIRA> JE N'AI PAS COMPRIS.");
+    expect(tube).toContain("MIRA> JE N'AI PAS COMPRIS.");
+    expect(tube).toContain("> 1 ");
+    expect(tube).not.toContain("AUCUNE CRISE");
   });
 
   it("answers every question itself when nothing claims them", () => {

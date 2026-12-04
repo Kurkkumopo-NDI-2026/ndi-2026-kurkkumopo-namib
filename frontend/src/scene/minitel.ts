@@ -34,13 +34,14 @@ export interface Minitel {
 }
 
 /**
- * Every message the explorer sends goes to `onSend`, trimmed, with whether it was claimed: `claims` is offered the
- * questions MIRA has no scripted answer for, and returns true to answer them itself later, through `say`.
+ * Every message the explorer sends goes to `onSend`, trimmed, with whether it was claimed: `claims` is offered every
+ * message out of a vigilance check, told whether MIRA has a scripted answer for it, and returns true to answer it
+ * itself later, through `say`.
  */
 export function createMinitel(
   canvas: HTMLCanvasElement,
   onSend: (text: string, claimed: boolean) => void,
-  claims?: (text: string) => boolean,
+  claims?: (text: string, scripted: boolean) => boolean,
 ): Minitel {
   const page = SCREEN_PAGES.Screen_Minitel;
   const texture = createPageTexture(page, canvas);
@@ -56,7 +57,9 @@ export function createMinitel(
       }
       const message = conversation.draft.trim();
       const sent = key === "Enter" && message !== "";
-      const claimed = sent && isOpenQuestion(conversation) && claims?.(message) === true;
+      // A message MIRA answers by her script, a number among them, may still answer the question shown.
+      const claimed =
+        sent && conversation.check === null && claims?.(message, !isOpenQuestion(conversation)) === true;
       conversation = claimed ? handOver(conversation, seconds) : pressKey(conversation, key, seconds, mission);
       if (sent) {
         onSend(message, claimed);

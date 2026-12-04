@@ -65,8 +65,11 @@ export interface Wires {
 
 /** MIRA through the gateway of the backend and the link of the QG, with the orders they propose to Stéphane. */
 export interface Remote {
-  /** True when it takes on itself the answer to a question MIRA has no scripted answer for. */
-  claims(text: string): boolean;
+  /**
+   * True when it takes on itself the answer to a message: the answer to the question it asked, or a question MIRA has
+   * no scripted answer for. A `scripted` message, which MIRA answers by her script, is only taken as an answer.
+   */
+  claims(text: string, scripted?: boolean): boolean;
   /** A message sent to MIRA, with whether it was claimed: a claimed one is answered here, later. */
   hear(text: string, claimed: boolean): void;
   /** Opens the link of the QG, once. */
@@ -423,8 +426,9 @@ export function createRemote(backend: string | undefined, wires: Wires, game: Re
   };
 
   return {
-    claims: (text) =>
-      typedAnswer(text) !== undefined || (gateway !== null && (isLinkQuestion(text) || !game.tutorialRunning())),
+    claims: (text, scripted = false) =>
+      typedAnswer(text) !== undefined ||
+      (!scripted && gateway !== null && (isLinkQuestion(text) || !game.tutorialRunning())),
     hear(text, claimed) {
       const typed = claimed ? typedAnswer(text) : undefined;
       if (typed !== undefined) {

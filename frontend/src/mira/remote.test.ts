@@ -285,6 +285,8 @@ describe("MIRA's suggestions", () => {
     expect(game.said).toEqual([["OU ENVOYER LA MULE ?", ...ROUTE_LINES, "TAPE 1, 2 OU 3. N : NON. (60 S)"]]);
     expect(game.tones).toEqual(["question"]);
     expect(remote.claims("4")).toBe(false);
+    expect(remote.claims("AIDE", true)).toBe(false);
+    expect(remote.claims("2", true)).toBe(true);
     expect(remote.claims(" 2 ")).toBe(true);
     remote.hear("2", true);
     expect(game.dispatched).toEqual([{ type: "deploy", machine: "drone2", deployed: true }]);
