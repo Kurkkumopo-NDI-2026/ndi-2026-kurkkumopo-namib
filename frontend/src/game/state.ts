@@ -30,6 +30,8 @@ export interface Machine {
   readonly status: MachineStatus;
   /** Out at work. Otherwise docked at the camp, where it can recharge. */
   readonly deployed: boolean;
+  /** Minutes of exposure to more than 40 °C in the air while out. Falls back as it cools down. */
+  readonly overheat: number;
 }
 
 /** What the camp has in store. */
@@ -136,10 +138,10 @@ const DEVICES: Readonly<Record<DeviceId, Device>> = {
 };
 
 const MACHINES: Readonly<Record<MachineId, Machine>> = {
-  mule: { label: "Mule QrX16", battery: 100, status: "ok", deployed: false },
-  scout: { label: "Éclaireur CH2019", battery: 100, status: "ok", deployed: true },
-  drone1: { label: "Drone 1", battery: 100, status: "ok", deployed: true },
-  drone2: { label: "Drone 2", battery: 100, status: "ok", deployed: false },
+  mule: { label: "Mule QrX16", battery: 100, status: "ok", deployed: false, overheat: 0 },
+  scout: { label: "Éclaireur CH2019", battery: 100, status: "ok", deployed: true, overheat: 0 },
+  drone1: { label: "Drone 1", battery: 100, status: "ok", deployed: true, overheat: 0 },
+  drone2: { label: "Drone 2", battery: 100, status: "ok", deployed: false, overheat: 0 },
 };
 
 const OBJECTIVES: readonly Objective[] = [

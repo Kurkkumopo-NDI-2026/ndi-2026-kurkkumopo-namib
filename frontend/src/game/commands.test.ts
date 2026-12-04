@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { applyCommand } from "./commands";
-import { type MissionState, startMission } from "./state";
+import { type Machine, type MachineId, type MissionState, startMission } from "./state";
+
+function withMachine(id: MachineId, change: Partial<Machine>): MissionState {
+  const start = startMission(1);
+  return { ...start, machines: { ...start.machines, [id]: { ...start.machines[id], ...change } } };
+}
 
 describe("applyCommand", () => {
   it("puts a device on standby and back, leaving the others alone", () => {
@@ -28,6 +33,32 @@ describe("applyCommand", () => {
     expect(out.machines.mule.deployed).toBe(true);
     expect(out.machines.mule.battery).toBe(100);
     expect(applyCommand(out, { type: "deploy", machine: "mule", deployed: false }).machines.mule.deployed).toBe(false);
+  });
+
+  it("does not send out a machine that is down, but lets it be fetched", () => {
+    const broken = withMachine("mule", { status: "down" });
+    expect(applyCommand(broken, { type: "deploy", machine: "mule", deployed: true })).toBe(broken);
+    const stranded = withMachine("mule", { status: "down", deployed: true });
+    const fetched = applyCommand(stranded, { type: "deploy", machine: "mule", deployed: false });
+    expect(fetched.machines.mule.deployed).toBe(false);
+  });
+
+  it("repairs a docked machine with a spare part", () => {
+    const repaired = applyCommand(withMachine("mule", { status: "down", overheat: 150 }), {
+      type: "repair",
+      machine: "mule",
+    });
+    expect(repaired.machines.mule).toMatchObject({ status: "ok", overheat: 0, deployed: false });
+    expect(repaired.resources.parts).toBe(startMission(1).resources.parts - 1);
+  });
+
+  it("refuses a repair without a part, for a machine out or for a sound one", () => {
+    const out = withMachine("scout", { status: "degraded", deployed: true });
+    expect(applyCommand(out, { type: "repair", machine: "scout" })).toBe(out);
+    expect(applyCommand(out, { type: "repair", machine: "drone2" })).toBe(out);
+    const degraded = withMachine("mule", { status: "degraded" });
+    const noParts: MissionState = { ...degraded, resources: { ...degraded.resources, parts: 0 } };
+    expect(applyCommand(noParts, { type: "repair", machine: "mule" })).toBe(noParts);
   });
 
   it("closes the crisis a decision was taken on", () => {

@@ -1,3 +1,4 @@
+import { repairMachine } from "./machines";
 import type { DeviceId, MachineId, MissionState } from "./state";
 
 /** An order given from the cockpit, by the player or by MIRA. */
@@ -7,6 +8,7 @@ export type Command =
   | { readonly type: "brakeTurbines"; readonly braked: boolean }
   | { readonly type: "generator"; readonly on: boolean }
   | { readonly type: "deploy"; readonly machine: MachineId; readonly deployed: boolean }
+  | { readonly type: "repair"; readonly machine: MachineId }
   | { readonly type: "choose"; readonly crisis: number; readonly option: number };
 
 /** The mission once an order is carried out. Orders are ignored once the mission is over. */
@@ -26,9 +28,14 @@ export function applyCommand(state: MissionState, command: Command): MissionStat
     case "generator":
       return { ...state, camp: { ...state.camp, generatorOn: command.on } };
     case "deploy": {
+      if (command.deployed && state.machines[command.machine].status === "down") {
+        return state;
+      }
       const machine = { ...state.machines[command.machine], deployed: command.deployed };
       return { ...state, machines: { ...state.machines, [command.machine]: machine } };
     }
+    case "repair":
+      return repairMachine(state, command.machine);
     case "choose":
       return { ...state, crises: state.crises.filter((crisis) => crisis.id !== command.crisis) };
   }

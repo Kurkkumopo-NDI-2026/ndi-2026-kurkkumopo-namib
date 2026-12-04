@@ -50,6 +50,13 @@ describe("tick", () => {
     expect(tick(state, -5)).toBe(state);
   });
 
+  it("runs the machines as time goes by and over the night", () => {
+    const flown = tick(startMission(1), 60).machines;
+    expect(flown.drone1.battery).toBeLessThan(100);
+    expect(flown.scout.battery).toBeLessThan(100);
+    expect(tick(startMission(1), DAY).machines.scout.battery).toBeLessThan(100);
+  });
+
   it("leaves the seed alone", () => {
     expect(tick(startMission(2019), DAY).seed).toBe(2019);
   });

@@ -1,3 +1,4 @@
+import { updateMachines } from "./machines";
 import { DAY_END, DAY_START, type MissionState, RAID_DAYS } from "./state";
 
 /**
@@ -22,7 +23,7 @@ function advanceClock(state: MissionState, minutes: number): MissionState {
 }
 
 /** Everything that changes with time, in the order it is applied. */
-const SYSTEMS: readonly System[] = [advanceClock];
+const SYSTEMS: readonly System[] = [advanceClock, updateMachines];
 
 /**
  * Moves the mission forward by a number of mission minutes.
