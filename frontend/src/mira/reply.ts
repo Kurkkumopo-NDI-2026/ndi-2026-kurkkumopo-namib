@@ -76,6 +76,11 @@ function intentOf(input: string): Intent | null {
   return found ? found[0] : null;
 }
 
+/** True when what the explorer typed names no subject MIRA knows: her scripted answer is that she did not understand. */
+export function isFreeQuestion(input: string): boolean {
+  return intentOf(input) === null;
+}
+
 /**
  * Answer of MIRA to what the explorer typed, from the mission as it stands.
  * The one place where a real assistant would answer instead.

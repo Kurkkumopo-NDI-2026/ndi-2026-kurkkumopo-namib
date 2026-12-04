@@ -84,4 +84,37 @@ describe("createMinitel", () => {
     minitel.update(50);
     expect(lastPaint(texts).join(" ")).toContain("TOUJOURS LA ?");
   });
+
+  it("hands the open questions to whoever claims them, and answers the others itself", () => {
+    const { canvas, texts } = fakeCanvas();
+    const sent: [string, boolean][] = [];
+    const offered: string[] = [];
+    const claims = (text: string) => {
+      offered.push(text);
+      return text.startsWith("QUE");
+    };
+    const minitel = createMinitel(canvas, (text, claimed) => sent.push([text, claimed]), claims);
+    const mission = startMission(2019);
+    for (const key of [..."que faire", "Enter", ..."bof", "Enter", ..."etat", "Enter"]) {
+      minitel.press(key, 10, mission);
+    }
+    minitel.update(60);
+    expect(offered).toEqual(["QUE FAIRE", "BOF"]);
+    expect(sent).toEqual([
+      ["QUE FAIRE", true],
+      ["BOF", false],
+      ["ETAT", false],
+    ]);
+    const tube = lastPaint(texts).join(" ");
+    expect(tube).toContain("> BOF MIRA> JE N'AI PAS COMPRIS.");
+  });
+
+  it("answers every question itself when nothing claims them", () => {
+    const sent: [string, boolean][] = [];
+    const minitel = createMinitel(fakeCanvas().canvas, (text, claimed) => sent.push([text, claimed]));
+    for (const key of [..."que faire", "Enter"]) {
+      minitel.press(key, 10, startMission(2019));
+    }
+    expect(sent).toEqual([["QUE FAIRE", false]]);
+  });
 });

@@ -151,14 +151,16 @@ export interface Viewer {
 
 /**
  * The seated view of the command post, with the drone feed live on one TV of the monitor wall.
- * The orders given from the cockpit go to `dispatch`, the messages sent to MIRA to `onMessage`.
+ * The orders given from the cockpit go to `dispatch`, the messages sent to MIRA to `onMessage`, with whether
+ * `claims` took on itself the answer to a question MIRA has no scripted answer for.
  */
 export function createViewer(
   models: Models,
   renderer: Renderer,
   makeCanvas: () => HTMLCanvasElement,
   dispatch: (command: Command) => void,
-  onMessage: (text: string) => void,
+  onMessage: (text: string, claimed: boolean) => void,
+  claims?: (text: string) => boolean,
 ): Viewer {
   const outdoor = buildOutdoor(models);
   const feed = new WebGLRenderTarget(FEED_WIDTH, FEED_HEIGHT);
@@ -179,7 +181,7 @@ export function createViewer(
   const held = new Set<string>();
   let stick: StickPosition = NEUTRAL;
 
-  const minitel = createMinitel(makeCanvas(), onMessage);
+  const minitel = createMinitel(makeCanvas(), onMessage, claims);
   const monitors = LIVE_SCREENS.map((name) => createLiveMonitor(name, makeCanvas()));
   const tools: [ToolScreen, ShaderMaterial][] = [
     ["Screen_Minitel", createCrtMaterial(minitel.texture, TOOL_SCREEN)],

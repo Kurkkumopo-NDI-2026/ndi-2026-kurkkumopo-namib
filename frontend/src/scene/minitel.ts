@@ -1,6 +1,15 @@
 import { type CanvasTexture } from "three";
 import type { MissionState } from "../game/state";
-import { isMinitelKey, pressKey, screenLines, speak, startConversation, tick } from "../mira/conversation";
+import {
+  handOver,
+  isMinitelKey,
+  isOpenQuestion,
+  pressKey,
+  screenLines,
+  speak,
+  startConversation,
+  tick,
+} from "../mira/conversation";
 import { createPageTexture, paintPage, penOf, SCREEN_PAGES } from "./screens";
 
 /** The Minitel of the desk, where the explorer talks with MIRA. */
@@ -14,8 +23,15 @@ export interface Minitel {
   update(seconds: number): void;
 }
 
-/** Every message the explorer sends goes to `onSend`, trimmed. */
-export function createMinitel(canvas: HTMLCanvasElement, onSend: (text: string) => void): Minitel {
+/**
+ * Every message the explorer sends goes to `onSend`, trimmed, with whether it was claimed: `claims` is offered the
+ * questions MIRA has no scripted answer for, and returns true to answer them itself later, through `say`.
+ */
+export function createMinitel(
+  canvas: HTMLCanvasElement,
+  onSend: (text: string, claimed: boolean) => void,
+  claims?: (text: string) => boolean,
+): Minitel {
   const page = SCREEN_PAGES.Screen_Minitel;
   const texture = createPageTexture(page, canvas);
   const pen = penOf(canvas);
@@ -29,9 +45,11 @@ export function createMinitel(canvas: HTMLCanvasElement, onSend: (text: string) 
         return false;
       }
       const message = conversation.draft.trim();
-      conversation = pressKey(conversation, key, seconds, mission);
-      if (key === "Enter" && message !== "") {
-        onSend(message);
+      const sent = key === "Enter" && message !== "";
+      const claimed = sent && isOpenQuestion(conversation) && claims?.(message) === true;
+      conversation = claimed ? handOver(conversation, seconds) : pressKey(conversation, key, seconds, mission);
+      if (sent) {
+        onSend(message, claimed);
       }
       return true;
     },
