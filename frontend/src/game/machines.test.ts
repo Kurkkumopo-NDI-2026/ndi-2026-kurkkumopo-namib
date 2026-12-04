@@ -6,7 +6,7 @@ import {
   OVERHEAT_DOWN,
   updateMachines,
 } from "./machines";
-import { type Machine, type MachineId, type MissionState, startMission } from "./state";
+import { type Machine, type MachineId, MISSION_MINUTES_PER_SECOND, type MissionState, startMission } from "./state";
 
 /** The first morning, cool, with some machines changed. */
 function withMachines(changes: Partial<Record<MachineId, Partial<Machine>>>, base = startMission(1)): MissionState {
@@ -25,7 +25,7 @@ describe("batteries of the machines", () => {
   it("drains a flying drone faster than a robot at work", () => {
     const state = withMachines({ drone1: { deployed: true }, scout: { deployed: true } });
     const after = run(state, 60).machines;
-    expect(after.drone1.battery).toBeCloseTo(80);
+    expect(after.drone1.battery).toBeCloseTo(88);
     expect(after.scout.battery).toBeCloseTo(100 - 60 / 7);
   });
 
@@ -34,10 +34,10 @@ describe("batteries of the machines", () => {
     expect(run(state, 70).machines.scout.battery).toBeCloseTo(85);
   });
 
-  it("keeps a drone in the air for most of a morning before it flies home", () => {
+  it("keeps a drone in the air about two real minutes before it flies home", () => {
     const state = withMachines({ drone1: { deployed: true } });
-    expect(run(state, 230).machines.drone1.deployed).toBe(true);
-    const back = run(state, 250).machines.drone1;
+    expect(run(state, 110 * MISSION_MINUTES_PER_SECOND).machines.drone1.deployed).toBe(true);
+    const back = run(state, 121 * MISSION_MINUTES_PER_SECOND).machines.drone1;
     expect(back).toMatchObject({ deployed: false, status: "ok" });
     expect(back.battery).toBeLessThan(DRONE_RETURN_BATTERY);
   });
