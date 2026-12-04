@@ -46,7 +46,7 @@ const FOLD_SECONDS = 1.5;
 /** The sand of a storm closes in, and clears, in about four seconds. */
 const DUST_SECONDS = 4;
 /** The viper the scout finds, close to the camp, scaled up to be seen from the drone. */
-const VIPER = { x: 15, z: -12, turn: 1.1, scale: 2.5 };
+export const VIPER = { x: 15, z: -12, turn: 1.1, scale: 2.5 };
 
 const MACHINE_MODELS: Readonly<Record<MachineId, ModelName>> = {
   mule: "mule-qrx16",
