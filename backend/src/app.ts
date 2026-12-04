@@ -2,6 +2,7 @@ import { createNodeWebSocket } from "@hono/node-ws";
 import { Hono } from "hono";
 import { mountMira, type ClientAddress } from "./adapters/http.js";
 import { mountLink } from "./adapters/linkSocket.js";
+import { mountLogging } from "./adapters/logging.js";
 import { mountMcp } from "./adapters/mcp.js";
 import type { MiraGateway } from "./domain/gateway.js";
 import type { LinkRegistry } from "./domain/link.js";
@@ -16,6 +17,7 @@ export interface AppDeps {
 /** The HTTP surface of the backend, and the hook that adds its WebSocket to a Node server. */
 export function createApp(deps: AppDeps) {
   const app = new Hono();
+  mountLogging(app);
   const { upgradeWebSocket, injectWebSocket } = createNodeWebSocket({ app });
   app.get("/api/health", (c) => c.json({ status: "ok" }));
   mountMira(app, deps.gateway, deps.allowedOrigins, deps.address);

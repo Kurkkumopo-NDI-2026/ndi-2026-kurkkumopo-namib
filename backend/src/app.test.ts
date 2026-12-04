@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createApp } from "./app.js";
 import { MiraGateway } from "./domain/gateway.js";
 import { LinkRegistry } from "./domain/link.js";
@@ -8,6 +8,15 @@ import { Sessions } from "./domain/sessions.js";
 import { SNAPSHOT } from "./testing/snapshot.js";
 
 const ORIGIN = "http://localhost:5173";
+
+beforeEach(() => {
+  vi.spyOn(process.stdout, "write").mockImplementation(() => true);
+  vi.spyOn(process.stderr, "write").mockImplementation(() => true);
+});
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
 
 function app(inference: Inference | null, openings = 5) {
   let draw = 0;
