@@ -52,7 +52,7 @@ function fakePage() {
   const listeners = new Map<string, Listener>();
   const listen = (type: string, listener: Listener) => listeners.set(type, listener);
   const canvas = { addEventListener: listen, requestPointerLock: vi.fn() };
-  const readouts = new Map<string, { textContent: string }>();
+  const readouts = new Map<string, { textContent: string; replaceChildren: (...items: unknown[]) => void }>();
   const setProperty = vi.fn();
   const toggle = vi.fn();
   const frames: ((milliseconds: number) => void)[] = [];
@@ -65,7 +65,7 @@ function fakePage() {
       if (selector === "#view") {
         return canvas;
       }
-      const readout = readouts.get(selector) ?? { textContent: "" };
+      const readout = readouts.get(selector) ?? { textContent: "", replaceChildren: vi.fn() };
       readouts.set(selector, readout);
       return readout;
     },
@@ -435,6 +435,35 @@ describe("the tutorial", () => {
     frames[5](14000);
     expect(shown().minute).toBeGreaterThan(300);
     expect(shown().vigilance.idleSeconds).toBe(10);
+  });
+
+  it("shows its steps on the visor, the current one with what to do, until it is over", async () => {
+    const { frames, readouts, press } = fakePage();
+    await import("./main");
+    const panel = readouts.get("#tutorial");
+    const items = vi.mocked(readouts.get('[data-tutorial="steps"]')!.replaceChildren).mock.calls[0] as {
+      textContent: string;
+      className: string;
+    }[];
+
+    expect(readouts.get('[data-tutorial="skip"]')?.textContent).toBe("F2 : passer le tutoriel");
+    viewing("Screen_Minitel");
+    frames[0](0);
+    viewing(null);
+    frames[1](1000);
+    expect(panel).toMatchObject({ hidden: false });
+    expect(items).toHaveLength(8);
+    expect(items.slice(0, 3)).toMatchObject([
+      { textContent: "Quitter le Minitel", className: "done" },
+      { textContent: "Ouvrir une TV", className: "current" },
+      { className: "todo" },
+    ]);
+    expect(readouts.get('[data-tutorial="action"]')?.textContent).toContain("Check-list");
+
+    press("F2", "F2");
+    frames[2](2000);
+    expect(panel).toMatchObject({ hidden: true });
+    expect(readouts.get('[data-tutorial="action"]')?.textContent).toBe("");
   });
 
   it("is skipped with its key at any time, once", async () => {

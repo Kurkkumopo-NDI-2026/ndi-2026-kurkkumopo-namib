@@ -91,6 +91,47 @@ body {
   font-size: 17px;
 }
 
+.hud-tutorial {
+  top: calc(var(--hud-margin) + 112px);
+  right: var(--hud-margin);
+  width: 300px;
+  padding: 12px 18px;
+}
+
+.hud-tutorial ol {
+  margin: 10px 0;
+  padding: 0;
+  list-style: none;
+}
+
+.hud-tutorial li {
+  padding: 2px 0;
+  color: var(--holo-dim);
+}
+
+.hud-tutorial li::before {
+  content: "· ";
+}
+
+.hud-tutorial li.done::before {
+  content: "✓ ";
+}
+
+.hud-tutorial li.current {
+  color: var(--holo);
+}
+
+.hud-tutorial li.current::before {
+  content: "▸ ";
+}
+
+.hud-tutorial p {
+  margin: 0 0 10px;
+  padding: 6px 8px;
+  border-left: 2px solid var(--holo);
+  text-transform: none;
+}
+
 .hud-reticle {
   position: absolute;
   top: 50%;
@@ -177,6 +218,11 @@ body {
 .focused .hud-panel,
 .focused .hud-reticle {
   display: none;
+}
+
+/* The tutorial stays in sight on every monitor, the Minitel first. */
+.hud-tutorial:not([hidden]) {
+  display: block;
 }
 
 .looking:not(.focused) .hud-hint-seat,

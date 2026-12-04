@@ -10,7 +10,16 @@ import { MODEL_NAMES, modelUrl } from "./scene/assets";
 import { ENDING_FIELDS, endingTexts } from "./view/ending";
 import type { FocusTarget } from "./view/focus";
 import { HUD_FIELDS, hudReadouts } from "./view/hud";
-import { advance, isRunning, miraLines, SKIP_KEY, TUTORIAL_START, type TutorialSignal } from "./view/tutorial";
+import {
+  advance,
+  isRunning,
+  miraLines,
+  SKIP_HINT,
+  SKIP_KEY,
+  TUTORIAL_START,
+  type TutorialSignal,
+  tutorialPanel,
+} from "./view/tutorial";
 import { createViewer } from "./viewer";
 
 const canvas = document.querySelector<HTMLCanvasElement>("#view")!;
@@ -103,6 +112,21 @@ document.addEventListener("pointermove", (event) => {
 const readouts = HUD_FIELDS.map((field) => [field, document.querySelector(`[data-hud="${field}"]`)!] as const);
 const aim = document.querySelector('[data-hud="aim"]')!;
 const ending = document.querySelector<HTMLElement>("#ending")!;
+const tutorialBox = document.querySelector<HTMLElement>("#tutorial")!;
+const tutorialSteps = tutorialPanel(tutorial).steps.map(() => document.createElement("li"));
+document.querySelector('[data-tutorial="steps"]')!.replaceChildren(...tutorialSteps);
+const tutorialAction = document.querySelector('[data-tutorial="action"]')!;
+document.querySelector('[data-tutorial="skip"]')!.textContent = SKIP_HINT;
+/** Paints the steps of the tutorial on the visor, or hides them once it is over. */
+const showTutorial = (): void => {
+  const panel = tutorialPanel(tutorial);
+  tutorialBox.hidden = !panel.shown;
+  tutorialAction.textContent = panel.action;
+  panel.steps.forEach(({ label, status }, rank) => {
+    tutorialSteps[rank].textContent = label;
+    tutorialSteps[rank].className = status;
+  });
+};
 const endingLines = ENDING_FIELDS.map((field) => [field, document.querySelector(`[data-ending="${field}"]`)!] as const);
 /** What filled the view on the last frame, to tell the tutorial when it changes. */
 let focused: FocusTarget = null;
@@ -126,6 +150,7 @@ const frame = (milliseconds: number): void => {
   for (const [field, element] of readouts) {
     element.textContent = texts[field];
   }
+  showTutorial();
   ending.hidden = mission.outcome === "running";
   const endTexts = endingTexts(mission);
   for (const [field, element] of endingLines) {
