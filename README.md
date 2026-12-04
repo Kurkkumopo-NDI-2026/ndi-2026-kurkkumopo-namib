@@ -53,8 +53,8 @@ Tests Vitest à côté de chaque fichier (`*.test.ts`), couverture LCOV analysé
 | [Développez façon TPS](#développez-façon-tps) | ✅ en place | CI, SonarCloud, [`AGENT.md`](AGENT.md) |
 | [GreenSkill](#greenskill) | ✅ en place | [`.claude/skills/greenskill-analyser/`](.claude/skills/greenskill-analyser/), [`green-reports/`](green-reports/) |
 | [IA qu'à demander](#ia-quà-demander) | ✅ en place | [`backend/src/adapters/mcp.ts`](backend/src/adapters/mcp.ts), [`backend/src/domain/tools.ts`](backend/src/domain/tools.ts) |
-| [curl-moi ça](#curl-moi-ça) | ⏳ pas commencé | — |
-| [Un café, deux sucres, trois erreurs dans les logs](#un-café-deux-sucres-trois-erreurs-dans-les-logs) | 🚧 en cours | [`backend/src/logger.ts`](backend/src/logger.ts), [`backend/src/adapters/logging.ts`](backend/src/adapters/logging.ts) |
+| [curl-moi ça](#curl-moi-ça) | 🚧 en cours | [`frontend/src/terminal/`](frontend/src/terminal/) |
+| [Un café, deux sucres, trois erreurs dans les logs](#un-café-deux-sucres-trois-erreurs-dans-les-logs) | 🚧 en cours | [`backend/src/logger.ts`](backend/src/logger.ts), [backend/README.md](backend/README.md#journaux) |
 
 ### Développez façon TPS
 
@@ -83,7 +83,7 @@ Un skill Claude qui détecte et corrige le code qui surconsomme CPU, mémoire, I
 
 [Page du défi](https://www.nuitdelinfo.com/defis/01a21d6c-59ac-7989-829e-9b1e89e6bf0b) · Cyberg
 
-Un serveur MCP branché sur le jeu : une IA externe (assistant de bureau, éditeur) suit Stéphane depuis le « QG » avec les mêmes six outils que MIRA.
+Un serveur MCP branché sur le jeu : une IA externe (assistant de bureau, éditeur) suit Stéphane depuis le « QG » avec les sept outils de MIRAGE.
 
 | Outil | Type |
 |---|---|
@@ -91,6 +91,7 @@ Un serveur MCP branché sur le jeu : une IA externe (assistant de bureau, édite
 | `lister_alertes` | lecture |
 | `etat_robots` | lecture |
 | `lire_vigilance` | lecture |
+| `projeter` | lecture : simule la journée avec et sans un ordre, sans le donner |
 | `envoyer_ordre` | action |
 | `basculer_veille` | action |
 
@@ -111,7 +112,7 @@ Un serveur MCP branché sur le jeu : une IA externe (assistant de bureau, édite
    }
    ```
 
-3. Demander par exemple « Comment va Stéphane ? » ou « Replie les panneaux ».
+3. Demander par exemple « Comment va Stéphane ? », « Que gagnerait-il à couper le labo ? » ou « Replie les panneaux ».
 
 Sécurité :
 - Chaque requête doit porter le code d'appairage de l'onglet.
@@ -127,7 +128,10 @@ Contrat complet et limites connues : [backend/README.md](backend/README.md#serve
 
 Une version terminal du site : `curl -sL https://<site>` doit rendre du texte sur 80 colonnes, pas du HTML. Il faut au moins 3 écrans, une action qui modifie l'état, et un peu de style ANSI.
 
-Pas commencé.
+Fait :
+- [`frontend/src/terminal/canvas.ts`](frontend/src/terminal/canvas.ts) : une grille de caractères (80 colonnes pour le défi) où l'on écrit du texte à une position, avec un style ANSI par caractère. Elle se rend en texte brut ou en couleurs ANSI, sans espaces en fin de ligne, et chaque ligne colorée se termine par un retour au style normal.
+
+Reste à faire : une route côté serveur qui reconnaît curl (en-têtes `User-Agent` et `Accept`) et répond en `text/plain`, l'accueil, au moins 3 écrans, et une action visible à la fois dans le terminal et dans le jeu.
 
 ### Un café, deux sucres, trois erreurs dans les logs
 
@@ -135,10 +139,14 @@ Pas commencé.
 
 Journaliser les erreurs à plusieurs niveaux du projet, et pouvoir retrouver celles des derniers jours avec la date, le composant et un message utile.
 
-Fait :
-- Le backend écrit une ligne JSON par événement : `time`, `level` (`info`, `warn`, `error`), `component`, `msg`, plus des champs utiles. Les erreurs vont sur stderr, le reste sur stdout.
-- Chaque requête HTTP est journalisée avec sa méthode, son chemin, son statut et sa durée. Le niveau dépend du statut : `warn` pour les 4xx, `error` pour les 5xx. Les `/api/health` réussis ne sont pas journalisés.
-- Une exception non gérée est journalisée avec sa pile et renvoie un `500` générique, sans détail au client.
+Fait, à plusieurs niveaux du projet :
+- **Format commun** : une ligne JSON par événement, avec `time`, `level` (`info`, `warn`, `error`), `component`, `msg` et des champs utiles. Les erreurs vont sur stderr, le reste sur stdout.
+- **API** (`component: "api"`) : chaque requête avec sa méthode, son chemin, son statut et sa durée, en `warn` pour un 4xx et en `error` pour un 5xx. Une exception non gérée est journalisée avec sa pile et renvoie un `500` générique au client.
+- **Base de données** (`db`) : base SQLite impossible à ouvrir, requête SQL en échec avec son code d'erreur. Les valeurs envoyées ne sont jamais journalisées.
+- **Modèle de MIRA** (`inference`) : appel au modèle en échec.
+- **Navigateur** (`frontend`) : le jeu remonte ses erreurs JavaScript (message, page, fichier, ligne, pile) via `POST /api/client-errors`, avec un quota par adresse IP.
+
+Détail des composants : [backend/README.md](backend/README.md#journaux).
 
 Reste à faire : pouvoir rechercher les erreurs des derniers jours.
 
