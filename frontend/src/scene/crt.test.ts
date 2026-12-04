@@ -1,6 +1,17 @@
 import { Texture } from "three";
 import { describe, expect, it } from "vitest";
-import { createCrtMaterial, DRONE_FEED, interferenceBurst, TOOL_SCREEN, updateCrt } from "./crt";
+import {
+  createCrtMaterial,
+  DRONE_FEED,
+  interferenceBurst,
+  nextVision,
+  showStatic,
+  showVision,
+  switchStatic,
+  TOOL_SCREEN,
+  updateCrt,
+  visionLook,
+} from "./crt";
 
 describe("interferenceBurst", () => {
   it("is clean most of the time", () => {
@@ -50,5 +61,59 @@ describe("updateCrt", () => {
     updateCrt(material, 0.225);
     expect(material.uniforms.uTime.value).toBe(0.225);
     expect(material.uniforms.uBurst.value).toBeCloseTo(1);
+  });
+});
+
+describe("switchStatic", () => {
+  it("fills the picture with static at a switch of camera, then fades it out within a moment", () => {
+    expect(switchStatic(0)).toBe(1);
+    expect(switchStatic(0.175)).toBeCloseTo(0.5);
+    expect(switchStatic(0.35)).toBe(0);
+    expect(switchStatic(Infinity)).toBe(0);
+    expect(switchStatic(-1)).toBe(0);
+  });
+
+  it("is shown on the screen", () => {
+    const material = createCrtMaterial(new Texture(), DRONE_FEED);
+    expect(material.uniforms.uStatic.value).toBe(0);
+    showStatic(material, 0.4);
+    expect(material.uniforms.uStatic.value).toBe(0.4);
+  });
+});
+
+describe("vision modes", () => {
+  it("cycle from day to night to thermal, then back to day", () => {
+    expect(nextVision("JOUR")).toBe("NUIT");
+    expect(nextVision("NUIT")).toBe("INFRAROUGE");
+    expect(nextVision("INFRAROUGE")).toBe("JOUR");
+  });
+
+  it("make the day picture readable: lightly graded, little noise, brighter as the light is low", () => {
+    const noon = visionLook("JOUR", 1);
+    const dawn = visionLook("JOUR", 0.1);
+    expect(noon.mode).toBe(1);
+    expect(noon.grade).toBeLessThan(DRONE_FEED.grade / 2);
+    expect(noon.interference).toBeLessThan(DRONE_FEED.interference / 2);
+    expect(dawn.gain).toBeGreaterThan(noon.gain);
+  });
+
+  it("amplify the night picture hard, with more grain than by day", () => {
+    const night = visionLook("NUIT", 0);
+    expect(night.mode).toBe(2);
+    expect(night.gain).toBeGreaterThan(2);
+    expect(night.grain).toBeGreaterThan(visionLook("JOUR", 0).grain * 4);
+    expect(visionLook("NUIT", 1).gain).toBeLessThan(night.gain);
+  });
+
+  it("read the heat in the thermal picture as it is, without grading", () => {
+    expect(visionLook("INFRAROUGE", 0.5)).toMatchObject({ mode: 3, gain: 1, grade: 0 });
+  });
+
+  it("are set on the screen, the other screens showing their picture as drawn", () => {
+    const material = createCrtMaterial(new Texture(), DRONE_FEED);
+    expect(createCrtMaterial(new Texture(), TOOL_SCREEN).uniforms.uVision.value).toBe(0);
+    showVision(material, visionLook("NUIT", 0));
+    const { uVision, uGain, uGrade, uInterference, uGrain } = material.uniforms;
+    expect([uVision.value, uGain.value, uGrade.value, uInterference.value, uGrain.value]).toEqual([2, 2.2, 0, 0.55, 0.16]);
   });
 });

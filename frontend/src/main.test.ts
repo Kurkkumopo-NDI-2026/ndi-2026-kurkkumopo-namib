@@ -26,7 +26,8 @@ const viewer = {
   resize: vi.fn(),
   click: vi.fn(),
   leave: vi.fn(),
-  type: vi.fn((_key: string) => false),
+  type: vi.fn((_key: string, _code: string) => false),
+  release: vi.fn(),
   focusOn: vi.fn(),
   say: vi.fn(),
 };
@@ -102,6 +103,7 @@ function fakePage() {
     listeners.get(type)?.(event(movementX, movementY, pointerType, "", ""));
   const press = (code: string, key = "", modifiers: Modifiers = {}) =>
     listeners.get("keydown")?.({ ...event(0, 0, "", code, key), ...modifiers });
+  const release = (code: string, key = "") => listeners.get("keyup")?.(event(0, 0, "", code, key));
   /** Leaves the first screen with its key, then forgets the keys pressed so far. */
   const start = () => {
     press("Digit1", "1");
@@ -126,6 +128,7 @@ function fakePage() {
     frames,
     fire,
     press,
+    release,
     preventDefault,
     buttons,
     start,
@@ -517,7 +520,7 @@ it("goes back to the seat on Tab, the way back from the Minitel", async () => {
   start();
 
   press("Tab", "Tab");
-  expect(viewer.type).toHaveBeenCalledWith("Tab");
+  expect(viewer.type).toHaveBeenCalledWith("Tab", "Tab");
   expect(viewer.leave).toHaveBeenCalledOnce();
 });
 
@@ -530,8 +533,8 @@ it("types on the Minitel the keys it takes, Space and digits included, without g
   press("Space", " ");
   viewer.type.mockReturnValueOnce(true);
   press("Digit2", "2");
-  expect(viewer.type).toHaveBeenCalledWith(" ");
-  expect(viewer.type).toHaveBeenCalledWith("2");
+  expect(viewer.type).toHaveBeenCalledWith(" ", "Space");
+  expect(viewer.type).toHaveBeenCalledWith("2", "Digit2");
   expect(preventDefault).toHaveBeenCalledTimes(2);
   expect(viewer.leave).not.toHaveBeenCalled();
   expect(viewer.say).toHaveBeenCalledOnce();
@@ -546,7 +549,18 @@ it("leaves the shortcuts of the browser alone, but types with AltGr", async () =
   press("KeyC", "c", { metaKey: true });
   expect(viewer.type).not.toHaveBeenCalled();
   press("Digit0", "@", { ctrlKey: true, altKey: true });
-  expect(viewer.type).toHaveBeenCalledWith("@");
+  expect(viewer.type).toHaveBeenCalledWith("@", "Digit0");
+});
+
+it("hands the keys pressed and released to the viewer by their place on the keyboard, for the stick", async () => {
+  const { press, release, start } = fakePage();
+  await import("./main");
+  start();
+
+  press("KeyW", "z");
+  expect(viewer.type).toHaveBeenCalledWith("z", "KeyW");
+  release("KeyW", "z");
+  expect(viewer.release).toHaveBeenCalledWith("KeyW");
 });
 
 it("ignores the other keys", async () => {

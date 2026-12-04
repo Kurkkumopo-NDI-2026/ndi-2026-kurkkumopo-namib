@@ -21,16 +21,16 @@ describe("createFeedOverlay", () => {
     expect(overlay.plane.material).toMatchObject({ transparent: true, depthTest: false, fog: false });
   });
 
-  it("writes its two lines, and only repaints when they change", () => {
+  it("writes its lines and its telemetry, and only repaints when they change", () => {
     const { overlay, texts } = setup();
     const texture = (overlay.plane.material as MeshBasicMaterial).map!;
     const version = texture.version;
-    overlay.show("CH2019 : RONDE AUTOUR DU CAMP", "1 CAMP");
-    expect(texts).toEqual(["CH2019 : RONDE AUTOUR DU CAMP", "1 CAMP"]);
+    overlay.show("CAMERA DU MAT · CAMP", "[1 MAT]", ["ALIM CAMP", "CAP 180 S"]);
+    expect(texts).toEqual(["CAMERA DU MAT · CAMP", "[1 MAT]", "ALIM CAMP", "CAP 180 S"]);
     expect(texture.version).toBe(version + 1);
-    overlay.show("CH2019 : RONDE AUTOUR DU CAMP", "1 CAMP");
-    expect(texts).toHaveLength(2);
-    overlay.show("CH2019 : EN PANNE", "1 CAMP");
+    overlay.show("CAMERA DU MAT · CAMP", "[1 MAT]", ["ALIM CAMP", "CAP 180 S"]);
     expect(texts).toHaveLength(4);
+    overlay.show("CAMERA DU MAT · CAMP", "[1 MAT]", ["ALIM CAMP", "CAP 181 S"]);
+    expect(texts).toHaveLength(8);
   });
 });

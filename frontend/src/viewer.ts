@@ -10,12 +10,37 @@ import {
 } from "three";
 import type { Command } from "./game/commands";
 import { type MissionState, startMission } from "./game/state";
+import { weatherOf } from "./game/weather";
 import { buildCockpitScene, facingPose, findScreen, fitScreens, mountDevices, seatPosition } from "./scene/cockpit";
 import { aimText, bindControl, type ControlSpec } from "./scene/controlLayout";
 import { buildSwitchboard } from "./scene/controls";
-import { createCrtMaterial, DRONE_FEED, TOOL_SCREEN, updateCrt } from "./scene/crt";
-import { campShot, chaseShot, flyDrone, type News, newsOf, type Shot, spotShot } from "./scene/drone";
+import {
+  createCrtMaterial,
+  DRONE_FEED,
+  nextVision,
+  showStatic,
+  showVision,
+  switchStatic,
+  TOOL_SCREEN,
+  updateCrt,
+  type Vision,
+  visionLook,
+} from "./scene/crt";
+import {
+  type Gaze,
+  gazeAt,
+  MAST_EYE,
+  MAST_SPOT,
+  mastSweep,
+  mastTarget,
+  mastView,
+  type News,
+  newsOf,
+  onboardView,
+  turnMast,
+} from "./scene/drone";
 import { createFeedOverlay } from "./scene/feedOverlay";
+import { airborne } from "./scene/flight";
 import { createGlitchPass, setGlitch } from "./scene/glitch";
 import { buildHolograms, hologramViewport, spinHolograms } from "./scene/hologram";
 import { createLiveMonitor } from "./scene/liveMonitor";
@@ -24,6 +49,8 @@ import { createMapMonitor } from "./scene/mapMonitor";
 import { createMinitel } from "./scene/minitel";
 import { buildOutdoor, type Models, pickModel } from "./scene/outdoor";
 import { LIVE_SCREENS, SCREEN_LABELS, SCREEN_NAMES, type ScreenName, type ToolScreen } from "./scene/screens";
+import { heightAt } from "./scene/terrain";
+import { createThermal } from "./scene/thermal";
 import {
   type FocusState,
   type FocusTarget,
@@ -33,7 +60,21 @@ import {
   SEATED,
   shownTarget,
 } from "./view/focus";
-import { feedCaption, type Subject } from "./view/activity";
+import {
+  type CameraId,
+  cameraOfKey,
+  canSteer,
+  feedKeys,
+  feedTitle,
+  mastSubject,
+  NEUTRAL,
+  type Readings,
+  STEER_CODES,
+  type StickPosition,
+  stickOf,
+  surveyCamera,
+  telemetry,
+} from "./view/feed";
 import { applyLook, type Look } from "./view/look";
 
 /** The drone feed fills a 4:3 TV tube. */
@@ -43,20 +84,8 @@ const FEED_HEIGHT = 576;
 const HOME_PITCH = 0.1;
 /** Keys that pick an option of the open crisis on the Alerts screen, by rank. */
 const OPTION_KEYS = ["1", "2", "3"];
-/** What the drone feed can follow, picked on the drone screen by the keys 1 to 5. */
-const SUBJECTS: readonly Subject[] = [null, "mule", "scout", "drone1", "drone2"];
-const SUBJECT_KEYS = SUBJECTS.map((_, index) => String(index + 1));
-const SUBJECT_LABELS = ["CAMP", "MULE", "CH2019", "DRONE 1", "DRONE 2"];
-/** Real seconds the camp view shows what just changed, before it goes back to circling the camp. */
+/** Real seconds the mast camera looks at what just changed, before it goes back to sweeping the camp. */
 const NEWS_SECONDS = 8;
-
-/** The keys of the drone screen, the subject followed in brackets. */
-function subjectKeys(followed: Subject): string {
-  return SUBJECTS.map((subject, index) => {
-    const key = `${SUBJECT_KEYS[index]} ${SUBJECT_LABELS[index]}`;
-    return subject === followed ? `[${key}]` : key;
-  }).join("  ");
-}
 
 /** The part of the WebGL renderer the viewer draws with. */
 export interface Renderer {
@@ -110,11 +139,14 @@ export interface Viewer {
   /** MIRA writes sentences on the Minitel, uppercase without accents, once done with what she was saying. */
   say(sentences: readonly string[]): void;
   /**
-   * A key typed on the keyboard, by its `KeyboardEvent.key`. False when the monitor in view has no use for it.
-   * The Minitel takes text; the Alerts screen takes 1 to 3 to pick an option of the oldest open crisis; the drone
-   * screen takes 1 to 5 to pick what its feed follows.
+   * A key pressed on the keyboard, by its `KeyboardEvent.key` and `KeyboardEvent.code`. False when the monitor in
+   * view has no use for it. The Minitel takes text; the Alerts screen takes 1 to 3 to pick an option of the oldest
+   * open crisis; the drone screen takes 1 to 3 to pick a camera, V to change its vision mode, and the stick keys
+   * while the camera of the survey drone is shown.
    */
-  type(key: string): boolean;
+  type(key: string, code?: string): boolean;
+  /** A key released, by its `KeyboardEvent.code`: the stick of the survey drone goes back as the keys are let go. */
+  release(code: string): void;
 }
 
 /**
@@ -130,13 +162,22 @@ export function createViewer(
 ): Viewer {
   const outdoor = buildOutdoor(models);
   const feed = new WebGLRenderTarget(FEED_WIDTH, FEED_HEIGHT);
-  const drone = new PerspectiveCamera(50, FEED_WIDTH / FEED_HEIGHT, 1, 400);
-  outdoor.scene.add(drone);
-  const overlay = createFeedOverlay(drone, makeCanvas());
-  let subject: Subject = null;
-  let shot = campShot(0);
-  /** What last changed in the camp, shown by the camp view until `until`. */
+  const feedCamera = new PerspectiveCamera(50, FEED_WIDTH / FEED_HEIGHT, 0.1, 400);
+  outdoor.scene.add(feedCamera);
+  const overlay = createFeedOverlay(feedCamera, makeCanvas());
+  const thermal = createThermal(outdoor.scene);
+  let camera: CameraId = "mast";
+  let vision: Vision = "JOUR";
+  /** When the camera last changed, for the burst of static of the switch. */
+  let switchedAt = -Infinity;
+  let mastAim: Gaze = gazeAt(MAST_EYE, mastSweep(0));
+  /** What last changed in the camp, looked at by the mast camera until `until`. */
   let news: { readonly about: News; readonly until: number } | null = null;
+  /** The survey drone of the last frame: the feed switches once to the camera of a new one. */
+  let surveyor: CameraId | null = null;
+  /** The stick keys held down, and the stick as last sent. */
+  const held = new Set<string>();
+  let stick: StickPosition = NEUTRAL;
 
   const minitel = createMinitel(makeCanvas(), onMessage);
   const monitors = LIVE_SCREENS.map((name) => createLiveMonitor(name, makeCanvas()));
@@ -209,27 +250,71 @@ export function createViewer(
     }
   };
 
-  const follow = (key: string): boolean => {
-    const index = SUBJECT_KEYS.indexOf(key);
-    if (index < 0) {
+  const pick = (next: CameraId): void => {
+    if (next !== camera) {
+      camera = next;
+      switchedAt = now;
+      held.clear();
+    }
+  };
+
+  /** True while the drone screen fills the view on the camera of the survey drone. */
+  const steering = (): boolean =>
+    focus.to === "Screen_Drone" && isSettled(focus, now) && shown !== null && canSteer(shown, camera);
+
+  /** Sends the stick of the held keys when it changed, or puts it back to neutral once it no longer steers. */
+  const moveStick = (): void => {
+    if (!steering()) {
+      held.clear();
+    }
+    const wanted = stickOf(held);
+    if (wanted.turn !== stick.turn || wanted.thrust !== stick.thrust) {
+      stick = wanted;
+      dispatch({ type: "steer", ...wanted });
+    }
+  };
+
+  const useDroneKey = (key: string, code: string): boolean => {
+    if (code === "KeyV") {
+      vision = nextVision(vision);
+      return true;
+    }
+    const picked = cameraOfKey(key, code);
+    if (picked) {
+      pick(picked);
+      moveStick();
+      return true;
+    }
+    if (!STEER_CODES.includes(code) || !steering()) {
       return false;
     }
-    subject = SUBJECTS[index];
+    held.add(code);
+    moveStick();
     return true;
   };
 
-  /** The machine the feed follows: the one picked, or else the one that just left or came back. */
-  const followed = (seconds: number): Subject => {
-    const recent = news && seconds < news.until ? news.about : null;
-    return subject ?? (recent && "machine" in recent ? recent.machine : null);
+  const readingsOf = (mission: MissionState): Readings => {
+    if (camera === "mast") {
+      return { vision, battery: null, heading: mastAim.yaw, speed: 0, height: MAST_EYE[1] - heightAt(...MAST_SPOT) };
+    }
+    const drone = outdoor.poseOf(camera);
+    const height = drone.y - heightAt(drone.x, drone.z);
+    return { vision, battery: mission.machines[camera].battery, heading: drone.heading, speed: drone.speed, height };
   };
 
-  const wantedShot = (seconds: number): Shot => {
-    const target = followed(seconds);
-    if (target) {
-      return chaseShot(outdoor.poseOf(target));
-    }
-    return news && seconds < news.until && "spot" in news.about ? spotShot(news.about.spot) : campShot(seconds);
+  const filmFeed = (seconds: number, elapsed: number, mission: MissionState): void => {
+    const recent = news && seconds < news.until ? news.about : null;
+    const target = mastTarget(recent, outdoor.poseOf, seconds);
+    mastAim = turnMast(mastAim, gazeAt(MAST_EYE, target), elapsed);
+    const view = camera === "mast" ? mastView(mastAim) : onboardView(outdoor.poseOf(camera));
+    feedCamera.position.copy(view.position);
+    feedCamera.quaternion.copy(view.quaternion);
+    const flying = camera !== "mast" && airborne(outdoor.poseOf(camera));
+    const title = feedTitle(mission, camera, mastSubject(recent), flying);
+    overlay.show(title, feedKeys(camera, vision, canSteer(mission, camera)), telemetry(readingsOf(mission)));
+    showStatic(droneScreen, switchStatic(seconds - switchedAt));
+    showVision(droneScreen, visionLook(vision, weatherOf(mission).sunlight));
+    thermal.show(vision === "INFRAROUGE", mission);
   };
 
   const choose = (key: string): boolean => {
@@ -267,6 +352,7 @@ export function createViewer(
     },
     leave() {
       focus = moveFocus(focus, null, now);
+      moveStick();
     },
     focusOn(screen) {
       focus = { from: screen, to: screen, since: -Infinity };
@@ -274,7 +360,7 @@ export function createViewer(
     say(sentences) {
       minitel.say(sentences, now);
     },
-    type(key) {
+    type(key, code = "") {
       if (!isSettled(focus, now)) {
         return false;
       }
@@ -282,9 +368,13 @@ export function createViewer(
         return choose(key);
       }
       if (focus.to === "Screen_Drone") {
-        return follow(key);
+        return useDroneKey(key, code);
       }
       return focus.to === "Screen_Minitel" && minitel.press(key, now, lastMission);
+    },
+    release(code) {
+      held.delete(code);
+      moveStick();
     },
     resize(newWidth, newHeight) {
       width = newWidth;
@@ -303,6 +393,12 @@ export function createViewer(
         news = { about: change, until: seconds + NEWS_SECONDS };
       }
       shown = mission;
+      const flown = surveyCamera(mission);
+      if (flown && flown !== surveyor) {
+        pick(flown);
+      }
+      surveyor = flown;
+      moveStick();
       const focused = shownTarget(focus, now);
       placeEye(focused);
       const seated = focused === null && isSettled(focus, now);
@@ -310,8 +406,7 @@ export function createViewer(
 
       outdoor.animate(seconds, mission);
       map.update(mission, outdoor.poseOf);
-      shot = flyDrone(drone, shot, wantedShot(seconds), elapsed);
-      overlay.show(feedCaption(mission, followed(seconds)), subjectKeys(subject));
+      filmFeed(seconds, elapsed, mission);
       spinHolograms(holograms, seconds);
       minitel.update(seconds);
       for (const monitor of monitors) {
@@ -323,7 +418,7 @@ export function createViewer(
       }
 
       renderer.setRenderTarget(feed);
-      renderer.render(outdoor.scene, drone);
+      renderer.render(outdoor.scene, feedCamera);
       renderer.setRenderTarget(glitch > 0 ? broken : null);
       renderer.setViewport(0, 0, width, height);
       renderer.render(room, eye);

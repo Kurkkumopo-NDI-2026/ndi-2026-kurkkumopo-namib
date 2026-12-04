@@ -1,28 +1,34 @@
-import { type PerspectiveCamera, Vector3 } from "three";
+import { Euler, Quaternion, Vector3 } from "three";
 import { MACHINE_IDS, type MachineId, type MissionState } from "../game/state";
-import type { Pose } from "./routes";
+import type { Drawn } from "./outdoor";
 import { heightAt } from "./terrain";
-
-const ORBIT_RADIUS = 36;
-const ORBIT_SPEED = 0.05;
-const ALTITUDE = 30;
-/** The camera follows a machine from this far behind and this high above it, looking a little ahead of it. */
-const CHASE_DISTANCE = 9;
-const CHASE_HEIGHT = 6;
-const LEAD = 2;
-/** Least height of the camera over the dunes. */
-const CLEARANCE = 2;
-/** How quickly the camera settles on a new shot: the share of the way left goes down by e every 1/SETTLE second. */
-const SETTLE = 2;
 
 /** Where the solar array and the wind turbines stand, as x and z. */
 const PANELS_SPOT = [-10, -7] as const;
 const TURBINES_SPOT = [-16.5, 2] as const;
-/** A spot of the camp is shown from this far aside and this high above it. */
-const SPOT_OFFSET = [7, 11, 11] as const;
+
+/** The weather mast of the camp, as x and z, as in `CAMP_LAYOUT`, and its camera just above the anemometer. */
+export const MAST_SPOT = [7, 8] as const;
+export const MAST_EYE: readonly [number, number, number] = [MAST_SPOT[0], heightAt(...MAST_SPOT) + 4.6, MAST_SPOT[1]];
+/** Radians per second the mast camera pans and tilts at, at most. */
+const PAN_SPEED = 0.5;
+const TILT_SPEED = 0.3;
+/** The mast camera sweeps the camp, slowly, from the solar array to the antenna, looking past the tent. */
+const SWEEP_CENTRE = -2.3;
+const SWEEP_SPAN = 1.4;
+const SWEEP_SPEED = 0.06;
+const SWEEP_RADIUS = 13;
+
+/** Where the camera of a drone hangs under its body, ahead of its centre, in the frame of the model. */
+const MOUNT = new Vector3(0, 0.1, 0.33);
+/** Below the horizon, in radians, the camera of a drone looks in flight, and on its pad. */
+const FLIGHT_TILT = (35 * Math.PI) / 180;
+const PAD_TILT = 0.05;
+/** Height above the sand at which the camera of a drone that takes off has tilted fully down. */
+const TILT_HEIGHT = 3;
 
 /** Something that just changed in the camp: a machine that left or came back, or a spot where the camp reacted. */
-export type News = { readonly machine: MachineId } | { readonly spot: readonly [number, number] };
+export type News = { readonly machine: MachineId } | { readonly spot: readonly [number, number]; readonly name: string };
 
 /** What changed between two frames of the mission that the camera should show, or `null` when nothing did. */
 export function newsOf(before: MissionState, after: MissionState): News | null {
@@ -33,47 +39,87 @@ export function newsOf(before: MissionState, after: MissionState): News | null {
   const was = before.camp;
   const is = after.camp;
   if (was.panelsFolded !== is.panelsFolded || was.panelsSanded !== is.panelsSanded) {
-    return { spot: PANELS_SPOT };
+    return { spot: PANELS_SPOT, name: "PANNEAUX SOLAIRES" };
   }
   return was.turbinesBraked !== is.turbinesBraked || was.turbinesBroken !== is.turbinesBroken
-    ? { spot: TURBINES_SPOT }
+    ? { spot: TURBINES_SPOT, name: "EOLIENNES" }
     : null;
 }
 
-/** Where the camera drone is and what it looks at. */
-export interface Shot {
-  readonly eye: Vector3;
-  readonly target: Vector3;
+/** Where a camera points: yaw as the models count headings (0 towards +z, π/2 towards +x), pitch up from level. */
+export interface Gaze {
+  readonly yaw: number;
+  readonly pitch: number;
 }
 
-/** A slow circle above the camp, never perfectly steady. */
-export function campShot(seconds: number): Shot {
-  const angle = 0.9 + seconds * ORBIT_SPEED;
+/** Where a camera is and which way it looks, ready to copy on a three.js camera. */
+export interface View {
+  readonly position: Vector3;
+  readonly quaternion: Quaternion;
+}
+
+/** The gaze from an eye to a point, both as x, y, z. */
+export function gazeAt(eye: readonly [number, number, number], point: readonly [number, number, number]): Gaze {
+  const [dx, dy, dz] = [point[0] - eye[0], point[1] - eye[1], point[2] - eye[2]];
+  return { yaw: Math.atan2(dx, dz), pitch: Math.atan2(dy, Math.hypot(dx, dz)) };
+}
+
+function limit(value: number, step: number): number {
+  return Math.max(-step, Math.min(step, value));
+}
+
+/** Pans and tilts the mast camera for some real seconds towards a gaze, the short way round, at its own pace. */
+export function turnMast(from: Gaze, to: Gaze, seconds: number): Gaze {
+  const pan = Math.atan2(Math.sin(to.yaw - from.yaw), Math.cos(to.yaw - from.yaw));
   return {
-    eye: new Vector3(Math.cos(angle) * ORBIT_RADIUS, ALTITUDE + Math.sin(seconds * 0.7) * 0.6, Math.sin(angle) * ORBIT_RADIUS),
-    target: new Vector3(Math.sin(seconds * 0.31) * 1.5, 1, Math.cos(seconds * 0.23) * 1.5),
+    yaw: from.yaw + limit(pan, PAN_SPEED * seconds),
+    pitch: from.pitch + limit(to.pitch - from.pitch, TILT_SPEED * seconds),
   };
 }
 
-/** Behind and above a machine, turning with it, close enough to see what it does. */
-export function chaseShot(pose: Pose): Shot {
-  const ahead = new Vector3(Math.sin(pose.heading), 0, Math.cos(pose.heading));
-  const eye = new Vector3(pose.x, pose.y + CHASE_HEIGHT, pose.z).addScaledVector(ahead, -CHASE_DISTANCE);
-  eye.y = Math.max(eye.y, heightAt(eye.x, eye.z) + CLEARANCE);
-  return { eye, target: new Vector3(pose.x, pose.y + 1, pose.z).addScaledVector(ahead, LEAD) };
+/** The point of the camp the mast camera looks at when nothing happens, as x, y, z. */
+export function mastSweep(seconds: number): readonly [number, number, number] {
+  const angle = SWEEP_CENTRE + Math.sin(seconds * SWEEP_SPEED) * SWEEP_SPAN;
+  return [Math.cos(angle) * SWEEP_RADIUS, 1, Math.sin(angle) * SWEEP_RADIUS];
 }
 
-/** Close above a spot of the camp, a little aside. */
-export function spotShot([x, z]: readonly [number, number]): Shot {
-  const [dx, dy, dz] = SPOT_OFFSET;
-  return { eye: new Vector3(x + dx, dy, z + dz), target: new Vector3(x, 1, z) };
+/** The point the mast camera should look at: what just changed, a machine wherever it is now, or else the camp. */
+export function mastTarget(
+  news: News | null,
+  poseOf: (id: MachineId) => Drawn,
+  seconds: number,
+): readonly [number, number, number] {
+  if (news && "machine" in news) {
+    const { x, y, z } = poseOf(news.machine);
+    return [x, y + 0.5, z];
+  }
+  return news ? [news.spot[0], 1, news.spot[1]] : mastSweep(seconds);
 }
 
-/** Flies the camera drone some real seconds towards a shot, smoothly, and points it. Returns where it got to. */
-export function flyDrone(camera: PerspectiveCamera, from: Shot, to: Shot, seconds: number): Shot {
-  const share = 1 - Math.exp(-SETTLE * seconds);
-  const shot = { eye: from.eye.clone().lerp(to.eye, share), target: from.target.clone().lerp(to.target, share) };
-  camera.position.copy(shot.eye);
-  camera.lookAt(shot.target);
-  return shot;
+/** A camera looking along an aim: three.js cameras look down their -z, hence the half turn. */
+function lookAlong(aim: Gaze): Quaternion {
+  return new Quaternion().setFromEuler(new Euler(aim.pitch, aim.yaw + Math.PI, 0, "YXZ"));
+}
+
+/** The view of the mast camera with some gaze. */
+export function mastView(aim: Gaze): View {
+  return { position: new Vector3(...MAST_EYE), quaternion: lookAlong(aim) };
+}
+
+/** How far down the camera of a drone looks at some height above the sand: level on its pad, 35° once up. */
+export function gimbalTilt(height: number): number {
+  const share = Math.min(1, Math.max(0, height / TILT_HEIGHT));
+  return PAD_TILT + (FLIGHT_TILT - PAD_TILT) * share;
+}
+
+/**
+ * The view of the camera carried under the nose of a drone as drawn: it moves, turns, banks and pitches
+ * with the body, and looks forward and down.
+ */
+export function onboardView(drone: Drawn): View {
+  const body = new Quaternion().setFromEuler(new Euler(drone.pitch, drone.heading, drone.roll, "YXZ"));
+  const position = MOUNT.clone().applyQuaternion(body).add(new Vector3(drone.x, drone.y, drone.z));
+  const height = drone.y - heightAt(drone.x, drone.z);
+  const look = lookAlong({ yaw: 0, pitch: -gimbalTilt(height) });
+  return { position, quaternion: body.multiply(look) };
 }

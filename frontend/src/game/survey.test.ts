@@ -125,6 +125,15 @@ describe("flySurvey", () => {
     expect(relaunched.survey.x).toBeCloseTo(LAUNCH.x + Math.cos(LAUNCH.heading) * DRONE_SPEED);
   });
 
+  it("forgets the flight of a drone recalled during a crisis, so that a relaunch starts from the helisurface", () => {
+    const crisis = { id: 1, kind: "sandstorm" as const, title: "Tempête", options: [], secondsLeft: 30 };
+    const away: MissionState = { ...flyingAt(40, -30, 1), crises: [crisis] };
+    const docked = flySurvey(deploy(away, "drone1", false), 1);
+    expect(docked.survey).toMatchObject({ drone: null, autopilot: false });
+    const relaunched = flySurvey(deploy(docked, "drone1", true), 1);
+    expect(surveyDrone(relaunched)).toMatchObject({ x: LAUNCH.x, z: LAUNCH.z });
+  });
+
   it("starts drone 2 from the helisurface when it takes over from drone 1", () => {
     const both = deploy(steer(flyingAt(40, -30, 1), 0, 0), "drone2", true);
     const handed = flySurvey(deploy(both, "drone1", false), 0.001);

@@ -10,9 +10,12 @@ import {
   Scene,
 } from "three";
 import { MACHINE_IDS, type MachineId, type MissionState } from "../game/state";
+import { surveyDrone } from "../game/survey";
 import { CAMP_LAYOUT, groundPosition, type ModelName } from "./assets";
 import { approach, lookOf, rotorSpeed, snakeAbout } from "./campLook";
-import { DOCKS, type Motion, type Pose, stepMotion } from "./routes";
+import { buildDuneMarks } from "./duneMarks";
+import { airborne, type Attitude, followSurvey, type Hover, hoverAt, LEVEL, STILL, stepAttitude } from "./flight";
+import { DOCKS, FLYERS, type Motion, type Pose, stepMotion } from "./routes";
 import { SAND_TILE_METRES, sandTexture } from "./sand";
 import { heightAt } from "./terrain";
 
@@ -32,8 +35,6 @@ const MAX_STEP = 0.25;
 const WHEEL_RADIUS = 0.38;
 /** Radians per second of the propellers of a drone in flight. */
 const PROP_SPEED = 40;
-/** Height above the sand from which a drone counts as flying. */
-const AIRBORNE = 0.3;
 /** Roll of a machine broken down out there, left askew where it stopped. */
 const DOWN_TILT = 0.3;
 /** Tilt of the rotors once a gust broke them. */
@@ -45,6 +46,8 @@ const FOLD_ANGLE = -1;
 const FOLD_SECONDS = 1.5;
 /** The sand of a storm closes in, and clears, in about four seconds. */
 const DUST_SECONDS = 4;
+/** Shifts the bob of each drone in time, so that the two never move as one. */
+const HOVER_PHASES: Readonly<Record<MachineId, number>> = { mule: 0, scout: 0, drone1: 0, drone2: 10 };
 /** The viper the scout finds, close to the camp, scaled up to be seen from the drone. */
 export const VIPER = { x: 15, z: -12, turn: 1.1, scale: 2.5 };
 
@@ -62,6 +65,9 @@ const SPIN_SPEEDS: Readonly<Record<string, { axis: "y" | "z"; speed: number }>> 
   Sensor: { axis: "y", speed: 1.5 },
 };
 
+/** A machine as drawn: where it is, how it leans, and its ground speed along its heading in metres per second. */
+export interface Drawn extends Pose, Attitude {}
+
 export interface Spinner {
   readonly part: Object3D;
   readonly axis: "y" | "z";
@@ -73,8 +79,8 @@ export interface Outdoor {
   /** The model of each machine, moved around the scene. */
   readonly machines: Readonly<Record<MachineId, Object3D>>;
   readonly spinners: readonly Spinner[];
-  /** Where a machine stands, as last drawn. */
-  poseOf(id: MachineId): Pose;
+  /** Where a machine stands and how it leans, as last drawn. */
+  poseOf(id: MachineId): Drawn;
   /** Moves what moves, to a time since start in seconds, for the mission as it stands. */
   animate(seconds: number, mission: MissionState): void;
 }
@@ -176,13 +182,30 @@ function partsOf(root: Object3D, prefix: string): Object3D[] {
   return parts;
 }
 
-function placeMachine(rig: Rig, motion: Motion, down: boolean, seconds: number): void {
-  rig.root.position.set(motion.x, motion.y, motion.z);
-  rig.root.rotation.set(0, motion.heading, down ? DOWN_TILT : 0);
+/**
+ * Where the model of a machine goes for its motion: a drone in flight leans with its attitude, bobs and shakes a
+ * little; a machine broken down out there is left askew.
+ */
+function drawnOf(motion: Motion, attitude: Attitude, hover: Hover, down: boolean): Drawn {
+  const shake = airborne(motion) ? hover : STILL;
+  return {
+    x: motion.x,
+    y: motion.y + shake.lift,
+    z: motion.z,
+    heading: motion.heading,
+    roll: attitude.roll + shake.roll + (down ? DOWN_TILT : 0),
+    pitch: attitude.pitch + shake.pitch,
+    speed: attitude.speed,
+  };
+}
+
+function placeMachine(rig: Rig, motion: Motion, drawn: Drawn, seconds: number): void {
+  rig.root.position.set(drawn.x, drawn.y, drawn.z);
+  rig.root.rotation.set(drawn.pitch, drawn.heading, drawn.roll, "YXZ");
   for (const wheel of rig.wheels) {
     wheel.rotation.x = motion.travelled / WHEEL_RADIUS;
   }
-  const flying = motion.y - heightAt(motion.x, motion.z) > AIRBORNE;
+  const flying = airborne(motion);
   for (const prop of rig.props) {
     prop.rotation.y += flying ? PROP_SPEED * seconds : 0;
   }
@@ -241,6 +264,7 @@ export function buildOutdoor(models: Models): Outdoor {
 
   for (const placement of CAMP_LAYOUT) {
     const model = pickModel(models, placement.model);
+    model.name = placement.model;
     model.position.set(...groundPosition(placement));
     model.rotation.y = placement.turn;
     model.scale.setScalar(placement.scale ?? 1);
@@ -250,6 +274,8 @@ export function buildOutdoor(models: Models): Outdoor {
 
   const rigs = {} as Record<MachineId, Rig>;
   const motions = {} as Record<MachineId, Motion>;
+  const attitudes = {} as Record<MachineId, Attitude>;
+  const drawn = {} as Record<MachineId, Drawn>;
   for (const id of MACHINE_IDS) {
     const root = pickModel(models, MACHINE_MODELS[id]);
     root.name = id;
@@ -257,8 +283,11 @@ export function buildOutdoor(models: Models): Outdoor {
     scene.add(root);
     rigs[id] = { root, wheels: partsOf(root, "Wheel_"), props: partsOf(root, "Prop_") };
     motions[id] = { ...DOCKS[id], travelled: 0 };
+    attitudes[id] = LEVEL;
+    drawn[id] = drawnOf(motions[id], LEVEL, STILL, false);
   }
   const viper = pickModel(models, "viper");
+  viper.name = "viper";
   viper.position.set(VIPER.x, heightAt(VIPER.x, VIPER.z), VIPER.z);
   viper.rotation.y = VIPER.turn;
   viper.scale.setScalar(VIPER.scale);
@@ -276,6 +305,8 @@ export function buildOutdoor(models: Models): Outdoor {
     viper,
   };
   const view: CampView = { fold: 0, dust: 0, rotorSpeed: 0, rotorAngle: 0 };
+  const marks = buildDuneMarks();
+  scene.add(marks.group);
   const spinners = collectSpinners(scene);
   let last = 0;
 
@@ -283,7 +314,7 @@ export function buildOutdoor(models: Models): Outdoor {
     scene,
     machines: Object.fromEntries(MACHINE_IDS.map((id) => [id, rigs[id].root])) as Record<MachineId, Object3D>,
     spinners,
-    poseOf: (id) => motions[id],
+    poseOf: (id) => drawn[id],
     animate(seconds, mission) {
       const step = Math.min(MAX_STEP, Math.max(0, seconds - last));
       last = seconds;
@@ -291,9 +322,15 @@ export function buildOutdoor(models: Models): Outdoor {
         part.rotation[axis] = seconds * speed;
       }
       showCamp(camp, view, mission, step);
+      marks.show(mission);
+      const survey = surveyDrone(mission);
       for (const id of MACHINE_IDS) {
-        motions[id] = stepMotion(motions[id], id, mission, step);
-        placeMachine(rigs[id], motions[id], mission.machines[id].status === "down", step);
+        const before = motions[id];
+        motions[id] = survey?.machine === id ? followSurvey(before, survey, step) : stepMotion(before, id, mission, step);
+        attitudes[id] = FLYERS.includes(id) ? stepAttitude(attitudes[id], before, motions[id], step) : LEVEL;
+        const hover = hoverAt(seconds, HOVER_PHASES[id]);
+        drawn[id] = drawnOf(motions[id], attitudes[id], hover, mission.machines[id].status === "down");
+        placeMachine(rigs[id], motions[id], drawn[id], step);
       }
     },
   };
