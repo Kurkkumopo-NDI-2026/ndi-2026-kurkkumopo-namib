@@ -227,6 +227,24 @@ describe("MIRA's suggestions", () => {
     expect(game.said.at(-1)).toEqual(["ENTENDU, JE N'Y TOUCHE PAS."]);
   });
 
+  it("takes O, OUI, N or NON typed on the Minitel as the answer to the proposal shown, without a backend", () => {
+    const { game, remote } = offline();
+    expect(remote.claims("o")).toBe(false);
+    remote.advise([REPAIR]);
+    remote.run(5);
+    expect(remote.claims("météo")).toBe(false);
+    expect(remote.claims(" oui ")).toBe(true);
+    remote.hear("oui", true);
+    expect(game.dispatched).toEqual([{ type: "deploy", machine: "drone2", deployed: true }]);
+    expect(remote.proposing()).toBe(false);
+    remote.run(20);
+    remote.advise([advice({ id: "other", command: { type: "repair", machine: "mule" } })]);
+    remote.run(20);
+    remote.hear("N", true);
+    expect(game.said.at(-1)).toEqual(["ENTENDU, JE N'Y TOUCHE PAS."]);
+    expect(game.dispatched).toHaveLength(1);
+  });
+
   it("takes back what is no longer true", () => {
     const { remote } = offline();
     remote.advise([REPAIR]);

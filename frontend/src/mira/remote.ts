@@ -104,6 +104,9 @@ const SEAT_KEYS: Readonly<Record<string, boolean>> = {
   Numpad2: false,
 };
 
+/** Words typed on the Minitel that answer the proposal shown, as its keys do elsewhere. */
+const ANSWER_WORDS: Readonly<Record<string, boolean>> = { O: true, OUI: true, N: false, NON: false };
+
 const THINKING = [WAITING];
 const ANSWER_LINE = `O : OUI. N : NON. (${PROPOSAL_SECONDS} S)`;
 const PROPOSERS: Readonly<Record<ProposalSource, string>> = { mira: "JE PROPOSE", qg: "LE QG PROPOSE" };
@@ -289,6 +292,10 @@ export function createRemote(backend: string | undefined, wires: Wires, game: Re
     }
   };
 
+  /** The answer a message gives to the proposal shown: yes, no, or null when it is no answer or nothing is proposed. */
+  const typedAnswer = (text: string): boolean | null =>
+    proposals.shown === null ? null : (ANSWER_WORDS[minitelText(text).trim()] ?? null);
+
   const answer = (accepted: boolean): boolean => {
     const answered = answerProposal(proposals);
     proposals = answered.state;
@@ -308,8 +315,13 @@ export function createRemote(backend: string | undefined, wires: Wires, game: Re
   };
 
   return {
-    claims: (text) => gateway !== null && (isLinkQuestion(text) || !game.tutorialRunning()),
+    claims: (text) => typedAnswer(text) !== null || (gateway !== null && (isLinkQuestion(text) || !game.tutorialRunning())),
     hear(text, claimed) {
+      const typed = claimed ? typedAnswer(text) : null;
+      if (typed !== null) {
+        answer(typed);
+        return;
+      }
       if (!claimed || gateway === null) {
         return;
       }
