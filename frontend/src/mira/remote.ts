@@ -2,6 +2,7 @@ import type { Command } from "../game/commands";
 import { compare } from "../game/projection";
 import type { MissionState } from "../game/state";
 import { clip, shout } from "../view/pages";
+import { WAITING } from "./conversation";
 import {
   createGateway,
   type Delay,
@@ -91,7 +92,7 @@ const ANSWER_CHARS = 160;
 const LINK_WORDS = new Set(["CODE", "QG", "LIAISON", "APPAIRAGE"]);
 const PROPOSAL_KEYS: Readonly<Record<string, boolean>> = { Digit1: true, Numpad1: true, Digit2: false, Numpad2: false };
 
-const THINKING = ["..."];
+const THINKING = [WAITING];
 const REFUSED = ["ENTENDU, JE N'Y TOUCHE PAS."];
 const EXPIRED = ["PAS DE REPONSE : J'ABANDONNE L'ORDRE."];
 const QUEUE_FULL = "Stéphane a déjà trop d'ordres à valider : réessayez plus tard.";
