@@ -13,6 +13,7 @@ import { MACHINE_IDS, type MachineId, type MissionState } from "../game/state";
 import { surveyDrone } from "../game/survey";
 import { CAMP_LAYOUT, groundPosition, type ModelName } from "./assets";
 import { approach, lookOf, rotorSpeed, snakeAbout } from "./campLook";
+import { buildDuneMarks } from "./duneMarks";
 import { airborne, type Attitude, followSurvey, type Hover, hoverAt, LEVEL, STILL, stepAttitude } from "./flight";
 import { DOCKS, FLYERS, type Motion, type Pose, stepMotion } from "./routes";
 import { SAND_TILE_METRES, sandTexture } from "./sand";
@@ -304,6 +305,8 @@ export function buildOutdoor(models: Models): Outdoor {
     viper,
   };
   const view: CampView = { fold: 0, dust: 0, rotorSpeed: 0, rotorAngle: 0 };
+  const marks = buildDuneMarks();
+  scene.add(marks.group);
   const spinners = collectSpinners(scene);
   let last = 0;
 
@@ -319,6 +322,7 @@ export function buildOutdoor(models: Models): Outdoor {
         part.rotation[axis] = seconds * speed;
       }
       showCamp(camp, view, mission, step);
+      marks.show(mission);
       const survey = surveyDrone(mission);
       for (const id of MACHINE_IDS) {
         const before = motions[id];

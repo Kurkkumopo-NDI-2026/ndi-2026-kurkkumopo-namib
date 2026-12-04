@@ -17,10 +17,10 @@ import { heightAt } from "./terrain";
 import { fakeModels } from "./testModels";
 
 describe("buildOutdoor", () => {
-  it("places every model of the layout, plus the four machines at their docks and the viper", () => {
+  it("places every model of the layout, the four machines at their docks, the viper and the marks of Dune 7", () => {
     const { scene, machines } = buildOutdoor(fakeModels());
     const placed = scene.children.filter((child) => child.type === "Group");
-    expect(placed).toHaveLength(CAMP_LAYOUT.length + 5);
+    expect(placed).toHaveLength(CAMP_LAYOUT.length + 6);
     expect(machines.drone2.position.toArray()).toEqual([0, 0, 0]);
     expect(machines.mule.name).toBe("mule");
   });
