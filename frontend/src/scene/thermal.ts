@@ -9,7 +9,7 @@ const CHARGING = 0.6;
 const BROKEN = 0.4;
 /** Heat of the sand on the coldest night and on the hottest afternoon, from its temperature in °C. */
 const COLD_SAND = { celsius: 14, heat: 0.08 };
-const HOT_SAND = { celsius: 70, heat: 0.5 };
+const HOT_SAND = { celsius: 70, heat: 0.42 };
 /** The sky, seen cold. */
 const SKY_HEAT = 0.03;
 /** Heat of what warms by itself in the camp: the tent with the lab, the battery shelter, and the viper. */

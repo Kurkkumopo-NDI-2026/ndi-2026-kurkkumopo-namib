@@ -15,7 +15,7 @@ function withMachine(id: MachineId, change: Partial<Machine>, mission: MissionSt
 
 describe("sandHeat", () => {
   it("is warm in the afternoon and cold at night", () => {
-    expect(sandHeat(afternoon)).toBeCloseTo(0.5);
+    expect(sandHeat(afternoon)).toBeCloseTo(0.42);
     expect(sandHeat(night)).toBeLessThan(0.15);
     expect(sandHeat(night)).toBeGreaterThan(0);
   });
