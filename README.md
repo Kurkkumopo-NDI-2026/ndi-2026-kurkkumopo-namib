@@ -54,7 +54,7 @@ Tests Vitest à côté de chaque fichier (`*.test.ts`), couverture LCOV analysé
 | [GreenSkill](#greenskill) | ✅ en place | [`.claude/skills/greenskill-analyser/`](.claude/skills/greenskill-analyser/), [`green-reports/`](green-reports/) |
 | [IA qu'à demander](#ia-quà-demander) | ✅ en place | [`backend/src/adapters/mcp.ts`](backend/src/adapters/mcp.ts), [`backend/src/domain/tools.ts`](backend/src/domain/tools.ts) |
 | [curl-moi ça](#curl-moi-ça) | ⏳ pas commencé | — |
-| [Un café, deux sucres, trois erreurs dans les logs](#un-café-deux-sucres-trois-erreurs-dans-les-logs) | ⏳ pas commencé | — |
+| [Un café, deux sucres, trois erreurs dans les logs](#un-café-deux-sucres-trois-erreurs-dans-les-logs) | 🚧 en cours | [`backend/src/logger.ts`](backend/src/logger.ts), [`backend/src/adapters/logging.ts`](backend/src/adapters/logging.ts) |
 
 ### Développez façon TPS
 
@@ -135,7 +135,12 @@ Pas commencé.
 
 Journaliser les erreurs à plusieurs niveaux du projet, et pouvoir retrouver celles des derniers jours avec la date, le composant et un message utile.
 
-Pas commencé.
+Fait :
+- Le backend écrit une ligne JSON par événement : `time`, `level` (`info`, `warn`, `error`), `component`, `msg`, plus des champs utiles. Les erreurs vont sur stderr, le reste sur stdout.
+- Chaque requête HTTP est journalisée avec sa méthode, son chemin, son statut et sa durée. Le niveau dépend du statut : `warn` pour les 4xx, `error` pour les 5xx. Les `/api/health` réussis ne sont pas journalisés.
+- Une exception non gérée est journalisée avec sa pile et renvoie un `500` générique, sans détail au client.
+
+Reste à faire : pouvoir rechercher les erreurs des derniers jours.
 
 ## Équipe
 
