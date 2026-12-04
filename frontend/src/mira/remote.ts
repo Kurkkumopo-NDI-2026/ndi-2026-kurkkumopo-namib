@@ -26,7 +26,8 @@ import {
   runProposals,
   withdraw,
 } from "./proposals";
-import { effectLines } from "./projectionText";
+import { briefLines, outcomeLines } from "./crisisBrief";
+import { effectLines, optionCosts } from "./projectionText";
 import { minitelText, reply } from "./reply";
 import { missionSnapshot } from "./snapshot";
 import { countdownText, type Suggestion } from "./suggestions";
@@ -158,6 +159,10 @@ export function createRemote(backend: string | undefined, wires: Wires, game: Re
   let voice = SILENT_VOICE;
   /** MIRA's suggestions as last given. */
   let current: readonly Suggestion[] = [];
+  /** The projected cost by tonight of each option of the crises MIRA presented, by crisis. */
+  let briefed: ReadonlyMap<number, readonly string[]> = new Map();
+  /** The last crisis whose closing MIRA told. */
+  let told = 0;
 
   const remember = (question: string, answer: string): void => {
     history = [...history, { question, answer }].slice(-HISTORY_EXCHANGES);
@@ -179,10 +184,31 @@ export function createRemote(backend: string | undefined, wires: Wires, game: Re
     return room;
   };
 
+  /** MIRA presents a crisis on the Minitel as it opens, the option she advises included. */
+  const present = (crisisId: number, advised: number): void => {
+    const mission = game.mission();
+    const crisis = mission.crises.find(({ id }) => id === crisisId)!;
+    const costs = optionCosts(mission, crisis);
+    briefed = new Map([...briefed, [crisisId, costs]]);
+    game.say(briefLines(mission, crisis, costs, advised));
+  };
+
+  /** MIRA tells how each crisis closed since the last frame, whoever closed it. */
+  const tellOutcomes = (): void => {
+    for (const decision of game.mission().decisions.filter(({ crisis }) => crisis > told)) {
+      game.say(outcomeLines(decision, briefed.get(decision.crisis)?.[decision.option]));
+      told = decision.crisis;
+    }
+  };
+
   /** MIRA brings up a new suggestion: on the Minitel, and on the panel as a proposal when it gives an order. */
   const bringUp = (suggestion: Suggestion): void => {
     const { id, priority, text, crisis, command } = suggestion;
-    game.say([shout(text), ...(suggestion.hint ? [shout(suggestion.hint)] : [])]);
+    if (command?.type === "choose") {
+      present(command.crisis, command.option);
+    } else {
+      game.say([shout(text), ...(suggestion.hint ? [shout(suggestion.hint)] : [])]);
+    }
     if (command) {
       const advice = { id, priority, reason: text, crisis };
       offer({ command, label: orderLabel(command, game.mission()) }, "mira", now, advice);
@@ -338,6 +364,8 @@ export function createRemote(backend: string | undefined, wires: Wires, game: Re
       effect = null;
       voice = SILENT_VOICE;
       current = [];
+      briefed = new Map();
+      told = 0;
     },
     run(time) {
       now = time;
@@ -348,6 +376,7 @@ export function createRemote(backend: string | undefined, wires: Wires, game: Re
       }
     },
     advise(suggestions) {
+      tellOutcomes();
       const live = new Set(suggestions.map(({ id }) => id));
       proposals = withdraw(proposals, live);
       current = suggestions;

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { applyCommand, type Command } from "../game/commands";
-import { openCrisis } from "../game/decisions";
+import { decide, openCrisis, runCountdown } from "../game/decisions";
 import { compare } from "../game/projection";
 import { type MissionState, startMission } from "../game/state";
 import type { Fetcher } from "./gateway";
@@ -317,6 +317,39 @@ describe("MIRA's suggestions", () => {
     });
     game.state = { ...game.state, crises: [] };
     expect(remote.panel().time).toBe("");
+  });
+
+  it("presents a crisis on the Minitel as it opens, then tells how it closed, whoever closed it", () => {
+    const { game, remote } = offline();
+    game.state = openCrisis(openCrisis(game.state, "sandstorm"), "snake");
+    const choose = (crisis: number, option: number) =>
+      advice({ id: `crisis-${crisis}`, priority: "vital", crisis, command: { type: "choose", crisis, option } });
+    remote.advise([choose(1, 0)]);
+    expect(game.said[0].slice(0, 2)).toEqual([
+      "ALERTE : TEMPETE DE SABLE SUR LE CAMP.",
+      "LE SABLE CASSE CE QUI RESTE DEHORS : ROBOTS, PANNEAUX, EOLIENNES.",
+    ]);
+    expect(game.said[0]).toContain("JE CONSEILLE 1.");
+    remote.run(1);
+    expect(remote.press("KeyO", false)).toBe(true);
+    remote.advise([]);
+    expect(game.said[1]).toEqual([
+      "CHOIX 1 : TOUT METTRE A L'ABRI : RAPPELER LES ROBOTS, REPLIER LES PANNEAUX, FREINER LES EOLIENNES.",
+      expect.stringMatching(/^CE SOIR : /),
+    ]);
+    game.state = runCountdown(game.state, 30);
+    remote.advise([]);
+    expect(game.said[2]).toEqual([
+      "TU N'AS PAS REPONDU : CH2019 : SERPENT PRES DU CAMP.",
+      "SANS REPONSE, C'EST 3 : CONTINUER LE TRAVAIL.",
+      "CHAQUE ROBOT DEHORS A 35 % DE RISQUE D'ETRE ENDOMMAGE.",
+    ]);
+    remote.advise([]);
+    expect(game.said).toHaveLength(3);
+    remote.restart();
+    game.state = decide(openCrisis(startMission(1), "kit"), 1, 0);
+    remote.advise([]);
+    expect(game.said[3][0]).toBe("CHOIX 1 : REPARER AVANT LE DEPART.");
   });
 
   it("forgets what was said on a restart", () => {

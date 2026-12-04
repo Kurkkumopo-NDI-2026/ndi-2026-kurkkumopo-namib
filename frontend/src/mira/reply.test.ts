@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { HEAT_LIMIT } from "../game/machines";
+import { openCrisis } from "../game/decisions";
 import { startMission } from "../game/state";
-import { isFreeQuestion, type MiraContext, minitelText, nowLines, reply } from "./reply";
+import { crisisAnswer, isFreeQuestion, type MiraContext, minitelText, nowLines, reply } from "./reply";
 
 const MISSION = startMission(2019);
 const DAWN: MiraContext = { mission: MISSION, topic: null };
@@ -124,5 +125,22 @@ describe("isFreeQuestion", () => {
     expect(isFreeQuestion("Pourquoi ?")).toBe(false);
     expect(isFreeQuestion("si labo veille")).toBe(false);
     expect(isFreeQuestion("si tu veux")).toBe(true);
+  });
+});
+
+describe("an answer to a crisis typed on the Minitel", () => {
+  const storm = openCrisis(MISSION, "sandstorm");
+
+  it("is the number of an option of the first open crisis, alone", () => {
+    expect(crisisAnswer(" 2 ", storm)).toEqual({ crisis: 1, option: 1 });
+    expect(crisisAnswer("4", storm)).toBeNull();
+    expect(crisisAnswer("0", storm)).toBeNull();
+    expect(crisisAnswer("2 robots", storm)).toBeNull();
+    expect(crisisAnswer("2", MISSION)).toBeNull();
+  });
+
+  it("is acknowledged by MIRA, and never handed over as a free question", () => {
+    expect(reply("3", { mission: storm, topic: null }).lines).toEqual(["ENTENDU : 3, CONTINUER ET PRENDRE LE RISQUE."]);
+    expect(isFreeQuestion("3")).toBe(false);
   });
 });

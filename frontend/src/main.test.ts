@@ -729,6 +729,22 @@ it("stops the clock on the kit check of the first morning, and lets its countdow
   expect(shown().minute).toBeGreaterThan(stopped);
 });
 
+it("answers the crisis open with the number of an option typed on the Minitel", async () => {
+  const { frames, skipTutorial } = fakePage();
+  await import("./main");
+  skipTutorial();
+  const shown = () => viewer.render.mock.lastCall?.[1] as MissionState;
+  const hear = createViewer.mock.calls[0][4] as (text: string, claimed: boolean) => void;
+  frames[0](1000);
+  frames[1](20000);
+  expect(shown().crises).toHaveLength(1);
+  hear("3", false);
+  hear("1", false);
+  frames[2](20100);
+  expect(shown().crises).toEqual([]);
+  expect(shown().decisions.at(-1)).toMatchObject({ option: 0, by: "explorer" });
+});
+
 describe("the tutorial", () => {
   const shown = () => viewer.render.mock.lastCall?.[1] as MissionState;
   const viewing = (focused: string | null) => viewer.render.mockReturnValueOnce({ ...seatedFrame, focused });

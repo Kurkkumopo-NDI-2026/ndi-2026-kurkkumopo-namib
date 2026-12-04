@@ -98,9 +98,20 @@ export function nowLines(suggestions: readonly Suggestion[]): string[] {
   return [`MAINTENANT : ${top.text}`, ...(how ? [how] : [])].map(minitelText);
 }
 
-/** True when what the explorer typed names no subject MIRA knows: her scripted answer is that she did not understand. */
+/** The answer to the first open crisis a message gives when it is only the number of one of its options. */
+export function crisisAnswer(text: string, mission: MissionState): { crisis: number; option: number } | null {
+  const crisis = mission.crises.at(0);
+  const typed = text.trim();
+  const option = /^\d$/.test(typed) ? Number(typed) - 1 : -1;
+  return crisis && option >= 0 && option < crisis.options.length ? { crisis: crisis.id, option } : null;
+}
+
+/**
+ * True when what the explorer typed names no subject MIRA knows, nor an option of a crisis: her scripted answer is that
+ * she did not understand.
+ */
 export function isFreeQuestion(input: string): boolean {
-  return intentOf(input) === null && !isWhatIf(input);
+  return intentOf(input) === null && !isWhatIf(input) && !/^\d$/.test(input.trim());
 }
 
 /**
@@ -108,6 +119,11 @@ export function isFreeQuestion(input: string): boolean {
  * The one place where a real assistant would answer instead.
  */
 export function reply(input: string, context: MiraContext): MiraReply {
+  const answer = crisisAnswer(input, context.mission);
+  if (answer) {
+    const { label } = context.mission.crises[0].options[answer.option];
+    return { lines: [minitelText(`Entendu : ${answer.option + 1}, ${label}.`)], topic: context.topic };
+  }
   const whatIf = whatIfLines(input, context.mission);
   if (whatIf) {
     return { lines: whatIf.map(minitelText), topic: context.topic };

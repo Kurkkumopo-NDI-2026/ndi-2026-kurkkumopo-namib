@@ -12,7 +12,7 @@ import { flySurvey } from "./game/survey";
 import { tick } from "./game/tick";
 import { heedOrder, runVigilance } from "./game/vigilance";
 import { BROWSER_WIRES, createRemote } from "./mira/remote";
-import { nowLines } from "./mira/reply";
+import { crisisAnswer, nowLines } from "./mira/reply";
 import { suggest } from "./mira/suggestions";
 import { apiUrl, browserPost } from "./report/api";
 import { installErrorReporting } from "./report/errors";
@@ -76,6 +76,11 @@ const hear = (text: string, claimed: boolean): void => {
   sound.sent(text, claimed);
   learn({ kind: "message", text });
   remote.hear(text, claimed);
+  // The number of an option typed on the Minitel answers the crisis, a vigilance check waiting or not.
+  const answer = crisisAnswer(text, mission);
+  if (answer) {
+    dispatch({ type: "choose", ...answer });
+  }
 };
 const viewer = createViewer(
   new Map(loaded),
