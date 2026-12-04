@@ -1,4 +1,4 @@
-import { type Mesh } from "three";
+import { type Mesh, type MeshStandardMaterial } from "three";
 import { describe, expect, it } from "vitest";
 import { CAMP_LAYOUT } from "./assets";
 import { animateOutdoor, buildOutdoor, pickModel } from "./outdoor";
@@ -40,6 +40,14 @@ describe("buildOutdoor", () => {
       "Rotor",
       "Sensor",
     ]);
+  });
+
+  it("covers the terrain with a sand texture repeated every few metres", () => {
+    const { scene } = buildOutdoor(fakeModels());
+    const terrain = scene.getObjectByName("Terrain") as Mesh;
+    const map = (terrain.material as MeshStandardMaterial).map;
+    expect(map?.repeat.x).toBe(42);
+    expect(map?.repeat.y).toBe(42);
   });
 
   it("lets the sun cast the shadow of everything that stands on the sand", () => {

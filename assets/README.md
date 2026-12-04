@@ -1,7 +1,7 @@
 # 3D assets
 
-Low-poly models of the MIRAGE cockpit and of the Namib camp, plus two realistic models made by others:
-the CRT TV of the monitor wall and the Minitel of the desk (see [CREDITS.md](CREDITS.md)).
+Models of the MIRAGE cockpit and of the Namib camp. Some are made by others (see [CREDITS.md](CREDITS.md)): the TVs
+of the monitor wall, the Minitel of the desk, and the scanned rocks and dead tree of the desert.
 
 - `assets/blender/*.blend`: Blender sources, one file per group (`characters`, `camp`, `nature`, `cockpit`).
 - `frontend/public/models/*.glb`: the exported models, loaded by the viewer in `frontend/src`.
@@ -10,9 +10,11 @@ the CRT TV of the monitor wall and the Minitel of the desk (see [CREDITS.md](CRE
 
 - Units are metres. A model stands on the ground at its origin.
 - The front of a model points to -Y in Blender, which is +Z in three.js.
-- Our own models: flat shading and plain colour materials only, no texture, no image.
+- Cockpit models of our own: flat shading and plain colour materials only, no texture, no image.
 - Models made by others keep their textures, at most 1024 px and stored as WebP (`EXT_texture_webp`).
   No Draco or KTX2: they need extra decoder files.
+- Outdoor models are seen from a drone 30 m up, on a 768 by 576 feed: a few hundred to a few thousand triangles,
+  textures of 512 px at most (256 px for small props).
 - Each model is one root empty with a merged body mesh, plus one separate object per moving part.
 - No animation is baked: the viewer moves the parts in code.
 
@@ -32,6 +34,7 @@ the CRT TV of the monitor wall and the Minitel of the desk (see [CREDITS.md](CRE
 | `drone` | `Prop_1` to `Prop_4` | Propellers, not animated yet. |
 | `explorer` | `Arm_L`, `Arm_R`, `Leg_L`, `Leg_R` | Limbs pivoting at shoulder and hip, not animated yet. |
 | `helipad` | `Windsock` | Not animated yet. |
+| `solar-array` | `Panels` | The three panels, hinged together along X at 0.8 m: not animated yet. |
 | `viper` | `Head` | Not animated yet. |
 
 The TV is loaded once and shared: the six copies reuse its geometry and textures.
@@ -72,6 +75,51 @@ their origin on the floor, so they only need three steps:
    Television 02. Move them back so that their front stands where the front of `crt-tv` stands.
 2. Add the `Screen` object as above, 16 by 12 cells following the glass, 3 mm in front of it.
 3. Export with the image format set to WebP (quality 75): 0.27 MB and 0.20 MB.
+
+## Rocks and dead tree
+
+The three rocks are [Poly Haven](https://polyhaven.com) scans of Namaqualand boulders (CC0), taken as glTF with 1k
+textures. Each one is prepared the same way in Blender:
+
+1. Import the glTF, apply the transforms, scale the rock to the size of the one it replaces (2.6 m, 1.9 m, 3.2 m
+   along its longest side).
+2. Decimate it (Decimate modifier, collapse) down to 600 to 800 triangles.
+3. Multiply the colour map by the occlusion channel of the ARM map, then drop the ARM map: the rock stays fully rough.
+   Scale the colour map down to 512 px and the normal map to 256 px.
+4. Centre the footprint on the origin and sink the rock by 6 % of its height, so that it sits in the sand.
+5. Export as above with the image format set to WebP (quality 78).
+
+`dead-acacia` is now a dead quiver tree, the tree of the Namib: the Poly Haven `dead_quiver_trunk` scan, scaled by
+1.15 and decimated to 500 triangles, crowned with our own forked branches (tapered cylinders forking in two three
+times), whose colour is baked into a 128 px texture. The file keeps its old name so the code does not change.
+
+## Robots and camp equipment
+
+The robots (`mule-qrx16`, `scout-ch2019`, `drone`) and the camp equipment (`tent-lab`, `solar-array`,
+`wind-turbine`, `antenna`, `weather-mast`, `water-tank`, `battery`, `helipad`) are our own, built in Blender by a
+Python script:
+
+1. Shapes with bevelled edges (boxes, cylinders, revolved profiles for the tyres and rims, tubes for frames and
+   arms), smooth shaded by angle (40 degrees).
+2. One procedural material per surface (paint, rubber, steel, glass, lights): base colour with noise, grime in the
+   crevices (ambient occlusion), sand dust on the faces turned up, and a bump for tyre tread and panel lines.
+3. All meshes of a model unwrapped together (Smart UV Project) and baked with Cycles into one colour map and one
+   normal map: 512 px for the mule, the field lab, the solar array and the helipad, 256 px for the others. Only the
+   models with tread, panel lines or matting get a normal map. The materials then keep only these maps, with their
+   roughness and metalness as plain values, and an emission for the lights. Metalness stays at 0.35 at most: the
+   drone feed has no environment map, and a fully metallic surface would render almost black.
+4. Some carry Poly Haven props (CC0, see [CREDITS.md](CREDITS.md)), decimated and joined to their body with their
+   own 256 px colour and 128 px normal maps, their ARM map dropped: jerrycans and a crate on the mule, crates and a drum by the field lab, jerrycans by the water
+   tank, a generator by the batteries.
+5. Export as above, WebP quality 78.
+
+The helipad has three charging pads wired to a charger, where the drones land to recharge. The moving parts
+(wheels, propellers, sensor head, rotor, dish, anemometer, windsock) keep their pivot where the old
+models had it, so the viewer and its tests do not change.
+
+`explorer` (bush hat, field shirt, cargo trousers, trekking pack) and `viper` (a Peringuey's adder, its body swept
+along an S curve, dark blotches from a Voronoi pattern) are built the same way, with a 256 px colour map and no normal
+map. The arms of the explorer now pivot at his real shoulders, 0.2 m from his axis.
 
 ## Looking at the result
 
