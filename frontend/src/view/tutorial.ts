@@ -5,11 +5,12 @@ import { project } from "../game/projection";
 import { ENERGY_CAPACITY, type MissionState } from "../game/state";
 import { AUTOPILOT_DELAY, CANYON_VIEWS, surveyDrone } from "../game/survey";
 import { foundSites } from "../game/territory";
-import { suggest } from "../mira/suggestions";
-import { orderLabel } from "../mira/tools";
 import type { FocusTarget } from "./focus";
 import { formatClock } from "./hud";
 import { shout } from "./pages";
+
+/** The clock of the mission runs at the pace of a real one during the visit: a mission minute for a real one. */
+export const VISIT_MINUTES_PER_SECOND = 1 / 60;
 
 /** What the game tells the tutorial: the view changed, an order was given, a message went to MIRA, or a skip. */
 export type TutorialSignal =
@@ -28,9 +29,14 @@ const VIEW_GOALS: Partial<Record<Exclude<FocusTarget, null>, Goal>> = {
   Screen_Map: "map",
 };
 
-/** True for an order that spares the batteries: a device put on standby, or the generator started. */
+/** True for the order the visit asks for to spare the batteries: the economy mode, on its lever. */
 function saves(command: Command): boolean {
-  return (command.type === "standby" && command.standby) || (command.type === "generator" && command.on);
+  return command.type === "economy" && command.on;
+}
+
+/** True for an order to the survey drone: its stick, its autopilot, a photo, or its launch. */
+function flies(command: Command): boolean {
+  return ["steer", "autopilot", "photo"].includes(command.type) || (command.type === "deploy" && command.deployed && command.machine.startsWith("drone"));
 }
 
 function orderGoal(command: Command): Goal | null {
@@ -38,6 +44,23 @@ function orderGoal(command: Command): Goal | null {
     return "save";
   }
   return command.type === "steer" || command.type === "autopilot" ? "fly" : null;
+}
+
+/** The orders a step lets through; the steps that only show a screen let none. */
+const STEP_ORDERS: Partial<Record<Goal, (command: Command) => boolean>> = { save: saves, fly: flies };
+
+/** What the visor says of an order the visit holds back. */
+export const HELD_BACK = "Pas maintenant : suis la visite de MIRA";
+
+/**
+ * True when an order may go through: during the visit, only what the step under way asks for, and the answer to a
+ * crisis. Everything else waits, so that the camp stays as MIRA describes it.
+ */
+export function allows(state: Tutorial, command: Command): boolean {
+  if (!isRunning(state) || command.type === "choose") {
+    return true;
+  }
+  return STEP_ORDERS[STEPS[state.step].goal]?.(command) ?? false;
 }
 
 /** The goal a signal reaches, if any. */
@@ -60,7 +83,7 @@ function goalOf(signal: TutorialSignal): Goal | null {
  */
 interface Step {
   readonly goal: Goal;
-  /** True when only a goal reached during the step counts, such as coming back or typing; else doing it ahead counts. */
+  /** True when only a goal reached during the step counts, such as an order or typing; else a screen seen ahead counts. */
   readonly now?: boolean;
   /** The situation, then the action with its control. */
   readonly brief: (mission: MissionState) => readonly string[];
@@ -72,13 +95,16 @@ interface Step {
   readonly done: (mission: MissionState) => readonly string[];
 }
 
-/** The order MIRA's energy suggestion gives, by the words of its proposal, and the cut it avoids or delays. */
+/** The cut of power that waits for a camp left as it is, then the one lever that avoids or delays it. */
 function savingLines(mission: MissionState): string[] {
-  const saving = suggest(mission).find(({ id, command }) => id.startsWith("energy-") && command !== null);
   const shedding = project(mission).calm.shedding;
   const cut = shedding ? [`SANS RIEN FAIRE, JE COUPE DES APPAREILS A ${formatClock(shedding.minute)}.`] : [];
-  const order = saving ? `A FAIRE AU PUPITRE : ${shout(orderLabel(saving.command!, mission))}.` : "AU PUPITRE, METS UN APPAREIL EN VEILLE.";
-  return [...cut, order];
+  return [
+    ...cut,
+    "LE MODE ECONOMIE MET EN VEILLE CE QUI NE SERT PAS.",
+    "LE PUPITRE EST A GAUCHE DU MINITEL.",
+    "CLIQUE SON LEVIER ECO.",
+  ];
 }
 
 /** What the saving changed: the cut of power, the energy tonight, and the air conditioning if it was cut. */
@@ -137,9 +163,9 @@ const STEPS: readonly Step[] = [
   },
   {
     goal: "save",
-    brief: (mission) => [...savingLines(mission), "LE PUPITRE EST A GAUCHE DU MINITEL."],
-    reminder: "ECONOMISE AU PUPITRE.",
-    ahead: "TU AS DEJA ECONOMISE L'ENERGIE, BIEN.",
+    now: true,
+    brief: savingLines,
+    reminder: "CLIQUE LE LEVIER ECO.",
     done: savedLines,
   },
   {
@@ -156,6 +182,7 @@ const STEPS: readonly Step[] = [
   },
   {
     goal: "fly",
+    now: true,
     brief: (mission) => [
       "OBJECTIF DU JOUR : LA CARTE DU CANYON.",
       `1. LE DRONE PREND ${CANYON_VIEWS.length} PHOTOS DU CANYON.`,
@@ -166,7 +193,6 @@ const STEPS: readonly Step[] = [
       "SOURIS : TOURNER. ZQSD : AVANCER.",
     ],
     reminder: "PILOTE A L'ECRAN DRONE.",
-    ahead: "TU AS DEJA PILOTE LE DRONE.",
     done: (mission) => [
       "SUIS LE REPERE PHOTO JUSQU'AU CANYON.",
       `LA, TAPE P POUR LA PHOTO : ${mission.survey.shots.length} SUR ${CANYON_VIEWS.length}.`,

@@ -5,6 +5,8 @@ import { ROWS, wrap } from "../mira/conversation";
 import { minitelText } from "../mira/reply";
 import {
   advance,
+  allows,
+  HELD_BACK,
   isRunning,
   nudge,
   NUDGE,
@@ -15,18 +17,19 @@ import {
   type Tutorial,
   TUTORIAL_START,
   type TutorialSignal,
+  VISIT_MINUTES_PER_SECOND,
 } from "./tutorial";
 
 const DAWN = startMission(2019);
-const STANDBY: Command = { type: "standby", device: "droneCharger", standby: true };
-/** The camp once the player put the drone charger on standby, as MIRA asked. */
-const SAVED = applyCommand(DAWN, STANDBY);
+const ECONOMY: Command = { type: "economy", on: true };
+/** The camp once the player pulled the economy lever, as MIRA asked. */
+const SAVED = applyCommand(DAWN, ECONOMY);
 
 /** One signal that completes each step, in order, with the mission it leaves. */
 const WALKTHROUGH: readonly (readonly [TutorialSignal, MissionState])[] = [
   [{ kind: "view", view: "Screen_Minitel" }, DAWN],
   [{ kind: "view", view: "Screen_Aux_2" }, DAWN],
-  [{ kind: "order", command: STANDBY }, SAVED],
+  [{ kind: "order", command: ECONOMY }, SAVED],
   [{ kind: "view", view: "Screen_Alerts" }, SAVED],
   [{ kind: "order", command: { type: "steer", thrust: 1, strafe: 0, climb: 0, yaw: 0 } }, SAVED],
   [{ kind: "view", view: "Screen_Map" }, SAVED],
@@ -74,6 +77,9 @@ describe("advance", () => {
       [1, { kind: "view", view: "Screen_Checklist" }],
       [1, { kind: "order", command: { type: "generator", on: true } }],
       [2, { kind: "order", command: { type: "standby", device: "lab", standby: false } }],
+      [2, { kind: "order", command: { type: "standby", device: "droneCharger", standby: true } }],
+      [2, { kind: "order", command: { type: "generator", on: true } }],
+      [2, { kind: "order", command: { type: "economy", on: false } }],
       [3, { kind: "view", view: "Screen_Drone" }],
       [4, { kind: "order", command: { type: "deploy", machine: "mule", deployed: true } }],
     ];
@@ -88,7 +94,7 @@ describe("advance", () => {
     expect(advance(seated, { kind: "view", view: null }, DAWN).tutorial).toBe(seated);
   });
 
-  it("skips a step done ahead of the script with one line, but not coming back or typing", () => {
+  it("skips a screen seen ahead of the script with one line, but not an order, coming back or typing", () => {
     const ahead = [
       { kind: "view", view: "Screen_Alerts" },
       { kind: "order", command: { type: "autopilot", autopilot: { mode: "map" } } },
@@ -97,11 +103,27 @@ describe("advance", () => {
     ] as const;
     const state = ahead.reduce((current: Tutorial, signal) => advance(current, signal, SAVED).tutorial, at(2));
     expect(state.step).toBe(2);
-    const progress = advance(state, WALKTHROUGH[2][0], SAVED);
-    expect(progress.tutorial.step).toBe(6);
-    expect(progress.lines).toEqual(expect.arrayContaining(["TU AS DEJA VU L'ECRAN ALERTES.", "TU AS DEJA PILOTE LE DRONE."]));
-    expect(progress.lines).toContain("TU AS DEJA VU LA CARTE.");
-    expect(progress.lines.at(-1)).toBe("ESSAIE : TAPE ETAT PUIS ENTREE.");
+    const saved = advance(state, WALKTHROUGH[2][0], SAVED);
+    expect(saved.tutorial.step).toBe(4);
+    expect(saved.lines).toContain("TU AS DEJA VU L'ECRAN ALERTES.");
+    expect(saved.lines).toContain("OUVRE L'ECRAN DRONE, EN BAS AU MILIEU.");
+    const flown = advance(saved.tutorial, WALKTHROUGH[4][0], SAVED);
+    expect(flown.tutorial.step).toBe(6);
+    expect(flown.lines).toContain("TU AS DEJA VU LA CARTE.");
+    expect(flown.lines.at(-1)).toBe("ESSAIE : TAPE ETAT PUIS ENTREE.");
+  });
+
+  it("skips the energy screen seen ahead, but not the economy lever pulled before its step", () => {
+    const seen = advance(at(0), { kind: "view", view: "Screen_Aux_2" }, DAWN).tutorial;
+    const ahead = advance(seen, WALKTHROUGH[0][0], DAWN);
+    expect(ahead.tutorial.step).toBe(2);
+    expect(ahead.lines).toContain("TU AS DEJA VU L'ECRAN ENERGIE.");
+    expect(ahead.lines.at(-1)).toBe("CLIQUE SON LEVIER ECO.");
+    const early = advance(at(1), { kind: "order", command: ECONOMY }, SAVED).tutorial;
+    expect(early.reached).toContain("save");
+    const energy = advance(early, WALKTHROUGH[1][0], SAVED);
+    expect(energy.tutorial.step).toBe(2);
+    expect(energy.lines.at(-1)).toBe("CLIQUE SON LEVIER ECO.");
   });
 
   it("hands over the day at the end, and how to answer the suggestions that follow", () => {
@@ -176,7 +198,12 @@ describe("what MIRA says", () => {
     const said = messages();
     expect(said[2]).toContain("LE CAMP PRODUIT 225 W ET CONSOMME 2600 W.");
     expect(said[2]).toContain("SANS RIEN FAIRE, JE COUPE DES APPAREILS A 17:45.");
-    expect(said[2]).toContain("A FAIRE AU PUPITRE : PASSER LE CAMP EN MODE ECONOMIE.");
+    expect(said[2].slice(-3)).toEqual([
+      "LE MODE ECONOMIE MET EN VEILLE CE QUI NE SERT PAS.",
+      "LE PUPITRE EST A GAUCHE DU MINITEL.",
+      "CLIQUE SON LEVIER ECO.",
+    ]);
+    expect(said[2].join(" ")).not.toContain("A FAIRE AU PUPITRE");
     expect(said[3][1]).toBe("PLUS DE COUPURE AVANT CE SOIR.");
     expect(said[4]).toContain("1. LE DRONE PREND 3 PHOTOS DU CANYON.");
     expect(said[5]).toContain("LA, TAPE P POUR LA PHOTO : 0 SUR 3.");
@@ -185,22 +212,27 @@ describe("what MIRA says", () => {
   it("warns of a cut still coming, a climate left off, and launches a drone when none flies", () => {
     const lab = applyCommand(DAWN, { type: "standby", device: "lab", standby: true });
     const climate = applyCommand(lab, { type: "standby", device: "climate", standby: true });
-    const lines = advance(at(2), { kind: "order", command: STANDBY }, climate).lines;
+    const lines = advance(at(2), { kind: "order", command: ECONOMY }, climate).lines;
     expect(lines[0]).toMatch(/^BIEN\. LE CAMP CONSOMME \d+ W\.$/);
     expect(lines).toContain("RALLUME LA CLIM : SANS ELLE, TU CHAUFFES.");
-    expect(advance(at(2), { kind: "order", command: STANDBY }, lab).lines[1]).toMatch(/^JE COUPERAI QUAND MEME A /);
+    expect(advance(at(2), { kind: "order", command: ECONOMY }, lab).lines[1]).toMatch(/^JE COUPERAI QUAND MEME A /);
     const grounded = { ...SAVED, machines: { ...SAVED.machines, drone1: { ...SAVED.machines.drone1, deployed: false } } };
     expect(advance(at(3), WALKTHROUGH[3][0], grounded).lines).toContain("LANCE UN DRONE AU PUPITRE, A DROITE.");
   });
 
-  it("completes the saving on the generator too, and asks for any standby when no cut is coming", () => {
-    expect(advance(at(2), { kind: "order", command: { type: "generator", on: true } }, DAWN).tutorial.step).toBe(3);
+  it("completes the saving on the economy lever only, and tells no cut when none is coming", () => {
+    expect(advance(at(2), { kind: "order", command: { type: "generator", on: true } }, DAWN).tutorial.step).toBe(2);
+    expect(advance(at(2), { kind: "order", command: ECONOMY }, DAWN).tutorial.step).toBe(3);
     const devices = Object.fromEntries(
       Object.entries(DAWN.devices).map(([id, device]) => [id, { ...device, standby: true }]),
     ) as MissionState["devices"];
     const idle = { ...DAWN, devices };
     const lines = advance(at(1), WALKTHROUGH[1][0], idle).lines;
-    expect(lines).toContain("AU PUPITRE, METS UN APPAREIL EN VEILLE.");
+    expect(lines.slice(1)).toEqual([
+      "LE MODE ECONOMIE MET EN VEILLE CE QUI NE SERT PAS.",
+      "LE PUPITRE EST A GAUCHE DU MINITEL.",
+      "CLIQUE SON LEVIER ECO.",
+    ]);
     expect(lines.some((line) => line.startsWith("SANS RIEN FAIRE"))).toBe(false);
     const found = { ...SAVED, exploration: { ...SAVED.exploration, found: [{ site: "seep" as const, day: 1, minute: 300 }] } };
     expect(advance(at(5), WALKTHROUGH[5][0], found).lines[0]).toBe("1 SITE(S) CONNU(S) SUR LA CARTE.");
@@ -232,5 +264,67 @@ describe("the nudge", () => {
     expect(nudge(pass(waiting, 1, "Screen_Minitel"))).toBe("");
     expect(nudge(advance(waiting, WALKTHROUGH[1][0], DAWN).tutorial)).toBe("");
     expect(nudge(away(advance(waiting, { kind: "skip" }, DAWN).tutorial, NUDGE_AWAY))).toBe("");
+  });
+});
+
+describe("the orders during the visit", () => {
+  const STEER: Command = { type: "steer", thrust: 1, strafe: 0, climb: 0, yaw: 0 };
+  const FLYING: readonly Command[] = [
+    STEER,
+    { type: "autopilot", autopilot: { mode: "map" } },
+    { type: "autopilot", autopilot: null },
+    { type: "photo" },
+    { type: "deploy", machine: "drone1", deployed: true },
+  ];
+  const OTHERS: readonly Command[] = [
+    { type: "standby", device: "lab", standby: true },
+    { type: "economy", on: false },
+    { type: "generator", on: true },
+    { type: "deploy", machine: "drone1", deployed: false },
+    { type: "deploy", machine: "mule", deployed: true },
+    { type: "repair", machine: "drone1" },
+    { type: "expedition", site: "seep" },
+  ];
+  const CHOOSE: Command = { type: "choose", crisis: 1, option: 0 };
+
+  it("holds back every order but the answer to a crisis on the steps that only show a screen or ask to type", () => {
+    for (const step of [0, 1, 3, 5, 6]) {
+      for (const command of [ECONOMY, ...FLYING, ...OTHERS]) {
+        expect(allows(at(step), command), `${step} ${command.type}`).toBe(false);
+      }
+      expect(allows(at(step), CHOOSE)).toBe(true);
+    }
+  });
+
+  it("lets through on the saving step only the economy lever pulled, and the answer to a crisis", () => {
+    expect(allows(at(2), ECONOMY)).toBe(true);
+    expect(allows(at(2), CHOOSE)).toBe(true);
+    for (const command of [...FLYING, ...OTHERS]) {
+      expect(allows(at(2), command), command.type).toBe(false);
+    }
+  });
+
+  it("lets through on the flying step the stick, the autopilot, a photo and a launch, and the answer to a crisis", () => {
+    for (const command of [...FLYING, CHOOSE]) {
+      expect(allows(at(4), command), command.type).toBe(true);
+    }
+    for (const command of [ECONOMY, ...OTHERS]) {
+      expect(allows(at(4), command), command.type).toBe(false);
+    }
+  });
+
+  it("lets everything through once the visit is done or skipped", () => {
+    const skipped = advance(at(1), { kind: "skip" }, DAWN).tutorial;
+    for (const state of [at(WALKTHROUGH.length), skipped]) {
+      expect(isRunning(state)).toBe(false);
+      for (const command of [ECONOMY, ...FLYING, ...OTHERS, CHOOSE]) {
+        expect(allows(state, command), command.type).toBe(true);
+      }
+    }
+  });
+
+  it("says so on the visor, and runs the clock a mission minute per real minute", () => {
+    expect(HELD_BACK).toBe("Pas maintenant : suis la visite de MIRA");
+    expect(60 * VISIT_MINUTES_PER_SECOND).toBe(1);
   });
 });
