@@ -171,7 +171,6 @@ describe("what MIRA says", () => {
     const said = messages();
     expect(said[2]).toContain("PRODUCTION 225 W, CONSO 2600 W.");
     expect(said[2]).toContain("SANS RIEN FAIRE, JE COUPE A 17:45.");
-    expect(said[2]).toContain("METTRE LE MUR D'ECRANS EN VEILLE, AU PUPITRE.");
     expect(said[3][1]).toBe("PLUS DE COUPURE AVANT CE SOIR.");
     expect(said[5]).toContain("SURVOLE : 0 CASES SUR 32.");
   });

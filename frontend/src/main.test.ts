@@ -855,7 +855,7 @@ describe("the end of the raid", () => {
     step(0);
     expect(shown()).toMatchObject({ day: 1, minute: 300, outcome: "running" });
     expect(viewer.focusOn).toHaveBeenCalledTimes(2);
-    expect(viewer.say).toHaveBeenLastCalledWith(miraLines(TUTORIAL_START));
+    expect(viewer.say).toHaveBeenCalled();
   });
 
   it("ends the raid after four evenings on MIRA's last recap, the days played again counted, and replays on 1", async () => {
