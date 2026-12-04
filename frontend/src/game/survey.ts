@@ -11,8 +11,8 @@ export const TURN_RATE = Math.PI / 2;
 export const MIRA_PACE = 0.5;
 /** Share of DRONE_SPEED the drone may fly at to keep up with a machine it follows: faster than any of them. */
 export const FOLLOW_PACE = 1.5;
-/** Metres behind a followed machine the drone keeps station. */
-export const FOLLOW_DISTANCE = 10;
+/** Metres behind a followed machine the drone keeps station: from the cruise height, its camera then sees it. */
+export const FOLLOW_DISTANCE = 15;
 /** Real seconds of neutral stick before MIRA takes it, while the explorer is alert, then once he is not. */
 export const AUTOPILOT_DELAY = { alert: 12, drowsy: 4 } as const;
 /** Heights above the sand, in metres: the lowest safe one, the one the autopilot cruises at, the ceiling. */

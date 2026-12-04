@@ -48,7 +48,7 @@ describe("pointerOn", () => {
     expect(right.angle).toBeCloseTo(0);
     expect(right.x).toBeCloseTo(400 + 0.78 * 400);
     const above = pointerOn(0, 2, false, 800, 600);
-    expect(above.y).toBeCloseTo(300 - 0.55 * 300);
+    expect(above.y).toBeCloseTo(300 - 0.5 * 300);
     expect(above.angle).toBeCloseTo(-Math.PI / 2);
   });
 
@@ -59,6 +59,6 @@ describe("pointerOn", () => {
     expect(behind.y).toBeGreaterThan(300);
     const back = pointerOn(0, 0, true, 800, 600);
     expect(back).toMatchObject({ x: 400, inside: false });
-    expect(back.y).toBeCloseTo(300 + 0.55 * 300);
+    expect(back.y).toBeCloseTo(300 + 0.5 * 300);
   });
 });

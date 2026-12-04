@@ -185,11 +185,11 @@ export function feedNotes(mission: MissionState, camera: CameraId): readonly str
     notes.push(`BATTERIE ${battery} % · RETOUR A ${DRONE_RETURN_BATTERY} %`);
   }
   if (drone.altitude > MAPPING_CEILING) {
-    notes.push(`TROP HAUT POUR CARTOGRAPHIER · DESCENDS SOUS ${MAPPING_CEILING} M`);
+    notes.push(`TROP HAUT POUR CARTOGRAPHIER · MAX ${MAPPING_CEILING} M`);
   }
   const left = DUNE_CELLS.length - mission.survey.mapped.length;
   if (left > 0 && inZone(ZONES.dune7, drone.x, drone.z)) {
-    notes.push(`ZONE DUNE 7 · ${left} CASES A SURVOLER · VOIR RADAR`);
+    notes.push(`ZONE DUNE 7 · ${left} CASES A COUVRIR · RADAR`);
   }
   return notes;
 }

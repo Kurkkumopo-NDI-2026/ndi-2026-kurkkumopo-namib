@@ -166,9 +166,9 @@ describe("feedNotes", () => {
 
   it("warns of a height too great to map, and tells what to do over Dune 7", () => {
     const high = { ...flying, survey: { ...flying.survey, altitude: MAPPING_CEILING + 1 } };
-    expect(feedNotes(high, "drone1")).toEqual(["TROP HAUT POUR CARTOGRAPHIER · DESCENDS SOUS 25 M"]);
+    expect(feedNotes(high, "drone1")).toEqual(["TROP HAUT POUR CARTOGRAPHIER · MAX 25 M"]);
     const over = { ...flying, survey: { ...flying.survey, x: ZONES.dune7.x, z: ZONES.dune7.z, altitude: ALTITUDE.cruise } };
-    expect(feedNotes(over, "drone1")).toEqual([`ZONE DUNE 7 · ${DUNE_CELLS.length} CASES A SURVOLER · VOIR RADAR`]);
+    expect(feedNotes(over, "drone1")).toEqual([`ZONE DUNE 7 · ${DUNE_CELLS.length} CASES A COUVRIR · RADAR`]);
     const done = { ...over, survey: { ...over.survey, mapped: DUNE_CELLS.map((_, index) => index) } };
     expect(feedNotes(done, "drone1")).toEqual([]);
   });

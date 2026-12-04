@@ -41,7 +41,7 @@ export interface Pointer {
 }
 
 /** The box the pointer stays in, as a share of the half picture, clear of the lines at the top and the bottom. */
-const EDGE = { x: 0.78, y: 0.55 } as const;
+const EDGE = { x: 0.78, y: 0.5 } as const;
 
 /**
  * The pointer for a target projected on the picture, at `x` and `y` from -1 to 1 with y up, `behind` when it lies

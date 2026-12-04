@@ -326,7 +326,7 @@ describe("the autopilot", () => {
     const before = { ...state.survey };
     mule = { x: 33, z: 20, heading: 0 };
     const caught = flySurvey(state, 1, sight);
-    expect(gap(caught, before.x, before.z)).toBeCloseTo(Math.min(DRONE_SPEED * FOLLOW_PACE, Math.hypot(13 - 30, 0)));
+    expect(gap(caught, before.x, before.z)).toBeCloseTo(DRONE_SPEED * FOLLOW_PACE);
   });
 
   it("stops following and hovers once the machine docks, is out of sight, or is the survey drone itself", () => {
