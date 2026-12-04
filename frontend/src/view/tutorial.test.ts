@@ -41,6 +41,11 @@ describe("advance", () => {
     expect(isRunning(at(WALKTHROUGH.length))).toBe(false);
   });
 
+  it("takes the economy lever for the step that saves energy", () => {
+    const state = at(3);
+    expect(advance(state, { kind: "order", command: { type: "economy", on: true } })).not.toBe(state);
+  });
+
   it("ignores what the current step does not ask for", () => {
     const ignored: [number, TutorialSignal][] = [
       [0, { kind: "view", view: "Screen_Minitel" }],
@@ -48,6 +53,7 @@ describe("advance", () => {
       [1, { kind: "view", view: "Screen_Minitel" }],
       [1, { kind: "view", view: null }],
       [3, { kind: "order", command: { type: "standby", device: "lab", standby: false } }],
+      [3, { kind: "order", command: { type: "economy", on: false } }],
       [3, { kind: "order", command: { type: "generator", on: true } }],
       [4, { kind: "view", view: "Screen_Checklist" }],
       [5, { kind: "order", command: { type: "deploy", machine: "mule", deployed: true } }],
@@ -126,7 +132,7 @@ describe("tutorialPanel", () => {
     ]);
     expect(panel.steps[3].label).toBe("Mettre en veille");
     expect(panel.heading).toBe("Étape 4 / 9 · Mettre en veille");
-    expect(panel.action).toContain("LABO");
+    expect(panel.action).toContain("ÉCO");
   });
 
   it("starts on leaving the Minitel", () => {
