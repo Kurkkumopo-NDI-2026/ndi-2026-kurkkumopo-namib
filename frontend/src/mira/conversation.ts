@@ -1,5 +1,5 @@
 import type { MissionState } from "../game/state";
-import { type MiraReply, minitelText, reply, type Topic } from "./reply";
+import { isFreeQuestion, type MiraReply, minitelText, reply, type Topic } from "./reply";
 
 /** Widest line the tube shows. */
 export const COLUMNS = 44;
@@ -129,6 +129,16 @@ function send(state: Conversation, now: number, mission: MissionState): Conversa
     check: null,
     nextCheck: state.check === null ? state.nextCheck : now + CHECK_EVERY,
   };
+}
+
+/** True when MIRA has no scripted answer for the draft: no vigilance check waits for it and it names no known subject. */
+export function isOpenQuestion(state: Conversation): boolean {
+  return state.check === null && isFreeQuestion(state.draft);
+}
+
+/** Sends the draft without answering it: whoever takes the question answers later, through `speak`. */
+export function handOver(state: Conversation, now: number): Conversation {
+  return { ...state, lines: echo(state.lines, state.draft.trim(), now), draft: "" };
 }
 
 /** A Minitel key pressed at a time, in seconds, with the mission as it stands. */

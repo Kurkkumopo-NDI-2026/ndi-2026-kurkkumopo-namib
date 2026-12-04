@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { HEAT_LIMIT } from "../game/machines";
 import { startMission } from "../game/state";
-import { minitelText, type MiraContext, reply } from "./reply";
+import { isFreeQuestion, minitelText, type MiraContext, reply } from "./reply";
 
 const MISSION = startMission(2019);
 const DAWN: MiraContext = { mission: MISSION, topic: null };
@@ -77,5 +77,13 @@ describe("reply", () => {
       expect(why.length).toBeGreaterThan(0);
       expect(why.every((line) => line === minitelText(line))).toBe(true);
     }
+  });
+});
+
+describe("isFreeQuestion", () => {
+  it("is true for what names no known subject, false for a keyword", () => {
+    expect(isFreeQuestion("Que faire maintenant ?")).toBe(true);
+    expect(isFreeQuestion("etat")).toBe(false);
+    expect(isFreeQuestion("Pourquoi ?")).toBe(false);
   });
 });

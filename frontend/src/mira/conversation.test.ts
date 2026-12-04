@@ -3,7 +3,9 @@ import { startMission } from "../game/state";
 import {
   COLUMNS,
   type Conversation,
+  handOver,
   isMinitelKey,
+  isOpenQuestion,
   pressKey,
   ROWS,
   screenLines,
@@ -165,5 +167,22 @@ describe("speak", () => {
     expect(tick(spoken, 86).check).not.toBeNull();
     const answered = sendText(tick(startConversation([]), 45), "oui", 50);
     expect(speak(answered, ["OK."], 60).nextCheck).toBe(230);
+  });
+});
+
+describe("a question handed over", () => {
+  it("is open only without a known subject and without a vigilance check waiting", () => {
+    expect(isOpenQuestion(typeText(startConversation([]), "que faire"))).toBe(true);
+    expect(isOpenQuestion(typeText(startConversation([]), "etat"))).toBe(false);
+    const checking = tick(startConversation([]), 50);
+    expect(isOpenQuestion(typeText(checking, "que faire", 60))).toBe(false);
+  });
+
+  it("is echoed without an answer, for whoever takes it to answer through speak", () => {
+    const state = handOver(typeText(startConversation([]), " que faire "), LATER);
+    expect(state.draft).toBe("");
+    expect(screenLines(state, LATER + 10)).toEqual(["> QUE FAIRE", "> _"]);
+    const answered = speak(state, ["RESTE A L'OMBRE."], LATER + 10);
+    expect(screenLines(answered, LATER + 20)).toEqual(["> QUE FAIRE", "MIRA> RESTE A L'OMBRE.", "> _"]);
   });
 });
