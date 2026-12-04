@@ -121,7 +121,6 @@ canvas.addEventListener("click", (event) => {
   takeLook();
 });
 document.addEventListener("pointerlockchange", () => {
-  document.body.classList.toggle("looking", isLooking());
   if (isLooking()) {
     hasLooked = true;
   } else {
@@ -210,7 +209,6 @@ const frame = (milliseconds: number): void => {
   }
   document.body.style.setProperty("--glitch", view.glitch.toFixed(3));
   document.body.classList.toggle("focused", view.focused !== null);
-  document.body.classList.toggle("typing", view.focused === "Screen_Minitel");
   aim.textContent = view.aim;
   const texts = hudReadouts(mission);
   for (const [field, element] of readouts) {

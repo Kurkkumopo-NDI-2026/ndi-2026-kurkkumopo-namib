@@ -151,17 +151,6 @@ body {
   content: "";
 }
 
-.hud-hint {
-  position: absolute;
-  bottom: var(--hud-margin);
-  left: 50%;
-  margin: 0;
-  padding: 8px 18px;
-  border: 1px solid var(--holo-dim);
-  background: var(--holo-backing);
-  transform: translateX(-50%);
-}
-
 .hud-aim {
   position: absolute;
   top: calc(50% + 44px);
@@ -268,12 +257,6 @@ body {
 }
 
 .hud-aim:empty,
-.hud-hint-seat,
-.hud-hint-screen,
-.hud-hint-minitel,
-.focused.typing .hud-hint-screen,
-.looking .hud-hint-idle,
-.focused .hud-hint-idle,
 .focused .hud-panel,
 .focused .hud-reticle {
   display: none;
@@ -290,10 +273,4 @@ body {
 
 .focused .hud-tutorial ol {
   display: none;
-}
-
-.looking:not(.focused) .hud-hint-seat,
-.focused .hud-hint-screen,
-.typing .hud-hint-minitel {
-  display: block;
 }

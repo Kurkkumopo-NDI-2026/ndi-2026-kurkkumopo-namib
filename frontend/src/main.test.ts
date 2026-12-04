@@ -280,17 +280,15 @@ describe("the first screen", () => {
 });
 
 it("takes the pointer once started, so that no cursor is shown", async () => {
-  const { canvas, page, toggle, fire, start } = fakePage();
+  const { canvas, page, fire, frames, menu, start } = fakePage();
   await import("./main");
 
   start();
   expect(canvas.requestPointerLock).toHaveBeenCalledOnce();
   page.pointerLockElement = canvas;
   fire("pointerlockchange");
-  expect(toggle).toHaveBeenLastCalledWith("looking", true);
-  page.pointerLockElement = null;
-  fire("pointerlockchange");
-  expect(toggle).toHaveBeenLastCalledWith("looking", false);
+  frames[0](1000);
+  expect(menu()).toMatchObject({ hidden: true });
 });
 
 it("opens the monitor under the pointer on a click with the cursor, while the pointer was never taken", async () => {
@@ -568,14 +566,12 @@ it("shows the glitch, the focused state and what is aimed at on each frame", asy
   viewer.render.mockReturnValueOnce({ glitch: 0.5, focused: null, aim: "Labo : mettre en veille" });
   frames[0](1000);
   expect(setProperty).toHaveBeenLastCalledWith("--glitch", "0.500");
-  expect(toggle).toHaveBeenCalledWith("focused", false);
-  expect(toggle).toHaveBeenLastCalledWith("typing", false);
+  expect(toggle).toHaveBeenLastCalledWith("focused", false);
   expect(readouts.get('[data-hud="aim"]')?.textContent).toBe("Labo : mettre en veille");
 
   viewer.render.mockReturnValueOnce({ glitch: 0, focused: "Screen_Minitel", aim: "" });
   frames[1](2000);
-  expect(toggle).toHaveBeenCalledWith("focused", true);
-  expect(toggle).toHaveBeenLastCalledWith("typing", true);
+  expect(toggle).toHaveBeenLastCalledWith("focused", true);
   expect(readouts.get('[data-hud="aim"]')?.textContent).toBe("");
 });
 
