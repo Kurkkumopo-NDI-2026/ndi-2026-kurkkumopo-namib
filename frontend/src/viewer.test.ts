@@ -1,9 +1,18 @@
-import { type Camera, type Mesh, type PerspectiveCamera, type Scene, type ShaderMaterial } from "three";
+import {
+  type Camera,
+  type Mesh,
+  type Object3D,
+  type PerspectiveCamera,
+  type Scene,
+  type ShaderMaterial,
+  Vector3,
+} from "three";
 import { describe, expect, it } from "vitest";
 import { SCREEN_NAMES } from "./scene/screens";
 import { fakeModels } from "./scene/testModels";
 import { LOOK_LIMITS } from "./view/look";
 import { createViewer, type Renderer } from "./viewer";
+import type { Command } from "./game/commands";
 import { startMission } from "./game/state";
 
 interface Pass {
@@ -49,11 +58,12 @@ function wall() {
   return models;
 }
 
-function setup() {
+function setup(models = wall()) {
   const fake = fakeRenderer();
-  const viewer = createViewer(wall(), fake.renderer, fakeCanvas);
+  const orders: Command[] = [];
+  const viewer = createViewer(models, fake.renderer, fakeCanvas, (command) => orders.push(command));
   viewer.resize(1600, 900);
-  return { ...fake, viewer };
+  return { ...fake, viewer, orders };
 }
 
 const mission = startMission(1);
@@ -116,6 +126,14 @@ describe("createViewer", () => {
     expect(eye.position.toArray()).toEqual([0, 1.25, 0]);
   });
 
+  it("shows the mission on the switchboard of the desk", () => {
+    const { viewer, passes } = setup();
+    const asleep = { ...mission, devices: { ...mission.devices, lab: { ...mission.devices.lab, standby: true } } };
+    viewer.render(0, asleep);
+    const lab = passes[1].scene.getObjectByName("Control_lab") as Object3D;
+    expect(lab.children[2].rotation.x).toBeCloseTo(0.45);
+  });
+
   it("resizes the picture with the window", () => {
     const { viewer, log, passes } = setup();
     viewer.resize(800, 800);
@@ -134,20 +152,20 @@ describe("focusing a monitor", () => {
 
   it("tells which monitor is under the centre of the view", () => {
     const { viewer } = setup();
-    expect(viewer.render(0, mission).aimed).toBe("Screen_Drone");
+    expect(viewer.render(0, mission).aim).toBe("Vue drone");
     viewer.look(0, -100000);
-    expect(viewer.render(1, mission).aimed).toBeNull();
+    expect(viewer.render(1, mission).aim).toBe("");
   });
 
   it("opens the clicked monitor behind a burst of glitch", () => {
     const { viewer, passes } = setup();
     viewer.render(10, mission);
     viewer.click(0, 0);
-    expect(viewer.render(10.06, mission)).toMatchObject({ focused: null, aimed: null });
+    expect(viewer.render(10.06, mission)).toMatchObject({ focused: null, aim: "" });
     expect(viewer.render(10.06, mission).glitch).toBeCloseTo(0.5);
-    expect(viewer.render(10.13, mission)).toMatchObject({ focused: "Screen_Drone", aimed: null });
+    expect(viewer.render(10.13, mission)).toMatchObject({ focused: "Screen_Drone", aim: "" });
     expect(viewer.render(10.13, mission).glitch).toBeGreaterThan(0.95);
-    expect(viewer.render(12, mission)).toEqual({ glitch: 0, focused: "Screen_Drone", aimed: null });
+    expect(viewer.render(12, mission)).toEqual({ glitch: 0, focused: "Screen_Drone", aim: "" });
     passes.length = 0;
     viewer.render(12, mission);
     expect(passes.map((pass) => pass.target)).toEqual(["target 768x576", "screen"]);
@@ -200,7 +218,7 @@ describe("focusing a monitor", () => {
     const { viewer } = setup();
     viewer.render(0, mission);
     viewer.click(-0.9, -0.9);
-    expect(viewer.render(5, mission)).toEqual({ glitch: 0, focused: null, aimed: "Screen_Drone" });
+    expect(viewer.render(5, mission)).toEqual({ glitch: 0, focused: null, aim: "Vue drone" });
   });
 
   it("keeps the head still while a monitor fills the view", () => {
@@ -221,7 +239,7 @@ describe("focusing a monitor", () => {
     viewer.render(5, mission);
     viewer.click(0, 0);
     expect(viewer.render(5.05, mission).focused).toBe("Screen_Drone");
-    expect(viewer.render(7, mission)).toEqual({ glitch: 0, focused: null, aimed: "Screen_Drone" });
+    expect(viewer.render(7, mission)).toEqual({ glitch: 0, focused: null, aim: "Vue drone" });
     expect(eyeOf(passes).position.toArray()).toEqual([0, 1.25, 0]);
     expect(passes.slice(-3).map((pass) => pass.autoClear)).toEqual([true, true, false]);
   });
@@ -259,7 +277,7 @@ describe("typing on the Minitel", () => {
     const texts: string[] = [];
     const pen = { fillRect: () => undefined, fillText: (text: string) => texts.push(text) };
     const canvas = () => ({ getContext: () => pen }) as unknown as HTMLCanvasElement;
-    const viewer = createViewer(wall(), fakeRenderer().renderer, canvas);
+    const viewer = createViewer(wall(), fakeRenderer().renderer, canvas, () => undefined);
     viewer.resize(1600, 900);
     viewer.render(0, mission);
     viewer.click(0.92, 0);
@@ -290,5 +308,137 @@ describe("typing on the Minitel", () => {
     viewer.render(52, mission);
     expect(texts.join(" ")).toContain("TOUJOURS LA ?");
     expect(viewer.type("a")).toBe(false);
+  });
+});
+
+describe("working the switchboard", () => {
+  /**
+   * Fake models with the Minitel on the desk, as in the cockpit, and its glass shrunk to the size of a real one.
+   * The other TVs hang high on the wall, out of the way.
+   */
+  function desk() {
+    const models = fakeModels();
+    for (const name of ["Checklist", "Metrics", "Alerts", "Aux_1", "Aux_2"]) {
+      models.get("cockpit")?.getObjectByName(`Mount_${name}`)?.position.set(0, 5, -3);
+    }
+    models.get("cockpit")?.getObjectByName("Mount_Drone")?.position.set(0, 1.25, -3);
+    models.get("cockpit")?.getObjectByName("Mount_Minitel")?.position.set(0, 0.75, -0.8);
+    models.get("minitel")?.getObjectByName("Screen")?.scale.setScalar(0.2);
+    return models;
+  }
+
+  /** Where a point of the room falls in the view, from -1 to 1 on both axes. */
+  function pointOf(passes: Pass[], name: string, offset = new Vector3()) {
+    const room = passes[1].scene;
+    const point = (room.getObjectByName(name) as Object3D).localToWorld(offset);
+    return point.project(passes[1].camera);
+  }
+
+  function setupDesk() {
+    const fake = setup(desk());
+    fake.viewer.look(0, 200);
+    fake.viewer.render(0, mission);
+    return fake;
+  }
+
+  it("works the control under the pointer instead of opening a monitor", () => {
+    const { viewer, passes, orders } = setupDesk();
+    const climate = pointOf(passes, "Control_climate");
+    viewer.click(climate.x, climate.y);
+    expect(orders).toEqual([{ type: "standby", device: "climate", standby: true }]);
+    expect(viewer.render(5, mission).focused).toBeNull();
+  });
+
+  it("sends the order for the mission as last drawn", () => {
+    const { viewer, passes, orders } = setupDesk();
+    const asleep = { ...mission, devices: { ...mission.devices, climate: { ...mission.devices.climate, standby: true } } };
+    viewer.render(1, asleep);
+    const climate = pointOf(passes, "Control_climate");
+    viewer.click(climate.x, climate.y);
+    expect(orders).toEqual([{ type: "standby", device: "climate", standby: false }]);
+  });
+
+  it("tells what a click on the control under the reticle would do", () => {
+    const { viewer, passes } = setup(desk());
+    viewer.render(0, mission);
+    const control = passes[1].scene.getObjectByName("Control_climate") as Object3D;
+    const to = control.getWorldPosition(new Vector3()).sub(new Vector3(0, 1.25, 0));
+    const yaw = Math.atan2(-to.x, -to.z);
+    const pitch = Math.atan2(to.y, Math.hypot(to.x, to.z)) - 0.1;
+    viewer.look(-yaw / 0.0022, -pitch / 0.0022);
+    expect(viewer.render(1, mission).aim).toBe("Climatisation cockpit : mettre en veille");
+  });
+
+  it("does nothing on the panel between the controls", () => {
+    const { viewer, passes, orders } = setupDesk();
+    const bare = pointOf(passes, "Switchboard_Power", new Vector3(-0.22, 0.03, -0.03));
+    viewer.click(bare.x, bare.y);
+    expect(orders).toEqual([]);
+    expect(viewer.render(5, mission).focused).toBeNull();
+  });
+
+  it("sends nothing before the mission was ever drawn", () => {
+    const drawn = setup(desk());
+    drawn.viewer.render(0, mission);
+    const climate = pointOf(drawn.passes, "Control_climate");
+    const { viewer, orders } = setup(desk());
+    viewer.click(climate.x, climate.y);
+    expect(orders).toEqual([]);
+    viewer.render(0, mission);
+    viewer.click(climate.x, climate.y);
+    expect(orders).toHaveLength(1);
+  });
+});
+
+describe("choosing on the Alerts screen", () => {
+  const storm = {
+    ...mission,
+    crises: [
+      {
+        id: 7,
+        kind: "sandstorm" as const,
+        title: "Tempête de sable",
+        options: [
+          { label: "Rappeler les robots", cost: "Objectif du jour en retard" },
+          { label: "Continuer", cost: "Robots exposés" },
+        ],
+        secondsLeft: 30,
+      },
+    ],
+  };
+
+  /** The Alerts screen open in full view, the drone TV out of the way. */
+  function setupAlerts() {
+    const models = fakeModels();
+    models.get("cockpit")?.getObjectByName("Mount_Drone")?.position.set(0, 5, -3);
+    models.get("cockpit")?.getObjectByName("Mount_Alerts")?.position.set(0, 1.25, -3);
+    const fake = setup(models);
+    fake.viewer.render(0, storm);
+    fake.viewer.click(0, 0);
+    return fake;
+  }
+
+  it("picks an option of the open crisis by its rank", () => {
+    const { viewer, orders } = setupAlerts();
+    expect(viewer.render(5, storm).focused).toBe("Screen_Alerts");
+    expect(viewer.type("2")).toBe(true);
+    expect(orders).toEqual([{ type: "choose", crisis: 7, option: 1 }]);
+  });
+
+  it("leaves alone the keys past the last option and the other keys", () => {
+    const { viewer, orders } = setupAlerts();
+    viewer.render(5, storm);
+    expect(viewer.type("3")).toBe(false);
+    expect(viewer.type("a")).toBe(false);
+    expect(orders).toEqual([]);
+  });
+
+  it("takes no key without an open crisis, nor before the screen fills the view", () => {
+    const { viewer, orders } = setupAlerts();
+    viewer.render(0.1, storm);
+    expect(viewer.type("1")).toBe(false);
+    viewer.render(5, mission);
+    expect(viewer.type("1")).toBe(false);
+    expect(orders).toEqual([]);
   });
 });

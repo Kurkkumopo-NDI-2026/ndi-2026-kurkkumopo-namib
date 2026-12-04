@@ -1,5 +1,6 @@
 import {
   type Camera,
+  type Mesh,
   PerspectiveCamera,
   Raycaster,
   type Scene,
@@ -7,15 +8,25 @@ import {
   Vector2,
   WebGLRenderTarget,
 } from "three";
+import type { Command } from "./game/commands";
 import { DAY_START, type MissionState } from "./game/state";
 import { buildCockpitScene, facingPose, findScreen, fitScreens, mountDevices, seatPosition } from "./scene/cockpit";
+import { aimText, bindControl, type ControlSpec } from "./scene/controlLayout";
+import { buildSwitchboard } from "./scene/controls";
 import { createCrtMaterial, DRONE_FEED, TOOL_SCREEN, updateCrt } from "./scene/crt";
 import { flyDrone } from "./scene/drone";
 import { createGlitchPass, setGlitch } from "./scene/glitch";
 import { buildHolograms, hologramViewport, spinHolograms } from "./scene/hologram";
 import { createMinitel } from "./scene/minitel";
 import { animateOutdoor, buildOutdoor, type Models, pickModel } from "./scene/outdoor";
-import { createPageTexture, SCREEN_NAMES, SCREEN_PAGES, type ScreenName, type ToolScreen } from "./scene/screens";
+import {
+  createPageTexture,
+  SCREEN_LABELS,
+  SCREEN_NAMES,
+  SCREEN_PAGES,
+  type ScreenName,
+  type ToolScreen,
+} from "./scene/screens";
 import {
   type FocusState,
   type FocusTarget,
@@ -32,6 +43,8 @@ const FEED_WIDTH = 768;
 const FEED_HEIGHT = 576;
 /** Resting head tilt, so that the monitor wall fills the view. */
 const HOME_PITCH = 0.1;
+/** Keys that pick an option of the open crisis on the Alerts screen, by rank. */
+const OPTION_KEYS = ["1", "2", "3"];
 
 /** The part of the WebGL renderer the viewer draws with. */
 export interface Renderer {
@@ -49,8 +62,21 @@ export interface Frame {
   readonly glitch: number;
   /** The monitor filling the view, or `null` when seated. */
   readonly focused: FocusTarget;
-  /** The monitor under the centre of the view, when seated. */
-  readonly aimed: FocusTarget;
+  /**
+   * What is under the centre of the view, when seated: the name of a monitor, or the name of a control and what a
+   * click on it does. Empty otherwise.
+   */
+  readonly aim: string;
+}
+
+/** What lies under a point of the seated view: a monitor, a control of the switchboard, or nothing. */
+type Aim = { readonly screen: ScreenName } | { readonly control: ControlSpec } | null;
+
+function aimLabel(aim: Aim, mission: MissionState): string {
+  if (aim === null) {
+    return "";
+  }
+  return "screen" in aim ? SCREEN_LABELS[aim.screen] : aimText(bindControl(aim.control.target, mission));
 }
 
 export interface Viewer {
@@ -61,17 +87,29 @@ export interface Viewer {
   resize(width: number, height: number): void;
   /**
    * A click at a point of the view, from -1 to 1 on both axes with y up.
-   * Seated, it opens the monitor under that point. On a monitor, it goes back to the seat.
+   * Seated, it works the control under that point, or else opens the monitor there. On a monitor, it goes back
+   * to the seat.
    */
   click(x: number, y: number): void;
   /** Goes back to the seat. */
   leave(): void;
-  /** A key typed on the keyboard, by its `KeyboardEvent.key`. False when the monitor in view has no use for it. */
+  /**
+   * A key typed on the keyboard, by its `KeyboardEvent.key`. False when the monitor in view has no use for it.
+   * The Minitel takes text; the Alerts screen takes 1 to 3 to pick an option of the oldest open crisis.
+   */
   type(key: string): boolean;
 }
 
-/** The seated view of the command post, with the drone feed live on one TV of the monitor wall. */
-export function createViewer(models: Models, renderer: Renderer, makeCanvas: () => HTMLCanvasElement): Viewer {
+/**
+ * The seated view of the command post, with the drone feed live on one TV of the monitor wall.
+ * The orders given from the cockpit go to `dispatch`.
+ */
+export function createViewer(
+  models: Models,
+  renderer: Renderer,
+  makeCanvas: () => HTMLCanvasElement,
+  dispatch: (command: Command) => void,
+): Viewer {
   const outdoor = buildOutdoor(models);
   const feed = new WebGLRenderTarget(FEED_WIDTH, FEED_HEIGHT);
   const drone = new PerspectiveCamera(50, FEED_WIDTH / FEED_HEIGHT, 1, 400);
@@ -93,8 +131,10 @@ export function createViewer(models: Models, renderer: Renderer, makeCanvas: () 
     Screen_Drone: droneScreen,
     ...(Object.fromEntries(tools) as Record<ToolScreen, ShaderMaterial>),
   });
+  const board = buildSwitchboard(cockpit, makeCanvas);
   const room = buildCockpitScene(cockpit);
   const glasses = SCREEN_NAMES.map((name) => findScreen(cockpit, name));
+  const aimables = [...glasses, board.root];
   const seat = seatPosition(cockpit);
   const eye = new PerspectiveCamera(58, 1, 0.05, 30);
   eye.rotation.order = "YXZ";
@@ -107,6 +147,8 @@ export function createViewer(models: Models, renderer: Renderer, makeCanvas: () 
   let focus: FocusState = SEATED;
   let now = 0;
   let minute = DAY_START;
+  /** The mission as last drawn: what the player sees when clicking. */
+  let shown: MissionState | null = null;
   let width = 1;
   let height = 1;
 
@@ -121,11 +163,34 @@ export function createViewer(models: Models, renderer: Renderer, makeCanvas: () 
     eye.quaternion.copy(pose.quaternion);
   };
 
-  const screenAt = (x: number, y: number): FocusTarget => {
+  const aimAt = (x: number, y: number): Aim => {
     eye.updateMatrixWorld();
     ray.setFromCamera(new Vector2(x, y), eye);
-    const hit = ray.intersectObjects(glasses, false).at(0);
-    return hit ? (hit.object.name as ScreenName) : null;
+    const hit = ray.intersectObjects(aimables, true).at(0)?.object;
+    if (!hit) {
+      return null;
+    }
+    const control = board.controlOf(hit);
+    if (control) {
+      return { control };
+    }
+    return glasses.includes(hit as Mesh) ? { screen: hit.name as ScreenName } : null;
+  };
+
+  const work = (control: ControlSpec): void => {
+    if (shown) {
+      dispatch(bindControl(control.target, shown).order);
+    }
+  };
+
+  const choose = (key: string): boolean => {
+    const crisis = shown?.crises[0];
+    const option = OPTION_KEYS.indexOf(key);
+    if (!crisis || option < 0 || option >= crisis.options.length) {
+      return false;
+    }
+    dispatch({ type: "choose", crisis: crisis.id, option });
+    return true;
   };
 
   placeEye(null);
@@ -140,13 +205,28 @@ export function createViewer(models: Models, renderer: Renderer, makeCanvas: () 
       if (!isSettled(focus, now)) {
         return;
       }
-      focus = moveFocus(focus, focus.to === null ? screenAt(x, y) : null, now);
+      if (focus.to !== null) {
+        focus = moveFocus(focus, null, now);
+        return;
+      }
+      const aim = aimAt(x, y);
+      if (aim && "control" in aim) {
+        work(aim.control);
+        return;
+      }
+      focus = moveFocus(focus, aim?.screen ?? null, now);
     },
     leave() {
       focus = moveFocus(focus, null, now);
     },
     type(key) {
-      return focus.to === "Screen_Minitel" && isSettled(focus, now) && minitel.press(key, now, minute);
+      if (!isSettled(focus, now)) {
+        return false;
+      }
+      if (focus.to === "Screen_Alerts") {
+        return choose(key);
+      }
+      return focus.to === "Screen_Minitel" && minitel.press(key, now, minute);
     },
     resize(newWidth, newHeight) {
       width = newWidth;
@@ -159,6 +239,7 @@ export function createViewer(models: Models, renderer: Renderer, makeCanvas: () 
     render(seconds, mission) {
       now = seconds;
       minute = mission.minute;
+      shown = mission;
       const focused = shownTarget(focus, now);
       placeEye(focused);
       const seated = focused === null && isSettled(focus, now);
@@ -168,6 +249,7 @@ export function createViewer(models: Models, renderer: Renderer, makeCanvas: () 
       flyDrone(drone, seconds);
       spinHolograms(holograms, seconds);
       minitel.update(seconds);
+      board.show(mission, seconds);
       for (const screen of screens) {
         updateCrt(screen, seconds);
       }
@@ -190,7 +272,7 @@ export function createViewer(models: Models, renderer: Renderer, makeCanvas: () 
         renderer.render(holograms.scene, holograms.camera);
         renderer.autoClear = true;
       }
-      return { glitch, focused, aimed: seated ? screenAt(0, 0) : null };
+      return { glitch, focused, aim: seated ? aimLabel(aimAt(0, 0), mission) : "" };
     },
   };
 }

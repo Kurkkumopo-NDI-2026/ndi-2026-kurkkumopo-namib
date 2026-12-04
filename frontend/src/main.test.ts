@@ -18,7 +18,7 @@ interface FakeEvent {
 type Modifiers = Partial<Pick<FakeEvent, "ctrlKey" | "altKey" | "metaKey">>;
 type Listener = (event: FakeEvent) => void;
 
-const seatedFrame = { glitch: 0, focused: null as string | null, aimed: null as string | null };
+const seatedFrame = { glitch: 0, focused: null as string | null, aim: "" };
 const viewer = {
   render: vi.fn((_seconds: number, _mission: { day: number; minute: number }) => seatedFrame),
   look: vi.fn(),
@@ -112,6 +112,17 @@ it("loads every model and hands them to the viewer", async () => {
   expect(makeCanvas()).toEqual({ tag: "canvas" });
   expect(page.createElement).toHaveBeenCalledWith("canvas");
   expect(canvas.requestPointerLock).not.toHaveBeenCalled();
+});
+
+it("carries out the orders given from the cockpit on the mission", async () => {
+  const { frames } = fakePage();
+  await import("./main");
+
+  const dispatch = createViewer.mock.calls[0][3] as (command: unknown) => void;
+  dispatch({ type: "standby", device: "lab", standby: true });
+  frames[0](1000);
+  const asleep = expect.objectContaining({ lab: expect.objectContaining({ standby: true }) });
+  expect(viewer.render).toHaveBeenCalledWith(1, expect.objectContaining({ devices: asleep }));
 });
 
 it("caps the pixel ratio and fits the view to the window", async () => {
@@ -251,18 +262,18 @@ it("ignores the other keys", async () => {
   expect(preventDefault).not.toHaveBeenCalled();
 });
 
-it("shows the glitch, the focused state and the aimed monitor of each frame", async () => {
+it("shows the glitch, the focused state and what is aimed at on each frame", async () => {
   const { frames, readouts, toggle, setProperty } = fakePage();
   await import("./main");
 
-  viewer.render.mockReturnValueOnce({ glitch: 0.5, focused: null, aimed: "Screen_Minitel" });
+  viewer.render.mockReturnValueOnce({ glitch: 0.5, focused: null, aim: "Labo : mettre en veille" });
   frames[0](1000);
   expect(setProperty).toHaveBeenLastCalledWith("--glitch", "0.500");
   expect(toggle).toHaveBeenCalledWith("focused", false);
   expect(toggle).toHaveBeenLastCalledWith("typing", false);
-  expect(readouts.get('[data-hud="aim"]')?.textContent).toBe("Minitel");
+  expect(readouts.get('[data-hud="aim"]')?.textContent).toBe("Labo : mettre en veille");
 
-  viewer.render.mockReturnValueOnce({ glitch: 0, focused: "Screen_Minitel", aimed: null });
+  viewer.render.mockReturnValueOnce({ glitch: 0, focused: "Screen_Minitel", aim: "" });
   frames[1](2000);
   expect(toggle).toHaveBeenCalledWith("focused", true);
   expect(toggle).toHaveBeenLastCalledWith("typing", true);

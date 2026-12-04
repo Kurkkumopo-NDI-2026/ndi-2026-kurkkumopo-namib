@@ -1,11 +1,11 @@
 import "./style.css";
 import { WebGLRenderer } from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
+import { applyCommand, type Command } from "./game/commands";
 import { runCountdown } from "./game/decisions";
 import { MISSION_MINUTES_PER_SECOND, startMission } from "./game/state";
 import { tick } from "./game/tick";
 import { MODEL_NAMES, modelUrl } from "./scene/assets";
-import { SCREEN_LABELS } from "./scene/screens";
 import { ENDING_FIELDS, endingTexts } from "./view/ending";
 import { HUD_FIELDS, hudReadouts } from "./view/hud";
 import { createViewer } from "./viewer";
@@ -19,7 +19,11 @@ const loader = new GLTFLoader();
 const loaded = await Promise.all(
   MODEL_NAMES.map(async (name) => [name, (await loader.loadAsync(modelUrl(name))).scene] as const),
 );
-const viewer = createViewer(new Map(loaded), renderer, () => document.createElement("canvas"));
+/** Orders from the cockpit change the mission the next frame shows. */
+const dispatch = (command: Command): void => {
+  mission = applyCommand(mission, command);
+};
+const viewer = createViewer(new Map(loaded), renderer, () => document.createElement("canvas"), dispatch);
 
 const fit = (): void => viewer.resize(window.innerWidth, window.innerHeight);
 window.addEventListener("resize", fit);
@@ -83,7 +87,7 @@ const frame = (milliseconds: number): void => {
   document.body.style.setProperty("--glitch", view.glitch.toFixed(3));
   document.body.classList.toggle("focused", view.focused !== null);
   document.body.classList.toggle("typing", view.focused === "Screen_Minitel");
-  aim.textContent = view.aimed ? SCREEN_LABELS[view.aimed] : "";
+  aim.textContent = view.aim;
   const texts = hudReadouts(mission);
   for (const [field, element] of readouts) {
     element.textContent = texts[field];
