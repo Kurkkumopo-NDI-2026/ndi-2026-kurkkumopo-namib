@@ -2,6 +2,7 @@ import { type CanvasTexture } from "three";
 import type { MissionState } from "../game/state";
 import {
   handOver,
+  hush,
   isMinitelKey,
   isOpenQuestion,
   pressKey,
@@ -19,6 +20,8 @@ export interface Minitel {
   press(key: string, seconds: number, mission: MissionState): boolean;
   /** MIRA writes sentences, uppercase without accents, from a time on, in seconds. */
   say(sentences: readonly string[], seconds: number): void;
+  /** MIRA stops short at a time, in seconds: what she has not finished typing is dropped. */
+  hush(seconds: number): void;
   /** Lets MIRA speak at a time, in seconds, and repaints the tube when its text changed. */
   update(seconds: number): void;
 }
@@ -52,6 +55,9 @@ export function createMinitel(
         onSend(message, claimed);
       }
       return true;
+    },
+    hush(seconds) {
+      conversation = hush(conversation, seconds);
     },
     say(sentences, seconds) {
       conversation = speak(conversation, sentences, seconds);

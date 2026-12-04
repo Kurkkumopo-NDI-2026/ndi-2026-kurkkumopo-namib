@@ -347,6 +347,11 @@ describe("typing on the Minitel", () => {
     other.say(["JE SUIS MIRA."]);
     other.render(10, mission);
     expect(texts).toContain("MIRA> JE SUIS MIRA.");
+    const { viewer: hushed, texts: quiet } = setupMinitel();
+    hushed.say(["JE SUIS MIRA."]);
+    hushed.hush();
+    hushed.render(10, mission);
+    expect(quiet).not.toContain("MIRA> JE SUIS MIRA.");
   });
 
   it("has MIRA tell of a site the drone just discovered", () => {
