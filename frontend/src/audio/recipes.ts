@@ -139,15 +139,15 @@ export const RECIPES: Readonly<Record<CueId, Recipe>> = {
     tone("sine", 60, 0.05, 0.06, 0.2, { to: 30 }),
   ]),
   // Crises: one alarm per kind, short and unmistakable, a ticking countdown, then how it closed.
-  alarmSandstorm: sound(melody("square", [520, 390, 520, 390], 0.2, 0.08, { filter: low(2500) })),
-  alarmSnake: sound(melody("square", [740, 740, 740, 740, 740, 740], 0.08, 0.07, { filter: low(2500) })),
+  alarmSandstorm: sound(melody("square", [520, 390, 520, 390], 0.2, 0.2, { filter: low(2500) })),
+  alarmSnake: sound(melody("square", [740, 740, 740, 740, 740, 740], 0.08, 0.14, { filter: low(2500) })),
   alarmKit: sound([
-    ...melody("triangle", [660, 880, 660], 0.13, 0.12),
-    tone("square", 165, 0, 0.36, 0.04, { filter: low(800) }),
+    ...melody("triangle", [660, 880, 660], 0.13, 0.2),
+    tone("square", 165, 0, 0.36, 0.06, { filter: low(800) }),
   ]),
-  tick: sound([noise(0, 0.004, 0.18, band(4000, 4)), tone("triangle", 1500, 0, 0.01, 0.03)]),
-  resolved: sound([...melody("triangle", [523, 659, 784], 0.09, 0.1), tone("triangle", 1046, 0.27, 0.25, 0.08)]),
-  failed: sound(melody("square", [330, 220], 0.22, 0.06, { filter: low(1500) })),
+  tick: sound([noise(0, 0.004, 0.25, band(4000, 4)), tone("triangle", 1500, 0, 0.01, 0.05)]),
+  resolved: sound([...melody("triangle", [523, 659, 784], 0.09, 0.14), tone("triangle", 1046, 0.27, 0.25, 0.12)]),
+  failed: sound(melody("square", [330, 220], 0.22, 0.1, { filter: low(1500) })),
   forecast: sound(melody("triangle", [784, 587], 0.16, 0.08)),
   // Machines out at work.
   launch: sound([
@@ -234,13 +234,13 @@ export const LAYERS: Readonly<Record<LayerId, Layer>> = {
       { wave: "triangle", pitch: 150, gain: 0.15 },
     ],
     filter: low(400),
-    gain: 0.05,
+    gain: 0.025,
   },
   // The line frequency of the tubes: barely there, as in a real room of cathode-ray sets.
   whine: { sources: [{ wave: "sine", pitch: 15625, gain: 1 }], filter: { type: "highpass", frequency: 8000, q: 0.7 }, gain: 0.002 },
   // The wind outside, heard through the walls: the soundscape moves its band with the speed.
-  wind: { sources: [{ wave: "noise", pitch: 0, gain: 1 }], filter: band(400, 0.7), gain: 0.35 },
-  sand: { sources: [{ wave: "noise", pitch: 0, gain: 1 }], filter: band(2600, 0.8), gain: 0.12 },
+  wind: { sources: [{ wave: "noise", pitch: 0, gain: 1 }], filter: band(400, 0.7), gain: 0.3 },
+  sand: { sources: [{ wave: "noise", pitch: 0, gain: 1 }], filter: band(2600, 0.8), gain: 0.08 },
   climate: {
     sources: [
       { wave: "noise", pitch: 0, gain: 1 },
@@ -256,7 +256,7 @@ export const LAYERS: Readonly<Record<LayerId, Layer>> = {
       { wave: "square", pitch: 76, gain: 0.3 },
     ],
     filter: low(260, 2),
-    gain: 0.12,
+    gain: 0.08,
   },
   rotor: {
     sources: [

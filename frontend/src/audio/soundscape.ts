@@ -35,7 +35,7 @@ export interface Place {
 export const ROOM_LEVEL = 1;
 export const ROOM_FOCUSED_LEVEL = 1.6;
 /** The wind as a storm comes closer, and the hiss of the sand ahead of it. */
-export const APPROACH_WIND = 0.75;
+export const APPROACH_WIND = 0.9;
 export const APPROACH_SAND = 0.3;
 /** Mission minutes ahead of a forecast sandstorm the wind starts to rise. */
 export const APPROACH_MINUTES = 120;
@@ -77,7 +77,8 @@ export function stormApproach({ mission }: Place): number {
 function windOf(place: Place): Pick<Record<LayerId, LayerMix>, "wind" | "sand"> {
   const approach = stormApproach(place);
   const blowing = place.mission.storm !== null;
-  const level = Math.max(Math.min(1, weatherOf(place.mission).wind / STORM_WIND), approach * APPROACH_WIND);
+  // The square root lets a light breeze be heard already, the storm still twice as loud as the afternoon wind.
+  const level = Math.max(Math.sqrt(Math.min(1, weatherOf(place.mission).wind / STORM_WIND)), approach * APPROACH_WIND);
   return {
     wind: { level, pitch: 1, tone: 0.6 + level },
     sand: { ...STILL, level: blowing ? 1 : approach * APPROACH_SAND },

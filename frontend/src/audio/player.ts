@@ -93,7 +93,7 @@ const SILENT = 0.0001;
  * moment under -3 dBFS.
  */
 export const LIMITER = { threshold: -12, knee: 4, ratio: 20, attack: 0.003, release: 0.2 } as const;
-export const TRIM = 0.5;
+export const TRIM = 0.7;
 
 /** White noise from a fixed seed, the same at every start. */
 function noiseBuffer(context: SoundContext): SoundBuffer {
