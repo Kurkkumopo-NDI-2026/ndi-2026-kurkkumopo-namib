@@ -159,7 +159,7 @@ export function checklistPage(state: MissionState): ScreenPage {
   const today = state.objectives.find((objective) => objective.day === state.day);
   const kit = kitReport(state);
   return page("Check-list  objectifs du raid", GREEN, [
-    `Jour ${state.day} / ${RAID_DAYS}`,
+    `Jour ${state.day} / ${RAID_DAYS} · tiens jusqu'au soir`,
     toned(clip(kit.text), kit.faulty ? "warning" : null),
     ...state.objectives.map((objective) => `${objective.done ? "[X]" : "[ ]"} J${objective.day} ${objective.label}`),
     explorationLabel(state),

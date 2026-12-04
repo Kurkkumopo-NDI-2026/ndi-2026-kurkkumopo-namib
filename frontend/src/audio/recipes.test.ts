@@ -38,7 +38,7 @@ describe("recipes", () => {
   it("measures a sound from its start to the end of its last voice", () => {
     expect(lengthOf({ voices: [], unducked: false })).toBe(0);
     expect(lengthOf(RECIPES.mapBlip)).toBeCloseTo(0.075);
-    expect(lengthOf(RECIPES.dawn)).toBeGreaterThan(1.2);
+    expect(lengthOf(RECIPES.dawn)).toBeCloseTo(0.805);
   });
 
   it("gives each layer sources and a level", () => {

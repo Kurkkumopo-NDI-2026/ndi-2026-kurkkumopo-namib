@@ -3,6 +3,7 @@ import { type MissionState, startMission } from "../game/state";
 import { type Conversation, handOver, pressKey, speak, startConversation, tick, typingOf } from "../mira/conversation";
 import { SCREEN_PAGES } from "../scene/screens";
 import type { FocusTarget } from "../view/focus";
+import type { NightfallPhase } from "../view/nightfall";
 import { type Alert, alarmPace, cues, keyCue, type Moment, orderCue } from "./cues";
 import { createPlayer, type Player, type SoundContext } from "./player";
 import { type CueId, RECIPES } from "./recipes";
@@ -19,6 +20,10 @@ export interface PageState {
   readonly proposal: boolean;
   /** The crisis waiting for an answer, or `null`. */
   readonly alert: Alert | null;
+  /** Where the black screen of the evening stands, "day" outside of it. */
+  readonly evening: NightfallPhase;
+  /** Characters of MIRA's recap of the day typed so far on that black screen. */
+  readonly recapTyped: number;
 }
 
 /** The sound of the game, fed once per frame. */
@@ -116,6 +121,8 @@ export function createSound(open: () => SoundContext | null, store: Store): Soun
         minitel: typingOf(minitel, seconds),
         ordered,
         alert: page.alert,
+        evening: page.evening,
+        recapTyped: page.recapTyped,
       };
       const raised = previous ? cues(previous, moment) : [];
       previous = moment;
@@ -123,7 +130,8 @@ export function createSound(open: () => SoundContext | null, store: Store): Soun
       if (!player) {
         return;
       }
-      const scape = soundscape({ mission: current, focused: view.focused, paused: page.paused });
+      const held = page.evening !== "day";
+      const scape = soundscape({ mission: current, focused: view.focused, paused: page.paused, held });
       player.mix(scape, outputGain(settings));
       for (const cue of raised) {
         play(cue);

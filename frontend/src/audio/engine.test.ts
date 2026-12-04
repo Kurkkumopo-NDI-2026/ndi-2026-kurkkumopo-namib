@@ -6,7 +6,7 @@ import { fakeContext } from "./fakeContext";
 import type { Store } from "./settings";
 
 const MORNING = startMission(2019);
-const PLAYING: PageState = { paused: false, proposal: false, alert: null };
+const PLAYING: PageState = { paused: false, proposal: false, alert: null, evening: "day", recapTyped: 0 };
 
 function memoryStore(): Store & { entries: Map<string, string> } {
   const entries = new Map<string, string>();

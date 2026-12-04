@@ -4,7 +4,7 @@ import { runCountdown } from "../game/decisions";
 import { remembered } from "../game/projection";
 import { MISSION_MINUTES_PER_SECOND, type MissionState, RAID_DAYS, startMission } from "../game/state";
 import { flySurvey } from "../game/survey";
-import { tick } from "../game/tick";
+import { playThrough } from "../game/tick";
 import { runVigilance } from "../game/vigilance";
 import { type Suggestion, suggest } from "./suggestions";
 import { CHANGE_OF_MIND_SECONDS, listen, SILENT_VOICE, undoes } from "./voice";
@@ -44,7 +44,7 @@ function playRaid(seed: number, accepts: boolean): Raid {
   let guided = 0;
   let longestUnguided = 0;
   for (let now = 0; mission.outcome === "running" && now < LONGEST_RAID; now += STEP) {
-    mission = tick(flySurvey(runCountdown(runVigilance(mission, STEP), STEP), STEP), STEP * MISSION_MINUTES_PER_SECOND);
+    mission = playThrough(flySurvey(runCountdown(runVigilance(mission, STEP), STEP), STEP), STEP * MISSION_MINUTES_PER_SECOND);
     const suggestions = advise(mission);
     const open = mission.objectives.some(({ day, done }) => day === mission.day && !done);
     // Something to do or to wait on stands, other than the calm line kept for once the work of the day is done.

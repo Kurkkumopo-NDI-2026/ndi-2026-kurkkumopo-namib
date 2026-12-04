@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { DAY_END, DAY_START, type MissionState, RAID_DAYS, startMission } from "./state";
-import { tick } from "./tick";
+import { atDusk, nextDay, playThrough, tick } from "./tick";
 
 const DAY = DAY_END - DAY_START;
 
@@ -17,18 +17,52 @@ describe("tick", () => {
     expect(state.minute).toBeCloseTo(tick(startMission(1), 30).minute);
   });
 
-  it("skips the night to the next dawn", () => {
-    expect(tick(startMission(1), DAY)).toMatchObject({ day: 2, minute: DAY_START, outcome: "running" });
-    expect(tick(startMission(1), DAY + 45)).toMatchObject({ day: 2, minute: DAY_START });
+  it("stops at dusk, where the day waits for its night", () => {
+    const dusk = tick(startMission(1), DAY + 45);
+    expect(dusk).toMatchObject({ day: 1, minute: DAY_END, outcome: "running" });
+    expect(atDusk(dusk)).toBe(true);
+    expect(atDusk(startMission(1))).toBe(false);
+    expect(tick(dusk, 60)).toBe(dusk);
+  });
+
+  it("runs the last minutes of the day up to dusk like any other", () => {
+    const evening = { ...tick(startMission(1), DAY - 30), crises: [] };
+    expect(tick(evening, 45).resources.water).toBeLessThan(evening.resources.water);
+  });
+
+  it("goes through the night to the next dawn, only from dusk", () => {
+    const dusk = tick(startMission(1), DAY);
+    expect(nextDay(dusk)).toMatchObject({ day: 2, minute: DAY_START, outcome: "running", plannedDay: 2 });
+    const noon = tick(startMission(1), 60);
+    expect(nextDay(noon)).toBe(noon);
+  });
+
+  it("brings the mule home over the night, its expedition over", () => {
+    const start = startMission(1);
+    const expedition = { site: "wreck" as const, path: [], length: 900, travelled: 300 };
+    const mule = { ...start.machines.mule, deployed: true };
+    const dusk: MissionState = {
+      ...start,
+      minute: DAY_END,
+      machines: { ...start.machines, mule },
+      exploration: { ...start.exploration, expedition },
+    };
+    const dawn = nextDay(dusk);
+    expect(dawn.exploration.expedition).toBeNull();
+    expect(dawn.machines.mule.deployed).toBe(false);
+  });
+
+  it("plays through the night at once for simulated raids", () => {
+    expect(playThrough(startMission(1), DAY)).toEqual(nextDay(tick(startMission(1), DAY)));
+    expect(playThrough(startMission(1), DAY + 45)).toMatchObject({ day: 2, minute: DAY_START });
+    expect(playThrough(startMission(1), 30)).toEqual(tick(startMission(1), 30));
   });
 
   it("ends the mission at dusk of the last day", () => {
-    let state = startMission(1);
-    for (let day = 1; day < RAID_DAYS; day += 1) {
-      state = tick(state, DAY);
-    }
-    expect(state).toMatchObject({ day: RAID_DAYS, outcome: "running" });
-    expect(tick(state, DAY)).toMatchObject({ day: RAID_DAYS, minute: DAY_END, outcome: "won" });
+    const end = tick({ ...startMission(1), day: RAID_DAYS }, DAY);
+    expect(end).toMatchObject({ day: RAID_DAYS, minute: DAY_END, outcome: "won" });
+    expect(atDusk(end)).toBe(false);
+    expect(nextDay(end)).toBe(end);
   });
 
   it("stops the clock once the mission is over", () => {
@@ -54,7 +88,7 @@ describe("tick", () => {
     const flown = tick(startMission(1), 60).machines;
     expect(flown.drone1.battery).toBeLessThan(100);
     expect(flown.scout.battery).toBeLessThan(100);
-    expect(tick(startMission(1), DAY).machines.scout.battery).toBeLessThan(100);
+    expect(playThrough(startMission(1), DAY).machines.scout.battery).toBeLessThan(100);
   });
 
   it("runs the energy of the camp", () => {
@@ -62,7 +96,7 @@ describe("tick", () => {
   });
 
   it("sheds devices when the night is more than the batteries can carry", () => {
-    expect(tick(startMission(1), DAY).shed.length).toBeGreaterThan(0);
+    expect(playThrough(startMission(1), DAY).shed.length).toBeGreaterThan(0);
   });
 
   it("lets Stéphane drink as time goes by", () => {
@@ -75,11 +109,12 @@ describe("tick", () => {
   });
 
   it("replays the same mission from the same seed", () => {
-    expect(tick(tick(startMission(2019), DAY), DAY)).toEqual(tick(tick(startMission(2019), DAY), DAY));
+    const twoDays = () => playThrough(playThrough(startMission(2019), DAY), DAY);
+    expect(twoDays()).toEqual(twoDays());
   });
 
   it("announces the storms of the day ahead of time", () => {
-    const dawn = tick(tick(startMission(2019), 1), DAY - 1);
+    const dawn = nextDay({ ...tick(startMission(2019), 1), minute: DAY_END });
     expect(dawn.forecasts).toEqual([]);
     const morning = tick(dawn, 6 * 60);
     expect(morning.forecasts).toEqual([{ kind: "sandstorm", day: 2, minute: 11 * 60 + 39, probability: 0.6 }]);

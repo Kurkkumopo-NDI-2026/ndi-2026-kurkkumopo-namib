@@ -58,7 +58,14 @@ function fakePage() {
   const listeners = new Map<string, Listener>();
   const listen = (type: string, listener: Listener) => listeners.set(type, listener);
   const canvas = { addEventListener: listen, requestPointerLock: vi.fn() };
-  const readouts = new Map<string, { textContent: string; replaceChildren: (...items: unknown[]) => void }>();
+  interface Readout {
+    textContent: string;
+    hidden?: boolean;
+    replaceChildren: (...items: unknown[]) => void;
+    style: { setProperty: (name: string, value: string) => void };
+    classList: { toggle: (name: string, on: boolean) => void };
+  }
+  const readouts = new Map<string, Readout>();
   const setProperty = vi.fn();
   const toggle = vi.fn();
   const frames: ((milliseconds: number) => void)[] = [];
@@ -72,16 +79,21 @@ function fakePage() {
       click: () => clicks.forEach((listener) => listener()),
     };
   };
-  const buttons = ["resume", "skip", "restart"].map((choice) => button({ pause: choice }));
+  const buttons = ["resume", "skip", "day", "raid"].map((choice) => button({ pause: choice }));
   const answers = ["yes", "no"].map((answer) => button({ proposalAnswer: answer }));
   const knobs = ["softer", "louder", "mute"].map((knob) => button({ sound: knob }));
+  const endings = ["day", "raid"].map((choice) => button({ endingChoice: choice }));
   const lists: Record<string, unknown[]> = {
     "[data-pause]": buttons,
     "[data-proposal-answer]": answers,
     "[data-sound]": knobs,
+    "[data-ending-choice]": endings,
   };
   const page = {
     pointerLockElement: null as unknown,
+    exitPointerLock: vi.fn(() => {
+      page.pointerLockElement = null;
+    }),
     body: { classList: { toggle }, style: { setProperty } },
     addEventListener: listen,
     createElement: vi.fn((tag: string) => ({ tag })),
@@ -90,7 +102,12 @@ function fakePage() {
       if (selector === "#view") {
         return canvas;
       }
-      const readout = readouts.get(selector) ?? { textContent: "", replaceChildren: vi.fn() };
+      const readout = readouts.get(selector) ?? {
+        textContent: "",
+        replaceChildren: vi.fn(),
+        style: { setProperty: vi.fn() },
+        classList: { toggle: vi.fn() },
+      };
       readouts.set(selector, readout);
       return readout;
     },
@@ -132,6 +149,20 @@ function fakePage() {
     pause();
     press("Digit2", "2");
   };
+  /** Real time of the last frame played by `step`, in milliseconds. */
+  let now = 0;
+  /** Plays one more frame some real seconds after the last one played this way. */
+  const step = (seconds = 1) => {
+    now += seconds * 1000;
+    frames.at(-1)!(now);
+  };
+  /** Plays a frame a second until something shows, for at most some seconds; tells whether it showed. */
+  const playUntil = (shows: () => boolean, most = 600) => {
+    for (let second = 0; second < most && !shows(); second += 1) {
+      step();
+    }
+    return shows();
+  };
   const menu = () => readouts.get("#pause");
   const shownEntries = () => buttons.filter(({ hidden }) => !hidden).map(({ textContent }) => textContent);
   return {
@@ -148,6 +179,9 @@ function fakePage() {
     buttons,
     answers,
     knobs,
+    endings,
+    step,
+    playUntil,
     start,
     pause,
     skipTutorial,
@@ -353,7 +387,7 @@ describe("the pause menu", () => {
     frames[1](70000);
     expect(viewer.leave).not.toHaveBeenCalled();
     expect(menu()).toMatchObject({ hidden: false });
-    expect(shownEntries()).toEqual(["1 · Reprendre", "3 · Recommencer"]);
+    expect(shownEntries()).toEqual(["1 · Reprendre", "3 · Recommencer le jour", "4 · Recommencer le raid"]);
     expect(viewer.render).toHaveBeenLastCalledWith(10, expect.anything());
     expect(shown()).toMatchObject({ minute, vigilance: { idleSeconds: 10 } });
   });
@@ -377,7 +411,12 @@ describe("the pause menu", () => {
     pause();
 
     frames[0](1000);
-    expect(shownEntries()).toEqual(["1 · Reprendre", "2 · Passer la visite", "3 · Recommencer"]);
+    expect(shownEntries()).toEqual([
+      "1 · Reprendre",
+      "2 · Passer la visite",
+      "3 · Recommencer le jour",
+      "4 · Recommencer le raid",
+    ]);
   });
 
   it("gives no key nor pointer move to the game while open, and Escape again changes nothing", async () => {
@@ -388,7 +427,7 @@ describe("the pause menu", () => {
 
     press("KeyA", "a");
     press("Space", " ");
-    press("Digit4", "4");
+    press("Digit5", "5");
     pause();
     fire("pointermove", 10, 5, "touch");
     expect(viewer.type).toHaveBeenCalledTimes(1);
@@ -486,7 +525,7 @@ describe("the pause menu", () => {
     expect(viewer.say).toHaveBeenLastCalledWith(miraLines({ step: 1, skipped: false }));
   });
 
-  it("restarts the mission and the visit from the start on 3, or on a click on its entry", async () => {
+  it("restarts the raid and the visit from the start on 4, or on a click on its entry", async () => {
     const { canvas, frames, press, buttons, skipTutorial, pause } = fakePage();
     await import("./main");
     skipTutorial();
@@ -494,7 +533,7 @@ describe("the pause menu", () => {
     expect(shown().minute).toBeGreaterThan(300);
 
     pause();
-    press("Digit3", "3");
+    press("Digit4", "4");
     expect(viewer.focusOn).toHaveBeenLastCalledWith("Screen_Minitel");
     expect(viewer.say).toHaveBeenLastCalledWith(miraLines(TUTORIAL_START));
     expect(canvas.requestPointerLock).toHaveBeenCalledTimes(3);
@@ -502,26 +541,37 @@ describe("the pause menu", () => {
     expect(shown()).toMatchObject({ day: 1, minute: 300, vigilance: { idleSeconds: 0 } });
 
     pause();
-    buttons[2].click();
+    buttons[3].click();
     expect(viewer.focusOn).toHaveBeenCalledTimes(3);
   });
 
-  it("hides the end screen while it is open, and shows it again once closed", async () => {
-    const { frames, readouts, skipTutorial, pause, press } = fakePage();
+  it("plays the day again from its dawn on 3, the visit left as it is, after its title on black", async () => {
+    const { canvas, frames, press, readouts, buttons, skipTutorial, pause } = fakePage();
     await import("./main");
     skipTutorial();
+    const dispatch = createViewer.mock.calls[0][3] as (command: unknown) => void;
+    frames[0](100000);
+    dispatch({ type: "standby", device: "lab", standby: true });
+    frames[1](101000);
+    expect(shown().devices.lab.standby).toBe(true);
 
-    for (let day = 0; day <= 4; day += 1) {
-      frames[day](day * 270000 + 1000);
-    }
-    expect(readouts.get("#ending")).toMatchObject({ hidden: false });
     pause();
-    frames[5](1090000);
-    expect(readouts.get("#ending")).toMatchObject({ hidden: true });
-    expect(readouts.get("#pause")).toMatchObject({ hidden: false });
-    press("Digit1", "1");
-    frames[6](1100000);
-    expect(readouts.get("#ending")).toMatchObject({ hidden: false });
+    press("Digit3", "3");
+    expect(canvas.requestPointerLock).toHaveBeenCalledTimes(3);
+    frames[2](102000);
+    // The title of the day does not hold the clock: one second of it went by.
+    expect(shown()).toMatchObject({ day: 1, devices: { lab: { standby: false } } });
+    expect(shown().minute).toBeCloseTo(300 + 900 / 270);
+    expect(viewer.focusOn).toHaveBeenCalledOnce();
+    expect(readouts.get("#nightfall")).toMatchObject({ hidden: false });
+    expect(readouts.get('[data-nightfall="title"]')?.textContent).toBe(
+      "JOUR 1 / 4 · 05:00\nCARTOGRAPHIER LA DUNE 7 AU DRONE",
+    );
+
+    pause();
+    buttons[2].click();
+    frames[3](103000);
+    expect(viewer.focusOn).toHaveBeenCalledOnce();
   });
 });
 
@@ -639,7 +689,7 @@ it("draws every frame and keeps the visor readouts up to date", async () => {
   expect(frames).toHaveLength(2);
 });
 
-it("runs the mission clock: a day of watch in four and a half minutes, then the next dawn", async () => {
+it("runs the mission clock: a day of watch in four and a half minutes, then stops at dusk", async () => {
   const { frames, readouts, skipTutorial } = fakePage();
   await import("./main");
   skipTutorial();
@@ -647,49 +697,213 @@ it("runs the mission clock: a day of watch in four and a half minutes, then the 
   frames[0](135000);
   expect(readouts.get('[data-hud="clock"]')?.textContent).toBe("12:30");
   expect(viewer.render).toHaveBeenLastCalledWith(135, expect.objectContaining({ day: 1, minute: 750 }));
-
-  frames[1](270000);
-  expect(readouts.get('[data-hud="day"]')?.textContent).toBe("Jour 2 / 4 · Désert du Namib");
-  expect(readouts.get('[data-hud="clock"]')?.textContent).toBe("05:00");
 });
 
-it("shows the end screen with the outcome and the score once the mission is over", async () => {
-  const { frames, readouts, skipTutorial } = fakePage();
-  await import("./main");
-  skipTutorial();
+describe("the end of a day", () => {
+  const shown = () => viewer.render.mock.lastCall?.[1] as MissionState;
+  let readouts: () => ReturnType<typeof fakePage>["readouts"];
+  const text = (selector: string) => readouts().get(selector)?.textContent ?? "";
 
-  frames[0](1000);
-  expect(readouts.get("#ending")).toMatchObject({ hidden: true });
-  expect(readouts.get('[data-ending="title"]')?.textContent).toBe("");
-  for (let day = 1; day <= 4; day += 1) {
-    frames[day](day * 270000);
+  /** Starts the game without the visit, and plays it to the black screen of the first evening. */
+  async function toDusk() {
+    const page = fakePage();
+    readouts = () => page.readouts;
+    await import("./main");
+    page.skipTutorial();
+    // The countdowns of the crises hold the clock some seconds more than the day lasts.
+    expect(page.playUntil(() => shown()?.minute === 1200, 400)).toBe(true);
+    return page;
   }
-  expect(readouts.get("#ending")).toMatchObject({ hidden: false });
-  expect(readouts.get('[data-ending="title"]')?.textContent).toBe("Mission accomplie");
-  expect(readouts.get('[data-ending="score"]')?.textContent).toMatch(/^Score \d+$/);
+
+  it("stops the clock at dusk and fades the picture to black", async () => {
+    const { step } = await toDusk();
+    expect(shown()).toMatchObject({ day: 1, minute: 1200, outcome: "running" });
+    expect(text('[data-hud="clock"]')).toBe("20:00");
+    const black = vi.mocked(readouts().get("#nightfall")!.style.setProperty);
+    expect(black).toHaveBeenLastCalledWith("--black", "0.000");
+    step(0.75);
+    expect(black).toHaveBeenLastCalledWith("--black", "0.500");
+    expect(text('[data-nightfall="lines"]')).toBe("");
+  });
+
+  it("types MIRA's recap on black, shows it all on a key, then asks to go on", async () => {
+    const { step, press } = await toDusk();
+    step(2);
+    expect(text('[data-nightfall="lines"]').startsWith("MIRA> ")).toBe(true);
+    expect(text('[data-nightfall="lines"]').length).toBeLessThan(60);
+    expect(text('[data-nightfall="prompt"]')).toBe("");
+    press("KeyW", "z");
+    step(0);
+    expect(viewer.type).not.toHaveBeenCalledWith("z", "KeyW");
+    expect(text('[data-nightfall="lines"]')).toContain("MIRA> FIN DU JOUR 1.");
+    expect(text('[data-nightfall="lines"]')).toContain("DEMAIN : NETTOYER LES PANNEAUX");
+    expect(text('[data-nightfall="prompt"]')).toBe("ESPACE OU CLIC : JOUR 2");
+    step(60);
+    expect(shown()).toMatchObject({ day: 1, minute: 1200 });
+  });
+
+  it("goes on to the new day on a click: its title on black, then the picture and the clock", async () => {
+    const { step, fire, playUntil } = await toDusk();
+    expect(playUntil(() => text('[data-nightfall="prompt"]') !== "", 60)).toBe(true);
+    fire("click");
+    step(0);
+    expect(shown()).toMatchObject({ day: 2, minute: 300 });
+    expect(text('[data-hud="day"]')).toBe("Jour 2 / 4 · Désert du Namib");
+    expect(text('[data-hud="clock"]')).toBe("05:00");
+    expect(text('[data-nightfall="title"]')).toBe("JOUR 2 / 4 · 05:00\nNETTOYER LES PANNEAUX SOLAIRES");
+    expect(text('[data-nightfall="lines"]')).toBe("");
+    step(2);
+    expect(shown().minute).toBe(300);
+    step(2);
+    expect(readouts().get("#nightfall")).toMatchObject({ hidden: true });
+    step(1);
+    expect(shown().minute).toBeGreaterThan(300);
+    expect(viewer.click).not.toHaveBeenCalled();
+  });
+
+  it("pauses on Escape or when the pointer is lost, hidden behind the menu, and goes on once resumed", async () => {
+    const { step, pause, press, page, canvas, fire } = await toDusk();
+    step(2);
+    pause();
+    step(5);
+    expect(readouts().get("#pause")).toMatchObject({ hidden: false });
+    expect(readouts().get("#nightfall")).toMatchObject({ hidden: true });
+    const typed = text('[data-nightfall="lines"]');
+    step(5);
+    expect(text('[data-nightfall="lines"]')).toBe(typed);
+    press("Digit1", "1");
+    page.pointerLockElement = canvas;
+    fire("pointerlockchange");
+    step(1);
+    expect(readouts().get("#nightfall")).toMatchObject({ hidden: false });
+    expect(text('[data-nightfall="lines"]').length).toBeGreaterThan(typed.length);
+    page.pointerLockElement = null;
+    fire("pointerlockchange");
+    step(1);
+    expect(readouts().get("#pause")).toMatchObject({ hidden: false });
+  });
+
+  it("plays the new day again from its own dawn", async () => {
+    const { step, press, pause, playUntil } = await toDusk();
+    playUntil(() => text('[data-nightfall="prompt"]') !== "", 60);
+    press("Space", " ");
+    step(10);
+    expect(shown().day).toBe(2);
+    expect(shown().minute).toBeGreaterThan(300);
+    pause();
+    press("Digit3", "3");
+    step(0);
+    expect(shown()).toMatchObject({ day: 2, minute: 300 });
+  });
+});
+
+describe("the end of the raid", () => {
+  const shown = () => viewer.render.mock.lastCall?.[1] as MissionState;
+
+  it("tells a lost day in plain words, frees the cursor, and plays the day again from its dawn on 1", async () => {
+    const { canvas, page, fire, readouts, press, endings, playUntil, step, skipTutorial } = fakePage();
+    await import("./main");
+    skipTutorial();
+    page.pointerLockElement = canvas;
+    fire("pointerlockchange");
+    const dispatch = createViewer.mock.calls[0][3] as (command: unknown) => void;
+    dispatch({ type: "standby", device: "climate", standby: true });
+
+    expect(playUntil(() => readouts.get("#ending")?.hidden === false)).toBe(true);
+    expect(shown()).toMatchObject({ day: 1, outcome: "lost", lossReason: "heat" });
+    expect(readouts.get('[data-ending="title"]')?.textContent).toBe("Stéphane n'a pas tenu");
+    expect(readouts.get('[data-ending="reason"]')?.textContent).toContain("Coup de chaleur");
+    expect(readouts.get('[data-ending="recap"]')?.textContent).toBe("");
+    expect(endings.map(({ hidden, textContent }) => [hidden, textContent])).toEqual([
+      [false, "1 · Recommencer le jour 1"],
+      [false, "2 · Recommencer le raid"],
+    ]);
+    expect(page.exitPointerLock).toHaveBeenCalledOnce();
+    fire("pointerlockchange");
+    expect(readouts.get("#pause")).toMatchObject({ hidden: true });
+
+    fire("click", 960, 180);
+    press("Escape", "Escape");
+    press("KeyA", "a");
+    step();
+    expect(viewer.click).not.toHaveBeenCalled();
+    expect(viewer.type).not.toHaveBeenCalledWith("a", "KeyA");
+    expect(readouts.get("#pause")).toMatchObject({ hidden: true });
+    expect(canvas.requestPointerLock).toHaveBeenCalledTimes(2);
+
+    press("Digit1", "1");
+    step(0);
+    expect(shown()).toMatchObject({ day: 1, minute: 300, outcome: "running", devices: { climate: { standby: false } } });
+    expect(readouts.get("#ending")).toMatchObject({ hidden: true });
+    expect(canvas.requestPointerLock).toHaveBeenCalledTimes(3);
+  });
+
+  it("plays the raid again from the start, its visit too, on a click on its entry", async () => {
+    const { readouts, endings, playUntil, step, skipTutorial } = fakePage();
+    await import("./main");
+    skipTutorial();
+    const dispatch = createViewer.mock.calls[0][3] as (command: unknown) => void;
+    dispatch({ type: "standby", device: "climate", standby: true });
+    playUntil(() => readouts.get("#ending")?.hidden === false);
+
+    endings[1].click();
+    step(0);
+    expect(shown()).toMatchObject({ day: 1, minute: 300, outcome: "running" });
+    expect(viewer.focusOn).toHaveBeenCalledTimes(2);
+    expect(viewer.say).toHaveBeenLastCalledWith(miraLines(TUTORIAL_START));
+  });
+
+  it("ends the raid after four evenings on MIRA's last recap, the days played again counted, and replays on 1", async () => {
+    const { readouts, endings, playUntil, step, press, pause, skipTutorial } = fakePage();
+    await import("./main");
+    skipTutorial();
+    const prompt = () => readouts.get('[data-nightfall="prompt"]')?.textContent ?? "";
+    const over = () => readouts.get("#ending")?.hidden === false;
+    playUntil(() => shown()?.minute > 400);
+    pause();
+    press("Digit3", "3");
+    for (let evening = 0; evening < 4 && !over(); evening += 1) {
+      playUntil(() => prompt() !== "" || over());
+      press("Space", " ");
+      step(0);
+    }
+
+    expect(shown()).toMatchObject({ day: 4, outcome: "won" });
+    expect(over()).toBe(true);
+    expect(readouts.get('[data-ending="title"]')?.textContent).toBe("RAID TERMINE · 4 JOURS DANS LE NAMIB");
+    const recap = readouts.get('[data-ending="recap"]')?.textContent;
+    expect(recap).toContain("MIRA> 4 JOURS TENUS.");
+    expect(recap).toContain("JOURS RECOMMENCES : 1.");
+    expect(vi.mocked(readouts.get("#ending")!.classList.toggle)).toHaveBeenLastCalledWith("won", true);
+    expect(endings.map(({ hidden, textContent }) => [hidden, textContent])).toEqual([
+      [true, ""],
+      [false, "1 · Rejouer"],
+    ]);
+    press("Digit1", "1");
+    expect(viewer.focusOn).toHaveBeenCalledTimes(2);
+  });
 });
 
 it("records the finished mission and shows the record of the camp", async () => {
-  const { frames, readouts, skipTutorial } = fakePage();
+  const { readouts, playUntil, step, skipTutorial } = fakePage();
   const fetch = vi.fn(async (url: string) => ({
     status: 201,
     ok: true,
-    json: async () => (url.endsWith("/best") ? { runs: [{ score: 1800 }] } : { id: 1 }),
+    json: async () => (url.endsWith("/best") ? { runs: [{ score: 4 }] } : { id: 1 }),
   }));
   vi.stubGlobal("fetch", fetch);
   await import("./main");
   skipTutorial();
+  const dispatch = createViewer.mock.calls[0][3] as (command: unknown) => void;
+  dispatch({ type: "standby", device: "climate", standby: true });
 
-  frames[0](1000);
-  for (let day = 1; day <= 4; day += 1) {
-    frames[day](day * 270000);
-  }
+  expect(playUntil(() => readouts.get("#ending")?.hidden === false)).toBe(true);
   await new Promise((resolve) => setTimeout(resolve, 0));
-  frames[5](5 * 270000);
+  step();
 
   expect(fetch).toHaveBeenCalledWith("/api/runs", expect.objectContaining({ method: "POST" }));
   expect(fetch.mock.calls.filter(([url]) => url === "/api/runs")).toHaveLength(1);
-  expect(readouts.get("[data-run-record]")?.textContent).toBe("Record du camp : 1800");
+  expect(readouts.get("[data-run-record]")?.textContent).toBe("Record du camp : 4 / 4 jours tenus");
 });
 
 it("reports the errors of the page to the backend", async () => {
@@ -765,7 +979,7 @@ it("marks a crisis waiting on the HUD, blinking until Stéphane looks at it on t
   expect(mark().className).toBe("hud-alert");
   // A mission started again opens its own crises, not looked at yet.
   pause();
-  press("Digit3", "3");
+  press("Digit4", "4");
   pause();
   press("Digit2", "2");
   frames[4](23000);
@@ -1054,7 +1268,7 @@ describe("with a backend", () => {
     press("Digit3", "3");
     frames[8](20000);
     expect(readouts.get("#proposal")).toMatchObject({ hidden: true });
-    expect(buttons).toHaveLength(3);
+    expect(buttons).toHaveLength(4);
   });
 
   it("asks the gateway the open questions once the tutorial is over, MIRA thinking meanwhile", async () => {

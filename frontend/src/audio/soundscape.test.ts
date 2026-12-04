@@ -5,6 +5,7 @@ import {
   AUTOPILOT_PACE,
   DULL,
   HEART_BPM,
+  EVENING_DUCK,
   PAUSE_DUCK,
   ROOM_FOCUSED_LEVEL,
   ROTOR_CLIMB_PITCH,
@@ -99,5 +100,11 @@ describe("soundscape", () => {
   it("hushes everything under the pause menu", () => {
     expect(heard().duck).toBe(1);
     expect(heard(MORNING, null, true).duck).toBe(PAUSE_DUCK);
+  });
+
+  it("hushes less while the black screen of the evening holds the game, the menu still more", () => {
+    const place = { mission: MORNING, focused: null, paused: false, held: true };
+    expect(soundscape(place).duck).toBe(EVENING_DUCK);
+    expect(soundscape({ ...place, paused: true }).duck).toBe(PAUSE_DUCK);
   });
 });

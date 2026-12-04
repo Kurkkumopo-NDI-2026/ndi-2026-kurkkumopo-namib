@@ -5,12 +5,13 @@ import type { Alert } from "./audio/cues";
 import { createSound, MUTE_CODE } from "./audio/engine";
 import { browserContext } from "./audio/player";
 import { browserStore, type SoundKnob } from "./audio/settings";
+import { dawnOf, raidStart, restart } from "./game/checkpoint";
 import { applyCommand, type Command } from "./game/commands";
 import { runCountdown } from "./game/decisions";
 import { remembered } from "./game/projection";
 import { MISSION_MINUTES_PER_SECOND, startMission } from "./game/state";
 import { flySurvey } from "./game/survey";
-import { tick } from "./game/tick";
+import { atDusk, nextDay, tick } from "./game/tick";
 import { heedOrder, runVigilance } from "./game/vigilance";
 import { BROWSER_WIRES, createRemote } from "./mira/remote";
 import { crisisAnswer, nowLines } from "./mira/reply";
@@ -19,9 +20,27 @@ import { apiUrl, browserPost } from "./report/api";
 import { installErrorReporting } from "./report/errors";
 import { browserGet, createRunRecorder } from "./report/runs";
 import { MODEL_NAMES, modelUrl } from "./scene/assets";
-import { ENDING_FIELDS, endingTexts } from "./view/ending";
+import {
+  ENDING_FIELDS,
+  type EndingChoice,
+  endingChoiceOf,
+  endingEntries,
+  endingRecap,
+  endingTexts,
+} from "./view/ending";
 import type { FocusTarget } from "./view/focus";
 import { HUD_FIELDS, hudReadouts } from "./view/hud";
+import {
+  DAYLIGHT,
+  dawnBreaks,
+  daybreak,
+  holdsGame,
+  nightfall,
+  type NightfallView,
+  nightfallView,
+  pressNightfall,
+  runNightfall,
+} from "./view/nightfall";
 import { choiceOf, isPaused, letGo, PAUSE_START, type PauseChoice, pauseMenu, soundRow } from "./view/pause";
 import {
   advance,
@@ -116,9 +135,18 @@ fit();
 /** The demo always replays the same mission. */
 const DEMO_SEED = 2019;
 let mission = startMission(DEMO_SEED);
+/** The dawn a lost day starts again from, and the days played again so far: page state, out of the mission. */
+let checkpoint = raidStart(DEMO_SEED);
+/**
+ * The black screen between two days, or the title that opens one. Its phase tells when a day ends, the picture
+ * fades, MIRA types her recap and the new day starts.
+ */
+let evening = DAYLIGHT;
 /** Time of the last frame, and seconds of play since the start, the pauses left out: what the scene runs on. */
 let frameSeconds = 0;
 let playSeconds = 0;
+/** Seconds of play the evening did not hold: the time MIRA's proposals run on. */
+let gameSeconds = 0;
 /** The game waits on the menu of the first screen until the first start. */
 let pause = PAUSE_START;
 
@@ -138,18 +166,45 @@ const takeLook = (): void => {
     }
   });
 };
+/** Plays the day under way again from its dawn, or the raid from its start with its tutorial, after the title. */
+const startAgain = (choice: EndingChoice): void => {
+  if (choice === "day") {
+    ({ checkpoint, mission } = restart(checkpoint));
+  } else {
+    checkpoint = raidStart(DEMO_SEED);
+    mission = checkpoint.dawn;
+    openTutorial();
+  }
+  remote.restart();
+  // The crises of the day played again are new: their alarms sound until looked at.
+  looked = mission.crisesOpened;
+  evening = daybreak(mission);
+};
 const choose = (choice: PauseChoice): void => {
   if (choice === "skip") {
     learn({ kind: "skip" });
-  } else if (choice === "restart") {
-    mission = startMission(DEMO_SEED);
-    remote.restart();
-    looked = 0;
-    openTutorial();
+  } else if (choice === "day" || choice === "raid") {
+    startAgain(choice);
+  } else if (pause === "start") {
+    evening = daybreak(mission);
   }
   remote.start();
   pause = "closed";
   takeLook();
+};
+/** The end screen picks a new start, and the look is taken back for it. */
+const chooseEnding = (choice: EndingChoice): void => {
+  startAgain(choice);
+  takeLook();
+};
+/** A key or click on the black screen of the evening: the night goes by once the explorer moves on to the new day. */
+const moveOn = (): void => {
+  const next = pressNightfall(evening);
+  if (dawnBreaks(evening, next)) {
+    mission = nextDay(mission);
+    checkpoint = dawnOf(checkpoint, mission);
+  }
+  evening = next;
 };
 /** The entries of the menu, by what they do. */
 const pauseButtons = new Map(
@@ -159,10 +214,29 @@ const pauseButtons = new Map(
     return [choice, button] as const;
   }),
 );
-/** A click on the scene while the menu is open resumes, as its first entry. */
+/** The entries of the end screen, by what they do. */
+const endingButtons = new Map(
+  [...document.querySelectorAll<HTMLButtonElement>("[data-ending-choice]")].map((button) => {
+    const choice = button.dataset.endingChoice as EndingChoice;
+    button.addEventListener("click", () => chooseEnding(choice));
+    return [choice, button] as const;
+  }),
+);
+const isOver = (): boolean => mission.outcome !== "running";
+/**
+ * A click on the scene while the menu is open resumes, as its first entry. On the black screen of the evening it
+ * moves on; on the end screen, only its buttons answer.
+ */
 canvas.addEventListener("click", (event) => {
   if (isPaused(pause)) {
     choose("resume");
+    return;
+  }
+  if (holdsGame(evening)) {
+    moveOn();
+    return;
+  }
+  if (isOver()) {
     return;
   }
   stir();
@@ -178,22 +252,49 @@ canvas.addEventListener("click", (event) => {
 document.addEventListener("pointerlockchange", () => {
   if (isLooking()) {
     hasLooked = true;
-  } else {
+  } else if (!isOver()) {
     pause = letGo(pause);
   }
 });
 /** Tab goes back from the Minitel, where Space types a space. */
 const BACK_KEYS = new Set(["Space", "Tab"]);
 document.addEventListener("pointerdown", () => sound.wake());
+/**
+ * A key on what covers the cockpit: the menu, the end screen, or the black screen of the evening, which takes every
+ * key but Escape, kept to pause it as any moment of the game, and M, which mutes the sound everywhere. True when the
+ * key picked, muted or moved on something.
+ */
+const coverKey = (code: string): boolean => {
+  if (code === MUTE_CODE) {
+    sound.adjust("mute");
+    return true;
+  }
+  if (isPaused(pause)) {
+    const choice = choiceOf(pause, isRunning(tutorial), code);
+    if (choice) {
+      choose(choice);
+    }
+    return choice !== null;
+  }
+  if (isOver()) {
+    const ended = endingChoiceOf(mission, code);
+    if (ended) {
+      chooseEnding(ended);
+    }
+    return ended !== null;
+  }
+  if (code === "Escape") {
+    pause = letGo(pause);
+  } else {
+    moveOn();
+  }
+  return true;
+};
 document.addEventListener("keydown", (event) => {
   sound.wake();
-  if (isPaused(pause)) {
-    const choice = choiceOf(pause, isRunning(tutorial), event.code);
-    if (choice) {
+  if (isPaused(pause) || isOver() || holdsGame(evening)) {
+    if (coverKey(event.code)) {
       event.preventDefault();
-      choose(choice);
-    } else if (event.code === MUTE_CODE) {
-      sound.adjust("mute");
     }
     return;
   }
@@ -339,6 +440,41 @@ const showRemote = (): void => {
 const runs = createRunRecorder(apiUrl(backend, "/api/runs"), browserPost, browserGet);
 const recordLine = document.querySelector<HTMLElement>("[data-run-record]")!;
 const endingLines = ENDING_FIELDS.map((field) => [field, document.querySelector(`[data-ending="${field}"]`)!] as const);
+const endingRecapBox = document.querySelector('[data-ending="recap"]')!;
+/**
+ * Paints the end screen once the mission is over, with its entries, the cursor freed for them. The menu no longer
+ * opens then: the end screen offers what comes next.
+ */
+const showEnding = (): void => {
+  ending.hidden = !isOver();
+  ending.classList.toggle("won", mission.outcome === "won");
+  const texts = endingTexts(mission);
+  for (const [field, element] of endingLines) {
+    element.textContent = texts[field];
+  }
+  endingRecapBox.textContent = endingRecap(mission, checkpoint.restarts).join("\n");
+  const entries = endingEntries(mission);
+  for (const [choice, button] of endingButtons) {
+    const entry = entries.find((item) => item.choice === choice);
+    button.hidden = entry === undefined;
+    button.textContent = entry ? `${entry.key} · ${entry.label}` : "";
+  }
+  if (isOver() && isLooking()) {
+    document.exitPointerLock();
+  }
+};
+const nightBox = document.querySelector<HTMLElement>("#nightfall")!;
+const nightTitle = document.querySelector('[data-nightfall="title"]')!;
+const nightLines = document.querySelector('[data-nightfall="lines"]')!;
+const nightPrompt = document.querySelector('[data-nightfall="prompt"]')!;
+/** Paints the black screen as the sequence stands, hidden while the menu is open. */
+const showNightfall = (view: NightfallView): void => {
+  nightBox.hidden = !view.shown || isPaused(pause);
+  nightBox.style.setProperty("--black", view.black.toFixed(3));
+  nightTitle.textContent = view.title.join("\n");
+  nightLines.textContent = view.lines.join("\n");
+  nightPrompt.textContent = view.prompt;
+};
 /** What filled the view on the last frame, to tell the tutorial when it changes. */
 let focused: FocusTarget = null;
 const frame = (milliseconds: number): void => {
@@ -346,18 +482,34 @@ const frame = (milliseconds: number): void => {
   const played = isPaused(pause) ? 0 : seconds - frameSeconds;
   frameSeconds = seconds;
   playSeconds += played;
-  remote.run(playSeconds);
-  const elapsed = isRunning(tutorial) ? 0 : played;
+  evening = runNightfall(evening, played);
+  const held = holdsGame(evening);
+  // MIRA's proposals wait with the mission while the evening holds it.
+  gameSeconds += held ? 0 : played;
+  remote.run(gameSeconds);
+  const elapsed = isRunning(tutorial) || held ? 0 : played;
   mission = runVigilance(mission, elapsed);
   mission = runCountdown(mission, elapsed);
   mission = flySurvey(mission, elapsed, viewer.sight);
   mission = tick(mission, elapsed * MISSION_MINUTES_PER_SECOND);
-  // MIRA stays quiet while she leads the visit.
-  remote.advise(isRunning(tutorial) ? [] : suggestions(mission));
+  // MIRA stays quiet while she leads the visit, and while the evening holds the game.
+  remote.advise(isRunning(tutorial) || held ? [] : suggestions(mission));
+  // A crisis open at dusk is answered first: its countdown runs, the clock already stopped.
+  if (!held && atDusk(mission) && mission.crises.length === 0) {
+    evening = nightfall(checkpoint.dawn, mission);
+  }
   const view = viewer.render(playSeconds, mission);
   const alert = alertOf(view.focused);
   showAlert(alert);
-  sound.hear(playSeconds, mission, view, { paused: isPaused(pause), proposal: remote.panel().shown, alert });
+  const night = nightfallView(evening);
+  sound.hear(playSeconds, mission, view, {
+    paused: isPaused(pause),
+    proposal: remote.panel().shown,
+    alert,
+    // The title that opens the raid or a day played again is no evening: no dusk, no dawn, no hush.
+    evening: evening.evening ? evening.phase : "day",
+    recapTyped: night.typed,
+  });
   if (!isPaused(pause) && view.focused !== focused) {
     focused = view.focused;
     learn({ kind: "view", view: focused });
@@ -376,12 +528,8 @@ const frame = (milliseconds: number): void => {
   showTutorial();
   showPause();
   showRemote();
-  // The menu takes the middle of the visor: the end screen comes back once it is closed.
-  put(ending, "hidden", mission.outcome === "running" || isPaused(pause));
-  const endTexts = endingTexts(mission);
-  for (const [field, element] of endingLines) {
-    put(element, "textContent", endTexts[field]);
-  }
+  showEnding();
+  showNightfall(night);
   runs.observe(mission);
   put(recordLine, "textContent", runs.best());
   requestAnimationFrame(frame);

@@ -198,7 +198,8 @@ function timeUp(state: MissionState, crisis: Crisis, level: VigilanceLevel): Mis
     return decide(state, crisis.id, choices.length - 1, "timeout");
   }
   const takeover = { crisis: crisis.id, title: crisis.title, option: choices[0].label, level };
-  return takeOver(decide(state, crisis.id, 0, "mira"), takeover);
+  const decided = decide(state, crisis.id, 0, "mira");
+  return takeOver({ ...decided, takeovers: decided.takeovers + 1 }, takeover);
 }
 
 /**

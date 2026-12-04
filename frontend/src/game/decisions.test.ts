@@ -215,7 +215,9 @@ describe("runCountdown", () => {
       level: "tired",
     });
     expect(state.decisions.map(({ option, by }) => ({ option, by }))).toEqual([{ option: 0, by: "mira" }]);
+    expect(state.takeovers).toBe(1);
     expect(runCountdown(stormAt(2019), 31).decisions.map(({ by }) => by)).toEqual(["timeout"]);
+    expect(runCountdown(stormAt(2019), 31).takeovers).toBe(0);
   });
 
   it("does not wait the full time for an unresponsive explorer", () => {

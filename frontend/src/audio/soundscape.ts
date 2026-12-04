@@ -20,7 +20,7 @@ export interface Soundscape {
   readonly heart: { readonly level: number; readonly bpm: number };
   /** Cutoff of the low-pass on the master, in hertz: the mix grows dull as vigilance drops. */
   readonly dull: number;
-  /** Share of the level let through: the pause menu hushes everything. */
+  /** Share of the level let through: the pause menu hushes everything, the black screen of the evening less so. */
   readonly duck: number;
 }
 
@@ -29,6 +29,8 @@ export interface Place {
   readonly mission: MissionState;
   readonly focused: FocusTarget;
   readonly paused: boolean;
+  /** The black screen of the evening holds the game. */
+  readonly held?: boolean;
 }
 
 /** Presence of the room tone, seated and with a screen in full view. */
@@ -51,6 +53,15 @@ export const HEART_BPM = { calm: 56, racing: 92 } as const;
 export const DULL = { open: 18000, closed: 2200 } as const;
 /** Share of the level left under the pause menu. */
 export const PAUSE_DUCK = 0.05;
+/** Share of the level left while the black screen of the evening holds the game: the camp still hums behind it. */
+export const EVENING_DUCK = 0.4;
+
+function duckOf({ paused, held }: Place): number {
+  if (paused) {
+    return PAUSE_DUCK;
+  }
+  return held ? EVENING_DUCK : 1;
+}
 
 const STILL: LayerMix = { level: 0, pitch: 1, tone: 1 };
 
@@ -98,7 +109,7 @@ function rotorOf({ mission, focused }: Place): LayerMix {
 
 /** What should sound continuously, from the mission and what fills the view. */
 export function soundscape(place: Place): Soundscape {
-  const { mission, focused, paused } = place;
+  const { mission, focused } = place;
   const room = focused === null ? ROOM_LEVEL : ROOM_FOCUSED_LEVEL;
   const screensOn = !mission.devices.monitors.standby;
   const heat = ramp(mission.explorer.temperature, HEART_FROM, HEAT_STROKE);
@@ -114,6 +125,6 @@ export function soundscape(place: Place): Soundscape {
     },
     heart: { level: heat, bpm: HEART_BPM.calm + (HEART_BPM.racing - HEART_BPM.calm) * heat },
     dull: DULL.closed + (DULL.open - DULL.closed) * alertness * alertness,
-    duck: paused ? PAUSE_DUCK : 1,
+    duck: duckOf(place),
   };
 }
