@@ -46,6 +46,10 @@ export function start(port = resolvePort(process.env.PORT), env: NodeJS.ProcessE
       quota: new Quota(config.runsPerAddress, HOUR),
       clock: Date.now,
     },
+    clientErrors: {
+      quota: new Quota(config.clientErrorsPerAddress, HOUR),
+      clock: Date.now,
+    },
   });
   const server = serve({ fetch: app.fetch, port }, (info) => {
     log("info", "server", `backend listening on :${info.port}`, { port: info.port });

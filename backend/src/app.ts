@@ -1,5 +1,6 @@
 import { createNodeWebSocket } from "@hono/node-ws";
 import { Hono } from "hono";
+import { type ClientErrorDeps, mountClientErrors } from "./adapters/clientErrorsHttp.js";
 import { mountMira, type ClientAddress } from "./adapters/http.js";
 import { mountLink } from "./adapters/linkSocket.js";
 import { mountLogging } from "./adapters/logging.js";
@@ -14,6 +15,7 @@ export interface AppDeps {
   readonly allowedOrigins: readonly string[];
   readonly address: ClientAddress;
   readonly runs: RunDeps;
+  readonly clientErrors: ClientErrorDeps;
 }
 
 /** The HTTP surface of the backend, and the hook that adds its WebSocket to a Node server. */
@@ -26,5 +28,6 @@ export function createApp(deps: AppDeps) {
   mountLink(app, upgradeWebSocket, deps.links, deps.allowedOrigins);
   mountMcp(app, deps.links);
   mountRuns(app, deps.runs, deps.allowedOrigins, deps.address);
+  mountClientErrors(app, deps.clientErrors, deps.allowedOrigins, deps.address);
   return { app, injectWebSocket };
 }

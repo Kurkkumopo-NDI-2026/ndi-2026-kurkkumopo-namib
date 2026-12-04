@@ -12,6 +12,7 @@ describe("readConfig", () => {
       sessionsPerAddress: 20,
       dbPath: ":memory:",
       runsPerAddress: 30,
+      clientErrorsPerAddress: 60,
     });
   });
 
@@ -29,6 +30,7 @@ describe("readConfig", () => {
       MIRA_SESSIONS_PER_ADDRESS: "2",
       DB_PATH: " /data/namib.db ",
       RUNS_PER_ADDRESS: "4",
+      CLIENT_ERRORS_PER_ADDRESS: "7",
     });
 
     expect(config).toEqual({
@@ -40,6 +42,7 @@ describe("readConfig", () => {
       sessionsPerAddress: 2,
       dbPath: "/data/namib.db",
       runsPerAddress: 4,
+      clientErrorsPerAddress: 7,
     });
   });
 
