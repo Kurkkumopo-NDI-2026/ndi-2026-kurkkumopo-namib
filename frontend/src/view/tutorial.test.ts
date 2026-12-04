@@ -149,7 +149,7 @@ describe("advance", () => {
       "TAPE CODE : RELIER UNE IA DU QG AU CAMP.",
     ]);
     const noObjective = { ...DAWN, objectives: [] };
-    expect(advance(at(2), { kind: "skip" }, noObjective).lines).toHaveLength(3);
+    expect(advance(at(2), { kind: "skip" }, noObjective).lines).toHaveLength(4);
     expect(advance(tutorial, WALKTHROUGH[2][0], DAWN)).toEqual({ tutorial, lines: [] });
     expect(advance(tutorial, { kind: "skip" }, DAWN)).toEqual({ tutorial, lines: [] });
   });
