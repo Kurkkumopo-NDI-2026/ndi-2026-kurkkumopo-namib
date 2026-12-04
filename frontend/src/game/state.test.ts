@@ -57,6 +57,10 @@ describe("startMission", () => {
     expect(objectives.every((objective) => objective.progress === 0)).toBe(true);
   });
 
+  it("starts with nothing noted of the vigilance of the explorer", () => {
+    expect(startMission(1).vigilance).toEqual({ reactions: [], idleSeconds: 0, takeover: null });
+  });
+
   it("keeps the seed it was given", () => {
     expect(startMission(7).seed).toBe(7);
   });

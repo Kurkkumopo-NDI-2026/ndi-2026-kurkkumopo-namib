@@ -118,6 +118,34 @@ export interface Objective {
   readonly progress: number;
 }
 
+/** A crisis closed: the real seconds it took, out of the seconds there were to decide. */
+export interface Reaction {
+  readonly seconds: number;
+  readonly allowed: number;
+}
+
+/** How awake the explorer seems, from his own behaviour and his body. */
+export type VigilanceLevel = "alert" | "tired" | "unresponsive";
+
+/** A crisis MIRA closed in the explorer's place, and why: how little vigilant he was. */
+export interface Takeover {
+  readonly crisis: number;
+  readonly title: string;
+  /** Label of the option MIRA took. */
+  readonly option: string;
+  readonly level: Exclude<VigilanceLevel, "alert">;
+}
+
+/** What MIRA notes of the explorer without asking him anything. */
+export interface VigilanceRecord {
+  /** The last crises closed, oldest first. A countdown that ran out took all its seconds. */
+  readonly reactions: readonly Reaction[];
+  /** Real seconds since his last order. */
+  readonly idleSeconds: number;
+  /** Set when MIRA closed the last crisis in his place, null otherwise. */
+  readonly takeover: Takeover | null;
+}
+
 export type Outcome = "running" | "won" | "lost";
 /** Why a lost mission was lost: the water ran out, or a heat stroke. */
 export type LossReason = "water" | "heat";
@@ -151,6 +179,7 @@ export interface MissionState {
   readonly crisesOpened: number;
   readonly storm: Storm | null;
   readonly objectives: readonly Objective[];
+  readonly vigilance: VigilanceRecord;
 }
 
 const DEVICES: Readonly<Record<DeviceId, Device>> = {
@@ -197,5 +226,6 @@ export function startMission(seed: number): MissionState {
     crisesOpened: 0,
     storm: null,
     objectives: OBJECTIVES,
+    vigilance: { reactions: [], idleSeconds: 0, takeover: null },
   };
 }

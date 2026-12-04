@@ -5,6 +5,7 @@ import { applyCommand, type Command } from "./game/commands";
 import { runCountdown } from "./game/decisions";
 import { MISSION_MINUTES_PER_SECOND, startMission } from "./game/state";
 import { tick } from "./game/tick";
+import { heedOrder, runVigilance } from "./game/vigilance";
 import { MODEL_NAMES, modelUrl } from "./scene/assets";
 import { ENDING_FIELDS, endingTexts } from "./view/ending";
 import { HUD_FIELDS, hudReadouts } from "./view/hud";
@@ -37,7 +38,12 @@ let missionSeconds = 0;
 const isLooking = (): boolean => document.pointerLockElement === canvas;
 /** Set once the pointer has been taken: from then on, a click without it only takes it back. */
 let hasLooked = false;
+/** Any click or key shows the explorer is active, even when it gives no order. */
+const stir = (): void => {
+  mission = heedOrder(mission);
+};
 canvas.addEventListener("click", (event) => {
+  stir();
   if (isLooking()) {
     viewer.click(0, 0);
     return;
@@ -59,6 +65,7 @@ document.addEventListener("pointerlockchange", () => {
 /** Tab goes back from the Minitel, where Space types a space. */
 const BACK_KEYS = new Set(["Space", "Escape", "Tab"]);
 document.addEventListener("keydown", (event) => {
+  stir();
   // AltGr reports Ctrl and Alt together: it types characters, it is no shortcut.
   const shortcut = event.metaKey || (event.ctrlKey && !event.altKey);
   if (!shortcut && viewer.type(event.key)) {
@@ -80,6 +87,7 @@ const ending = document.querySelector<HTMLElement>("#ending")!;
 const endingLines = ENDING_FIELDS.map((field) => [field, document.querySelector(`[data-ending="${field}"]`)!] as const);
 const frame = (milliseconds: number): void => {
   const seconds = milliseconds / 1000;
+  mission = runVigilance(mission, seconds - missionSeconds);
   mission = runCountdown(mission, seconds - missionSeconds);
   mission = tick(mission, (seconds - missionSeconds) * MISSION_MINUTES_PER_SECOND);
   missionSeconds = seconds;

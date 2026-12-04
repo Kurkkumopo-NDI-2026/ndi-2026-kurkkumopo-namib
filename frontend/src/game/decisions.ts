@@ -1,5 +1,6 @@
 import { draw } from "./random";
 import {
+  type Crisis,
   type CrisisKind,
   type CrisisOption,
   DAY_END,
@@ -8,7 +9,9 @@ import {
   type MachineId,
   type MachineStatus,
   type MissionState,
+  type VigilanceLevel,
 } from "./state";
+import { countdownPace, noteReaction, takeOver, vigilanceLevel } from "./vigilance";
 
 type Effect = (state: MissionState) => MissionState;
 
@@ -22,7 +25,7 @@ export interface Dilemma {
   readonly title: string;
   /** Real seconds to choose. */
   readonly seconds: number;
-  /** Two or three of them. The last one does nothing and is taken when time runs out. */
+  /** Two or three of them. The last one does nothing and is taken when time runs out on an alert explorer. */
   readonly choices: readonly Choice[];
   /** What comes once the choice is carried out, whatever it was. */
   readonly then: Effect;
@@ -118,28 +121,47 @@ export function openCrisis(state: MissionState, kind: CrisisKind): MissionState 
   return { ...state, crisesOpened: id, crises: [...state.crises, crisis] };
 }
 
-/** Closes a crisis with one of its options, and carries out what follows. Unknown ones change nothing. */
+/**
+ * Closes a crisis with one of its options, notes how long it took, and carries out what follows.
+ * Unknown ones change nothing.
+ */
 export function decide(state: MissionState, crisisId: number, option: number): MissionState {
   const crisis = state.crises.find(({ id }) => id === crisisId);
-  const dilemma = crisis && DILEMMAS[crisis.kind];
-  const choice = dilemma?.choices[option];
-  if (!dilemma || !choice) {
+  const choice = crisis && DILEMMAS[crisis.kind].choices[option];
+  if (!crisis || !choice) {
     return state;
   }
-  const closed = { ...state, crises: state.crises.filter(({ id }) => id !== crisisId) };
-  return dilemma.then(choice.apply(closed));
+  const { seconds, then } = DILEMMAS[crisis.kind];
+  const noted = noteReaction(state, seconds - crisis.secondsLeft, seconds);
+  const closed = { ...noted, crises: state.crises.filter(({ id }) => id !== crisisId) };
+  return then(choice.apply(closed));
 }
 
 /**
- * Runs the countdown of the open crises by real seconds, while the mission clock stands still.
- * A crisis whose time is up takes its last option, the one that does nothing.
+ * Time is up on a crisis. An alert explorer gets its last option, the one that does nothing.
+ * A tired or unresponsive one does not: MIRA takes the first option, the safest, in his place.
+ */
+function timeUp(state: MissionState, crisis: Crisis, level: VigilanceLevel): MissionState {
+  const { choices } = DILEMMAS[crisis.kind];
+  if (level === "alert") {
+    return decide(state, crisis.id, choices.length - 1);
+  }
+  const takeover = { crisis: crisis.id, title: crisis.title, option: choices[0].label, level };
+  return takeOver(decide(state, crisis.id, 0), takeover);
+}
+
+/**
+ * Runs the countdown of the open crises by real seconds, while the mission clock stands still,
+ * and faster once the explorer is unresponsive. Vigilance is judged before any time is up.
  */
 export function runCountdown(state: MissionState, seconds: number): MissionState {
   if (state.outcome !== "running" || state.crises.length === 0 || seconds <= 0) {
     return state;
   }
-  const crises = state.crises.map((crisis) => ({ ...crisis, secondsLeft: Math.max(0, crisis.secondsLeft - seconds) }));
+  const level = vigilanceLevel(state);
+  const elapsed = seconds * countdownPace(level);
+  const crises = state.crises.map((crisis) => ({ ...crisis, secondsLeft: Math.max(0, crisis.secondsLeft - elapsed) }));
   return crises
     .filter(({ secondsLeft }) => secondsLeft === 0)
-    .reduce<MissionState>((current, { id, kind }) => decide(current, id, DILEMMAS[kind].choices.length - 1), { ...state, crises });
+    .reduce<MissionState>((current, crisis) => timeUp(current, crisis, level), { ...state, crises });
 }

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { decide, openCrisis, runCountdown, STORM_MINUTES } from "./decisions";
 import { DAY_END, type MachineStatus, type MissionState, startMission } from "./state";
+import { noteReaction, runVigilance } from "./vigilance";
 
 const SAFE = 0;
 const SHELTER = 1;
@@ -91,6 +92,11 @@ describe("decide", () => {
     expect(decide(stormAt(2019), 1, CARRY_ON).seed).not.toBe(2019);
   });
 
+  it("notes how many seconds the decision took out of the seconds allowed", () => {
+    const state = decide(runCountdown(stormAt(1), 4.5), 1, SAFE);
+    expect(state.vigilance.reactions).toEqual([{ seconds: 4.5, allowed: 30 }]);
+  });
+
   it("changes nothing for an unknown crisis or option", () => {
     const state = stormAt(1);
     expect(decide(state, 9, SAFE)).toBe(state);
@@ -108,7 +114,43 @@ describe("runCountdown", () => {
   it("takes the last option, the one that does nothing, when time is up", () => {
     const state = runCountdown(stormAt(2019), 31);
     expect(state.crises).toEqual([]);
-    expect(state).toEqual(decide(stormAt(2019), 1, CARRY_ON));
+    expect(state.vigilance.takeover).toBeNull();
+    const late = stormAt(2019);
+    const timedOut = { ...late, crises: late.crises.map((crisis) => ({ ...crisis, secondsLeft: 0 })) };
+    expect(state).toEqual(decide(timedOut, 1, CARRY_ON));
+  });
+
+  it("notes a countdown that ran out as a reaction that took all its seconds", () => {
+    expect(runCountdown(stormAt(1), 31).vigilance.reactions).toEqual([{ seconds: 30, allowed: 30 }]);
+  });
+
+  it("lets MIRA take the safe option in place of a tired explorer, and keeps that she did", () => {
+    const tired = noteReaction(stormAt(2019), 30, 30);
+    const state = runCountdown(tired, 31);
+    expect(state.crises).toEqual([]);
+    expect(state.machines.scout).toMatchObject({ deployed: false, status: "ok" });
+    expect(state.camp).toMatchObject({ panelsFolded: true, turbinesBraked: true, panelsSanded: false });
+    expect(state.vigilance.takeover).toEqual({
+      crisis: 1,
+      title: "Tempête de sable sur le camp",
+      option: "Tout mettre à l'abri : rappeler les robots, replier les panneaux, freiner les éoliennes",
+      level: "tired",
+    });
+  });
+
+  it("does not wait the full time for an unresponsive explorer", () => {
+    const unresponsive = runVigilance(noteReaction(stormAt(2019), 30, 30), 180);
+    expect(runCountdown(unresponsive, 5).crises[0].secondsLeft).toBe(15);
+    const state = runCountdown(unresponsive, 10);
+    expect(state.crises).toEqual([]);
+    expect(state.camp.panelsFolded).toBe(true);
+    expect(state.vigilance.takeover).toMatchObject({ crisis: 1, level: "unresponsive" });
+  });
+
+  it("leaves the decision to the explorer again once he answers a crisis himself", () => {
+    const taken = runCountdown(noteReaction(stormAt(1), 30, 30), 31);
+    const answered = decide(runCountdown(openCrisis(taken, "sandstorm"), 2), 2, CARRY_ON);
+    expect(answered.vigilance.takeover).toBeNull();
   });
 
   it("only closes the crises whose time is up", () => {

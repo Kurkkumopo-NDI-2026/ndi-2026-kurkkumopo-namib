@@ -1,6 +1,7 @@
 import { decide } from "./decisions";
 import { repairMachine } from "./machines";
 import type { DeviceId, MachineId, MissionState } from "./state";
+import { heedOrder } from "./vigilance";
 
 /** An order given from the cockpit, by the player or by MIRA. */
 export type Command =
@@ -12,11 +13,18 @@ export type Command =
   | { readonly type: "repair"; readonly machine: MachineId }
   | { readonly type: "choose"; readonly crisis: number; readonly option: number };
 
-/** The mission once an order is carried out. Orders are ignored once the mission is over. */
+/**
+ * The mission once an order is carried out. Orders are ignored once the mission is over.
+ * Every order counts as a sign of activity of the explorer, even one that changes nothing.
+ */
 export function applyCommand(state: MissionState, command: Command): MissionState {
   if (state.outcome !== "running") {
     return state;
   }
+  return carryOut(heedOrder(state), command);
+}
+
+function carryOut(state: MissionState, command: Command): MissionState {
   switch (command.type) {
     case "standby": {
       // Once the player switches a device, it is no longer one MIRA shed.
