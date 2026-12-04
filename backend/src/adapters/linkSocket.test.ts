@@ -20,7 +20,7 @@ function backend() {
     clock: () => 0,
     onFailure: () => {},
   });
-  const { app, injectWebSocket } = createApp({ gateway, links, allowedOrigins: [ORIGIN], address: () => "10.0.0.1" });
+  const { app, injectWebSocket } = createApp({ gateway, links, allowedOrigins: [ORIGIN], address: () => "10.0.0.1", runs: { store: null, quota: new Quota(1, 1000), clock: () => 0 } });
   return { app, injectWebSocket, links };
 }
 

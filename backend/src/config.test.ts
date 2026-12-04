@@ -10,6 +10,8 @@ describe("readConfig", () => {
       questionsPerSession: 30,
       questionsPerAddress: 120,
       sessionsPerAddress: 20,
+      dbPath: ":memory:",
+      runsPerAddress: 30,
     });
   });
 
@@ -25,6 +27,8 @@ describe("readConfig", () => {
       MIRA_QUESTIONS_PER_SESSION: "3",
       MIRA_QUESTIONS_PER_ADDRESS: "6",
       MIRA_SESSIONS_PER_ADDRESS: "2",
+      DB_PATH: " /data/namib.db ",
+      RUNS_PER_ADDRESS: "4",
     });
 
     expect(config).toEqual({
@@ -34,6 +38,8 @@ describe("readConfig", () => {
       questionsPerSession: 3,
       questionsPerAddress: 6,
       sessionsPerAddress: 2,
+      dbPath: "/data/namib.db",
+      runsPerAddress: 4,
     });
   });
 

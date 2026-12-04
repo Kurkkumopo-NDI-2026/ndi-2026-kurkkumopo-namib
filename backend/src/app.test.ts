@@ -30,7 +30,7 @@ function app(inference: Inference | null, openings = 5) {
     onFailure: () => {},
   });
   const links = new LinkRegistry((size) => new Uint8Array(size), () => () => {});
-  return createApp({ gateway, links, allowedOrigins: [ORIGIN], address: () => "10.0.0.1" }).app;
+  return createApp({ gateway, links, allowedOrigins: [ORIGIN], address: () => "10.0.0.1", runs: { store: null, quota: new Quota(1, 1000), clock: () => 0 } }).app;
 }
 
 const answering: Inference = async () => ({ ok: true, completion: { text: "9 litres.", toolCall: null } });

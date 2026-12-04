@@ -50,6 +50,8 @@ Voir [`.env.example`](.env.example). Aucune valeur secrète dans le dépôt.
 | `MIRA_QUESTIONS_PER_SESSION` | `30` | Questions par session et par heure. |
 | `MIRA_QUESTIONS_PER_ADDRESS` | `120` | Questions par adresse IP et par heure, toutes sessions confondues. |
 | `MIRA_SESSIONS_PER_ADDRESS` | `20` | Sessions qu'une adresse IP peut ouvrir par heure. |
+| `DB_PATH` | `:memory:` | Fichier SQLite du journal de mission. Par défaut en mémoire, perdu au redémarrage. |
+| `RUNS_PER_ADDRESS` | `30` | Missions terminées qu'une adresse IP peut enregistrer par heure. |
 
 ## Contrat HTTP
 
@@ -114,6 +116,40 @@ Réponses (toujours un de ces trois objets) :
 Sur tout `fallback`, et sur toute erreur réseau, MIRA reprend ses répliques scriptées.
 MIRA ne reçoit que les deux outils d'action : l'instantané lui donne déjà ce que rendraient
 les outils de lecture.
+
+### `POST /api/runs`
+
+Enregistre une mission terminée dans le journal de mission (SQLite).
+
+```json
+{ "outcome": "won", "score": 1800, "day": 4, "objectivesDone": 3, "objectivesTotal": 3, "lossReason": null }
+```
+
+`outcome` vaut `won` ou `lost`, `lossReason` vaut `water`, `heat` ou `null`. Tout autre champ est refusé.
+
+| Réponse | Statut | Cas |
+| --- | --- | --- |
+| `{"id":1}` | 201 | Mission enregistrée. |
+| `{"error":"invalid run"}` | 400 | Corps invalide, pas du JSON ou plus de 1 Kio. |
+| `{"error":"too many runs"}` | 429 | Quota de l'adresse épuisé. |
+| `{"error":"database unavailable"}` | 503 | Base impossible à ouvrir, ou requête SQL en échec. |
+
+### `GET /api/runs/best`
+
+`200 {"runs":[…]}` : les 10 meilleures missions, par score décroissant, chacune avec son `id` et son
+`finishedAt`. `503 {"error":"database unavailable"}` si la base ne répond pas.
+
+## Journaux
+
+Chaque ligne de log est un objet JSON (`time`, `level`, `component`, `msg`) : `info` et `warn` sur la
+sortie standard, `error` sur la sortie d'erreur.
+
+| `component` | Contenu |
+| --- | --- |
+| `api` | Une ligne par requête (méthode, chemin sans paramètres, statut, durée) ; les exceptions avec leur pile. |
+| `db` | Base impossible à ouvrir (`path`), requête SQL en échec (`query`, `code`, `errcode`, `errstr`). Jamais les valeurs envoyées. |
+| `inference` | Appel au modèle de MIRA en échec. |
+| `server` | Démarrage. |
 
 ## Contrat WebSocket `/api/link` (onglet du jeu)
 
