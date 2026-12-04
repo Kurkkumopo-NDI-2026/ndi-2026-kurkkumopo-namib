@@ -8,6 +8,8 @@ const PARTS: Partial<Record<ModelName, readonly string[]>> = {
   antenna: ["Dish"],
   "weather-mast": ["Anemometer"],
   "scout-ch2019": ["Sensor"],
+  "mule-qrx16": ["Wheel_1", "Wheel_2", "Wheel_3", "Wheel_4", "Wheel_5", "Wheel_6"],
+  drone: ["Prop_1", "Prop_2", "Prop_3", "Prop_4"],
   "crt-tv": ["Screen"],
   "television-01": ["Screen"],
   "television-02": ["Screen"],

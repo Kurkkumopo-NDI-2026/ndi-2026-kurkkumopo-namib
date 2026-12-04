@@ -19,7 +19,7 @@ import { createGlitchPass, setGlitch } from "./scene/glitch";
 import { buildHolograms, hologramViewport, spinHolograms } from "./scene/hologram";
 import { createLiveMonitor } from "./scene/liveMonitor";
 import { createMinitel } from "./scene/minitel";
-import { animateOutdoor, buildOutdoor, type Models, pickModel } from "./scene/outdoor";
+import { buildOutdoor, type Models, pickModel } from "./scene/outdoor";
 import { LIVE_SCREENS, SCREEN_LABELS, SCREEN_NAMES, type ScreenName, type ToolScreen } from "./scene/screens";
 import {
   type FocusState,
@@ -249,7 +249,7 @@ export function createViewer(
       const seated = focused === null && isSettled(focus, now);
       const glitch = glitchAmount(focus, now);
 
-      animateOutdoor(outdoor, seconds);
+      outdoor.animate(seconds, mission);
       flyDrone(drone, seconds);
       spinHolograms(holograms, seconds);
       minitel.update(seconds);

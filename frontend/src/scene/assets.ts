@@ -47,7 +47,6 @@ export const CAMP_LAYOUT: readonly Placement[] = [
   { model: "weather-mast", x: 7, z: 8, turn: 0 },
   { model: "water-tank", x: -5, z: 9, turn: -0.3 },
   { model: "helipad", x: 14, z: 5, turn: 0 },
-  { model: "mule-qrx16", x: 3.5, z: 7, turn: 0.5 },
   { model: "explorer", x: 1.8, z: 7.5, turn: 0.2 },
   { model: "viper", x: 21, z: -15, turn: 1.1 },
   { model: "rock-a", x: 27, z: -19, turn: 0.4 },
