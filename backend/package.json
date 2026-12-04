@@ -7,7 +7,8 @@
     "build": "tsc",
     "start": "node dist/index.js",
     "test": "vitest run",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "fake-game": "node dist/fake-game/main.js"
   },
   "dependencies": {
     "@hono/node-server": "2.1.11",
