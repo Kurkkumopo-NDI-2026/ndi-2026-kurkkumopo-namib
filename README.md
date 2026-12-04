@@ -4,6 +4,8 @@ Nuit de l'Info 2026.
 
 MIRAGE est un jeu dans le navigateur. Stéphane est seul dans le désert du Namib pour un raid de quatre jours. Depuis un cockpit 3D, on le suit à travers un mur d'écrans, le flux du drone, une carte et un Minitel. On gère l'énergie et l'eau du camp, les robots et les crises (tempête de sable, serpent…), avec l'aide de **MIRA**, l'assistante IA du cockpit.
 
+Ce que le jeu répond à l'énoncé du sujet national, demande par demande : [docs/sujet-national.md](docs/sujet-national.md).
+
 ## Architecture
 
 ```
