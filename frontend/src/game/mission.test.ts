@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { applyCommand } from "./commands";
-import { advanceObjectives, score, WIN_BONUS } from "./mission";
+import { advanceObjectives, atWork, score, WIN_BONUS, WORK } from "./mission";
 import { type MachineId, type MissionState, startMission } from "./state";
 import { HEAT_STROKE } from "./survival";
 
@@ -74,6 +74,25 @@ describe("advanceObjectives", () => {
     const dusk = onDay(1);
     const dawn = onDay(2, dusk);
     expect(advanceObjectives(dawn, 60, dusk)).toBe(dawn);
+  });
+});
+
+describe("atWork", () => {
+  it("names who works for each objective of the raid", () => {
+    expect(startMission(1).objectives.map(({ id }) => WORK[id]?.workers)).toEqual([
+      ["drone1", "drone2"],
+      ["mule"],
+      ["mule"],
+      ["antenna"],
+    ]);
+  });
+
+  it("sees a machine at work while it is out and running, and the antenna while it sends", () => {
+    expect(atWork(onDay(1), "drone1")).toBe(true);
+    expect(atWork(onDay(1), "mule")).toBe(false);
+    expect(atWork(onDay(1), "antenna")).toBe(true);
+    const off = applyCommand(onDay(1), { type: "standby", device: "antenna", standby: true });
+    expect(atWork(off, "antenna")).toBe(false);
   });
 });
 

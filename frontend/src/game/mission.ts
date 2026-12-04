@@ -1,30 +1,33 @@
 import { ENERGY_CAPACITY, type MachineId, type MissionState, type Objective, startMission } from "./state";
 import { BODY_TEMPERATURE, HEAT_STROKE } from "./survival";
 
-type Check = (state: MissionState) => boolean;
+/** What does the work of an objective: a machine, or the antenna that sends the report. */
+export type Worker = MachineId | "antenna";
 
-/** What an objective asks for: a check that the work goes on, kept up for some mission minutes. */
-interface Work {
-  readonly working: Check;
+/** What an objective asks for: one of its workers at work, kept up for some mission minutes. */
+export interface Work {
+  readonly workers: readonly Worker[];
   readonly minutes: number;
 }
 
-/** A machine works while it is out of the camp and not broken down. */
-const out =
-  (id: MachineId): Check =>
-  (state) =>
-    state.machines[id].deployed && state.machines[id].status !== "down";
-
-const WORK: Readonly<Partial<Record<string, Work>>> = {
-  survey: { working: (state) => out("drone1")(state) || out("drone2")(state), minutes: 120 },
-  panels: { working: out("mule"), minutes: 90 },
-  samples: { working: out("mule"), minutes: 180 },
-  report: { working: (state) => !state.devices.antenna.standby && state.resources.energy > 0, minutes: 60 },
+export const WORK: Readonly<Partial<Record<string, Work>>> = {
+  survey: { workers: ["drone1", "drone2"], minutes: 120 },
+  panels: { workers: ["mule"], minutes: 90 },
+  samples: { workers: ["mule"], minutes: 180 },
+  report: { workers: ["antenna"], minutes: 60 },
 };
+
+/** A machine works while it is out of the camp and not broken down; the antenna while it runs on the camp's energy. */
+export function atWork(state: MissionState, worker: Worker): boolean {
+  if (worker === "antenna") {
+    return !state.devices.antenna.standby && state.resources.energy > 0;
+  }
+  return state.machines[worker].deployed && state.machines[worker].status !== "down";
+}
 
 function advance(objective: Objective, state: MissionState, minutes: number): Objective {
   const work = WORK[objective.id];
-  if (objective.done || objective.day !== state.day || !work?.working(state)) {
+  if (objective.done || objective.day !== state.day || !work?.workers.some((worker) => atWork(state, worker))) {
     return objective;
   }
   const progress = Math.min(1, objective.progress + minutes / work.minutes);

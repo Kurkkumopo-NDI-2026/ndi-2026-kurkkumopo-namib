@@ -1,0 +1,324 @@
+import { describe, expect, it } from "vitest";
+import { openCrisis } from "../game/decisions";
+import { type DeviceId, DEVICE_IDS, type MachineId, type MissionState, startMission } from "../game/state";
+import { AMBER, BLUE, GREEN } from "../scene/palette";
+import { LIVE_SCREENS, type ScreenLine, type ScreenPage } from "../scene/screens";
+import {
+  alertsPage,
+  bar,
+  checklistPage,
+  clip,
+  energyPage,
+  LIVE_PAGES,
+  machinesPage,
+  metricsPage,
+  PAGE_COLUMNS,
+  PAGE_LINES,
+  shout,
+  wrap,
+} from "./pages";
+
+const fresh = startMission(2019);
+
+function text(line: ScreenLine): string {
+  return typeof line === "string" ? line : line.text;
+}
+
+/** The lines of a page, a toned one marked by the first letter of its tone. */
+function read(page: ScreenPage): string[] {
+  return page.lines.map((line) => (typeof line === "string" ? line : `${line.tone[0]}:${line.text}`));
+}
+
+function withMachine(state: MissionState, id: MachineId, change: Partial<MissionState["machines"][MachineId]>) {
+  return { ...state, machines: { ...state.machines, [id]: { ...state.machines[id], ...change } } };
+}
+
+function withStandby(state: MissionState, ids: readonly DeviceId[]): MissionState {
+  const devices = Object.fromEntries(
+    DEVICE_IDS.map((id) => [id, { ...state.devices[id], standby: ids.includes(id) }]),
+  ) as MissionState["devices"];
+  return { ...state, devices };
+}
+
+function withCamp(state: MissionState, change: Partial<MissionState["camp"]>): MissionState {
+  return { ...state, camp: { ...state.camp, ...change } };
+}
+
+describe("text helpers", () => {
+  it("shouts in plain capitals", () => {
+    expect(shout("Éoliennes freinées à l'arrêt")).toBe("EOLIENNES FREINEES A L'ARRET");
+  });
+
+  it("cuts a long line after its last whole word", () => {
+    expect(clip("COURT", 10)).toBe("COURT");
+    expect(clip("RIEN NE CASSE, MAIS", 15)).toBe("RIEN NE CASSE.");
+    expect(clip("ABCDEFGHIJKL", 6)).toBe("ABCDE.");
+  });
+
+  it("wraps a text at spaces and cuts what does not fit", () => {
+    expect(wrap("UN DEUX", 10, 2)).toEqual(["UN DEUX"]);
+    expect(wrap("UN DEUX TROIS QUATRE", 10, 2)).toEqual(["UN DEUX", "TROIS."]);
+    expect(wrap("ABCDEFGHIJKL MN", 6, 3)).toEqual(["ABCDEF", "GHIJKL", "MN"]);
+  });
+
+  it("draws a gauge, kept within its ends", () => {
+    expect(bar(0.5, 4)).toBe("[##..]");
+    expect(bar(2, 3)).toBe("[###]");
+    expect(bar(-1, 2)).toBe("[..]");
+  });
+});
+
+describe("checklistPage", () => {
+  it("shows the day, the objectives and what the one of the day needs", () => {
+    const page = checklistPage(fresh);
+    expect(page).toMatchObject({ title: "CHECK-LIST  OBJECTIFS DU RAID", ink: GREEN, keys: "" });
+    expect(read(page)).toEqual([
+      "JOUR 1 / 4",
+      "",
+      "[ ] J1 CARTOGRAPHIER LA DUNE 7 AU DRONE",
+      "[ ] J2 NETTOYER LES PANNEAUX SOLAIRES",
+      "[ ] J3 RAPPORTER LES RELEVES DE LA MULE",
+      "[ ] J4 ENVOYER LE RAPPORT AU QG",
+      "",
+      "OBJECTIF DU JOUR  0 %  [..............]",
+      "IL FAUT : DRONE 1 DEHORS OU DRONE 2 DEHORS",
+      "EN COURS",
+    ]);
+  });
+
+  it("warns when nothing moves the objective of the day", () => {
+    const day2 = { ...fresh, day: 2 };
+    expect(read(checklistPage(day2)).slice(-3)).toEqual([
+      "OBJECTIF DU JOUR  0 %  [..............]",
+      "IL FAUT : MULE QRX16 DEHORS",
+      "w:A L'ARRET",
+    ]);
+    expect(read(checklistPage({ ...fresh, day: 4 })).at(-2)).toBe("IL FAUT : ANTENNE EN MARCHE");
+  });
+
+  it("ticks off the objectives done, and rounds the progress down", () => {
+    const objectives = fresh.objectives.map((objective, index) =>
+      index === 0 ? { ...objective, done: true, progress: 1 } : { ...objective, progress: 0.996 },
+    );
+    expect(read(checklistPage({ ...fresh, objectives })).slice(2, 4)).toEqual([
+      "[X] J1 CARTOGRAPHIER LA DUNE 7 AU DRONE",
+      "[ ] J2 NETTOYER LES PANNEAUX SOLAIRES",
+    ]);
+    expect(read(checklistPage({ ...fresh, objectives })).at(-1)).toBe("OBJECTIF DU JOUR ATTEINT");
+    expect(read(checklistPage({ ...fresh, day: 2, objectives })).at(-3)).toContain("99 %");
+  });
+
+  it("shows only the progress of an objective it has no rule for, and nothing past the raid", () => {
+    const unknown = { id: "fogNets", label: "Filets à brouillard", day: 1, done: false, progress: 0.5 };
+    expect(read(checklistPage({ ...fresh, objectives: [unknown] })).at(-1)).toBe(
+      "OBJECTIF DU JOUR  50 %  [#######.......]",
+    );
+    expect(read(checklistPage({ ...fresh, day: 5 })).at(-1)).toBe("");
+  });
+});
+
+describe("metricsPage", () => {
+  it("shows Stéphane, the stores and the energy stored", () => {
+    const page = metricsPage(fresh);
+    expect(page).toMatchObject({ title: "COCKPIT  STEPHANE ET RESERVES", ink: GREEN });
+    expect(read(page)).toEqual([
+      "STEPHANE",
+      "  HYDRATATION         100 %",
+      "  TEMP. CORPORELLE    37.0 C",
+      "  COCKPIT             CLIMATISE",
+      "  VIGILANCE           100 % VIGILANT",
+      "RESERVES",
+      "  EAU                 12.0 L",
+      "  CARBURANT           10.0 L",
+      "  PIECES DE RECHANGE  3",
+      "  ENERGIE             8.0 / 12.0 KWH",
+      "  [####################..........] 67 %",
+    ]);
+  });
+
+  it("warns of thirst and of a warm cockpit, and shows a fever or empty batteries in red", () => {
+    const weak = { ...withStandby(fresh, ["climate"]), explorer: { hydration: 42.4, temperature: 39.25 } };
+    const flat = { ...weak, resources: { ...weak.resources, energy: 0 } };
+    expect(read(metricsPage(flat)).slice(1, 4)).toEqual([
+      "w:  HYDRATATION         42 %",
+      "d:  TEMP. CORPORELLE    39.3 C",
+      "w:  COCKPIT             NON CLIMATISE",
+    ]);
+    expect(read(metricsPage(flat)).slice(-2)).toEqual([
+      "d:  ENERGIE             0.0 / 12.0 KWH",
+      "  [..............................] 0 %",
+    ]);
+  });
+});
+
+describe("vigilance on the pages", () => {
+  const missed = { seconds: 30, allowed: 30 };
+
+  it("shows a tired explorer in amber and an unresponsive one in red", () => {
+    const tired = { ...fresh, vigilance: { ...fresh.vigilance, reactions: [missed] } };
+    expect(read(metricsPage(tired))[4]).toBe("w:  VIGILANCE           50 % FATIGUE");
+    const gone = { ...tired, vigilance: { ...tired.vigilance, idleSeconds: 330 } };
+    expect(read(metricsPage(gone))[4]).toBe("d:  VIGILANCE           10 % SANS REACTION");
+  });
+
+  it("tells on the alerts that MIRA decided in his place", () => {
+    const takeover = { crisis: 1, title: "Tempête", option: "Tout mettre à l'abri", level: "tired" as const };
+    const taken = { ...fresh, vigilance: { ...fresh.vigilance, takeover } };
+    expect(read(alertsPage(taken))).toEqual(["w:MIRA A DECIDE A VOTRE PLACE"]);
+  });
+});
+
+describe("alertsPage", () => {
+  it("has nothing to report at the start", () => {
+    const page = alertsPage(fresh);
+    expect(page).toMatchObject({ title: "ALERTES", ink: GREEN, keys: "" });
+    expect(read(page)).toEqual(["RIEN A SIGNALER"]);
+  });
+
+  it("turns into the open crisis, with its countdown and its options by number", () => {
+    const crisis = openCrisis(fresh, "sandstorm");
+    const ticking = { ...crisis, crises: [{ ...crisis.crises[0], secondsLeft: 12.2 }] };
+    const page = alertsPage(ticking);
+    expect(page).toMatchObject({
+      title: "CRISE  TEMPETE DE SABLE SUR LE CAMP",
+      ink: AMBER,
+      keys: "TOUCHE 1, 2 OU 3 POUR CHOISIR",
+    });
+    expect(read(page)).toEqual([
+      "d:DECISION DANS 13 S",
+      "1 TOUT METTRE A L'ABRI : RAPPELER LES.",
+      "  = RIEN NE CASSE, MAIS LE TRAVAIL DU JOUR",
+      "    S'ARRETE ET LE CAMP NE PRODUIT PLUS",
+      "2 PROTEGER LE CAMP : REPLIER LES PANNEAUX.",
+      "  = LES ROBOTS CONTINUENT DEHORS ET RISQUENT",
+      "    LA PANNE",
+      "3 CONTINUER ET PRENDRE LE RISQUE",
+      "  = ROBOTS EXPOSES, PANNEAUX ENSABLES,",
+      "    EOLIENNES CASSEES PAR LES RAFALES",
+    ]);
+  });
+
+  it("gives two options more room, and tells of a second crisis waiting", () => {
+    const opened = openCrisis(openCrisis(fresh, "sandstorm"), "sandstorm");
+    const [first, second] = opened.crises;
+    const page = alertsPage({ ...opened, crises: [{ ...first, options: first.options.slice(1) }, second] });
+    expect(page.keys).toBe("TOUCHE 1 OU 2 POUR CHOISIR");
+    expect(read(page)).toEqual([
+      "d:DECISION DANS 30 S",
+      "1 PROTEGER LE CAMP : REPLIER LES PANNEAUX,",
+      "  FREINER LES EOLIENNES",
+      "  = LES ROBOTS CONTINUENT DEHORS ET RISQUENT",
+      "    LA PANNE",
+      "2 CONTINUER ET PRENDRE LE RISQUE",
+      "  = ROBOTS EXPOSES, PANNEAUX ENSABLES,",
+      "    EOLIENNES CASSEES PAR LES RAFALES",
+      "d:UNE AUTRE CRISE ATTEND",
+    ]);
+  });
+
+  it("lists the forecasts, the storm and the standing warnings, the worst in red", () => {
+    const forecast = { kind: "sandstorm" as const, day: 2, minute: 684, probability: 0.7 };
+    let state = withStandby({ ...fresh, shed: ["lab", "droneCharger", "robotCharger", "monitors"] }, []);
+    state = withMachine(withMachine(state, "mule", { status: "degraded" }), "scout", { status: "down" });
+    state = withCamp(state, { turbinesBroken: true, panelsSanded: true, panelsFolded: true, turbinesBraked: true });
+    const storm = { ...state, forecasts: [forecast], storm: { day: 2, until: 774.6 } };
+    expect(read(alertsPage(storm))).toEqual([
+      "w:PREVU 11:24 TEMPETE DE SABLE  FIABLE 70 %",
+      "d:TEMPETE EN COURS JUSQU'A 12:54",
+      "w:MIRA A COUPE : LABO, RECHARGE DRONES,",
+      "w:RECHARGE ROBOTS, MUR D'ECRANS",
+      "w:MULE QRX16 : DEGRADE",
+      "d:ECLAIREUR CH2019 : EN PANNE",
+      "d:EOLIENNES CASSEES",
+      "w:PANNEAUX ENSABLES",
+    ]);
+  });
+
+  it("warns of panels folded and turbines braked with no storm about", () => {
+    const sheltered = withCamp(fresh, { panelsFolded: true, turbinesBraked: true });
+    expect(read(alertsPage(sheltered))).toEqual([
+      "w:PANNEAUX REPLIES SANS TEMPETE",
+      "w:EOLIENNES FREINEES SANS TEMPETE",
+    ]);
+  });
+});
+
+describe("machinesPage", () => {
+  it("shows the battery, place and condition of every machine", () => {
+    const state = withMachine(withMachine(fresh, "mule", { status: "degraded", battery: 41.6 }), "drone1", {
+      status: "down",
+    });
+    const page = machinesPage(state);
+    expect(page).toMatchObject({ title: "MACHINES", ink: BLUE });
+    expect(read(page)).toEqual([
+      "MACHINE          BATT.  POSITION  ETAT",
+      "",
+      "w:MULE QRX16        42 %  AU CAMP   DEGRADE",
+      "ECLAIREUR CH2019 100 %  DEHORS    OK",
+      "d:DRONE 1          100 %  DEHORS    EN PANNE",
+      "DRONE 2          100 %  AU CAMP   OK",
+      "",
+      "PIECES DE RECHANGE    3",
+    ]);
+  });
+});
+
+describe("energyPage", () => {
+  it("shows production by source, consumption, the balance and what the night would cut", () => {
+    const page = energyPage(fresh);
+    expect(page).toMatchObject({ title: "ENERGIE  BILAN DU CAMP", ink: BLUE });
+    expect(read(page)).toEqual([
+      "SOLAIRE                   0 W",
+      "EOLIEN                  225 W",
+      "GROUPE                    0 W",
+      "PRODUCTION              225 W",
+      "CONSOMMATION           2600 W",
+      "w:BILAN                 -2375 W",
+      "",
+      "EN VEILLE : AUCUN",
+      "w:CETTE NUIT, MIRA COUPERAIT : LABO, RECHARGE",
+      "w:DRONES, RECHARGE ROBOTS, MUR D'ECRANS",
+    ]);
+  });
+
+  it("lists the devices on standby, and a night carried by the batteries", () => {
+    const noon = withStandby({ ...fresh, minute: 13 * 60 }, ["lab", "droneCharger", "robotCharger", "monitors"]);
+    const full = { ...noon, resources: { ...noon.resources, energy: 12 }, camp: { ...noon.camp, generatorOn: true } };
+    expect(read(energyPage(full))).toEqual([
+      "SOLAIRE                2200 W",
+      "EOLIEN                  700 W",
+      "GROUPE                 1000 W",
+      "PRODUCTION             3900 W",
+      "CONSOMMATION           1050 W",
+      "BILAN                 +2850 W",
+      "",
+      "EN VEILLE : MUR D'ECRANS, RECHARGE DRONES,",
+      "RECHARGE ROBOTS, LABO",
+      "CETTE NUIT : ASSEZ D'ENERGIE",
+    ]);
+  });
+});
+
+describe("LIVE_PAGES", () => {
+  it("has a page for every live monitor", () => {
+    expect(Object.keys(LIVE_PAGES).sort()).toEqual([...LIVE_SCREENS].sort());
+  });
+
+  it("keeps every page within the tube, whatever the mission", () => {
+    const crowded = withCamp(
+      withStandby({ ...fresh, shed: ["lab", "droneCharger", "robotCharger", "monitors", "antenna"] }, [...DEVICE_IDS]),
+      { turbinesBroken: true, panelsSanded: true, panelsFolded: true, turbinesBraked: true },
+    );
+    const missions = [fresh, openCrisis(openCrisis(fresh, "sandstorm"), "sandstorm"), crowded];
+    for (const mission of missions) {
+      for (const pageOf of Object.values(LIVE_PAGES)) {
+        const page = pageOf(mission);
+        expect(page.lines.length).toBeLessThanOrEqual(PAGE_LINES);
+        for (const line of [page.title, page.keys, ...page.lines.map(text)]) {
+          expect(line.length).toBeLessThanOrEqual(PAGE_COLUMNS);
+          expect(line).toBe(shout(line));
+        }
+      }
+    }
+  });
+});

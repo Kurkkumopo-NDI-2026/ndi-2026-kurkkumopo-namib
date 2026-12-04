@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   createPageTexture,
+  LIVE_SCREENS,
   PAGE_SIZE,
   paintPage,
   type Pen,
@@ -8,6 +9,7 @@ import {
   SCREEN_NAMES,
   SCREEN_PAGES,
 } from "./screens";
+import { AMBER, GREEN, RED } from "./palette";
 
 interface Stroke {
   readonly text: string;
@@ -40,25 +42,24 @@ describe("screen labels", () => {
 });
 
 describe("screen pages", () => {
-  it("has a page for every monitor except the drone feed", () => {
-    const tools = SCREEN_NAMES.filter((name) => name !== "Screen_Drone");
-    expect(Object.keys(SCREEN_PAGES).sort()).toEqual([...tools].sort());
+  it("shows the mission live on every monitor but the drone feed and the Minitel", () => {
+    const others = SCREEN_NAMES.filter((name) => !(LIVE_SCREENS as readonly string[]).includes(name));
+    expect(others).toEqual(["Screen_Drone", "Screen_Minitel"]);
   });
 
-  it("keeps every line short enough for the tube", () => {
-    for (const page of Object.values(SCREEN_PAGES)) {
-      for (const line of [page.title, page.keys, ...page.lines]) {
-        expect(line.length).toBeLessThanOrEqual(44);
-      }
-      expect(page.lines.length).toBeLessThanOrEqual(11);
+  it("keeps every line of the Minitel page short enough for the tube", () => {
+    const page = SCREEN_PAGES.Screen_Minitel;
+    for (const line of [page.title, page.keys, ...page.lines]) {
+      expect(line.length).toBeLessThanOrEqual(44);
     }
+    expect(page.lines.length).toBeLessThanOrEqual(11);
   });
 });
 
 describe("paintPage", () => {
   it("clears the tube before drawing", () => {
     const { pen, rects } = fakePen();
-    paintPage(pen, SCREEN_PAGES.Screen_Alerts);
+    paintPage(pen, SCREEN_PAGES.Screen_Minitel);
     expect(rects[0]).toEqual([0, 0, PAGE_SIZE.width, PAGE_SIZE.height]);
   });
 
@@ -72,9 +73,21 @@ describe("paintPage", () => {
     expect(texts.map((stroke) => stroke.text)).toEqual([page.title, ...page.lines, page.keys]);
   });
 
+  it("writes a warning in amber and a danger in red, then the keys in the page ink", () => {
+    const { pen, texts } = fakePen();
+    const lines = ["CALME", { text: "PANNEAUX ENSABLES", tone: "warning" as const }, { text: "EN PANNE", tone: "danger" as const }];
+    paintPage(pen, { title: "ALERTES", ink: GREEN, lines, keys: "1 2 3" });
+    expect(texts.slice(1).map(({ text, colour }) => [text, colour])).toEqual([
+      ["CALME", GREEN],
+      ["PANNEAUX ENSABLES", AMBER],
+      ["EN PANNE", RED],
+      ["1 2 3", GREEN],
+    ]);
+  });
+
   it("stacks lines downwards and keeps the keys at the bottom", () => {
     const { pen, texts } = fakePen();
-    paintPage(pen, SCREEN_PAGES.Screen_Checklist);
+    paintPage(pen, SCREEN_PAGES.Screen_Minitel);
     const ys = texts.map((stroke) => stroke.y);
     expect([...ys].sort((a, b) => a - b)).toEqual(ys);
     expect(ys.at(-1)).toBeLessThan(PAGE_SIZE.height);
@@ -89,13 +102,13 @@ describe("createPageTexture", () => {
   it("paints the page on a canvas of the tube size", () => {
     const { pen, texts } = fakePen();
     const canvas = fakeCanvas(pen);
-    const texture = createPageTexture(SCREEN_PAGES.Screen_Metrics, canvas);
+    const texture = createPageTexture(SCREEN_PAGES.Screen_Minitel, canvas);
     expect(texture.image).toBe(canvas);
     expect([canvas.width, canvas.height]).toEqual([PAGE_SIZE.width, PAGE_SIZE.height]);
-    expect(texts[0].text).toBe(SCREEN_PAGES.Screen_Metrics.title);
+    expect(texts[0].text).toBe(SCREEN_PAGES.Screen_Minitel.title);
   });
 
   it("fails clearly when the browser cannot draw", () => {
-    expect(() => createPageTexture(SCREEN_PAGES.Screen_Alerts, fakeCanvas(null))).toThrow("not available");
+    expect(() => createPageTexture(SCREEN_PAGES.Screen_Minitel, fakeCanvas(null))).toThrow("not available");
   });
 });

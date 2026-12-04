@@ -1,0 +1,6 @@
+/** Phosphor colours of the cockpit tubes. */
+export const GREEN = "#5dff8f";
+export const AMBER = "#ffb347";
+export const RED = "#ff5a4f";
+export const GREY = "#e4e4e4";
+export const BLUE = "#7fb8ff";
