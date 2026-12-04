@@ -1,9 +1,10 @@
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { LOST, WON } from "../testing/runs.js";
-import { openRuns } from "./runs.js";
+import { BEST, openRuns } from "./runs.js";
 
 let dir: string;
 
@@ -29,6 +30,17 @@ describe("RunStore", () => {
       { id: 1, finishedAt: "2026-12-04T03:00:00.000Z", ...LOST },
     ]);
     expect(store.best(1)).toHaveLength(1);
+  });
+
+  it("reads the best runs from an index, without sorting the whole table", () => {
+    const path = join(dir, "runs.db");
+    openRuns(path, Date.now);
+    const db = new DatabaseSync(path);
+    const plan = db.prepare(`EXPLAIN QUERY PLAN ${BEST}`).all(10).map((row) => String(row.detail));
+    db.close();
+
+    expect(plan.join("\n")).toContain("USING INDEX runs_best");
+    expect(plan.join("\n")).not.toContain("TEMP B-TREE");
   });
 
   it("keeps the runs in a file between openings", () => {
