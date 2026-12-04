@@ -48,7 +48,11 @@ export function clip(text: string, width = PAGE_COLUMNS): string {
     return text;
   }
   const space = text.lastIndexOf(" ", width - 1);
-  return `${text.slice(0, space > 0 ? space : width - 1).replace(/[ ,;:]+$/, "")}.`;
+  let end = space > 0 ? space : width - 1;
+  while (end > 0 && " ,;:".includes(text[end - 1])) {
+    end -= 1;
+  }
+  return `${text.slice(0, end)}.`;
 }
 
 /** Breaks a text at spaces into at most some lines; the last one is cut if the text goes on. */
