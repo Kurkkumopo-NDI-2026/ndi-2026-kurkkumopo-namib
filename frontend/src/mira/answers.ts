@@ -172,12 +172,18 @@ const MACHINES_FINE: Advice = {
   why: ["AUCUNE PANNE, AUCUNE SURCHAUFFE,", `AUCUNE BATTERIE DEHORS SOUS ${DRONE_RETURN_BATTERY} %.`],
 };
 
+/** Where the player sees the machines on the ground. */
+const MAP_HINT = "CARTE : ECRAN A GAUCHE DU BUREAU.";
+
 function robots(mission: MissionState): Answer {
   return {
-    lines: machineList(mission).map((machine) => {
-      const where = machine.deployed ? "DEHORS" : "AU CAMP";
-      return `${machine.label} : ${Math.round(machine.battery)} %, ${where}, ${STATUS_TEXT[machine.status]}.`;
-    }),
+    lines: [
+      ...machineList(mission).map((machine) => {
+        const where = machine.deployed ? "DEHORS" : "AU CAMP";
+        return `${machine.label} : ${Math.round(machine.battery)} %, ${where}, ${STATUS_TEXT[machine.status]}.`;
+      }),
+      MAP_HINT,
+    ],
     advice: machineAdvice(mission) ?? MACHINES_FINE,
   };
 }

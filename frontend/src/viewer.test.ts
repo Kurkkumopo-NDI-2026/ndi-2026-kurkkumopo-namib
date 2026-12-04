@@ -45,8 +45,10 @@ function fakeRenderer(): { renderer: Renderer; passes: Pass[]; log: string[] } {
   return { renderer, passes, log };
 }
 
-function fakeCanvas(): HTMLCanvasElement {
-  const pen = { fillRect: () => undefined, fillText: () => undefined };
+/** A canvas whose pen takes any style and draws nothing but the texts, written down in `texts`. */
+function fakeCanvas(texts: string[] = []): HTMLCanvasElement {
+  const write = (text: string) => texts.push(text);
+  const pen = new Proxy({}, { get: (_, name) => (name === "fillText" ? write : () => undefined) });
   return { getContext: () => pen } as unknown as HTMLCanvasElement;
 }
 
@@ -291,8 +293,7 @@ describe("focusing a monitor", () => {
 describe("typing on the Minitel", () => {
   function setupMinitel() {
     const texts: string[] = [];
-    const pen = { fillRect: () => undefined, fillText: (text: string) => texts.push(text) };
-    const canvas = () => ({ getContext: () => pen }) as unknown as HTMLCanvasElement;
+    const canvas = () => fakeCanvas(texts);
     const viewer = createViewer(wall(), fakeRenderer().renderer, canvas, () => undefined, () => undefined);
     viewer.resize(1600, 900);
     viewer.render(0, mission);
@@ -400,6 +401,22 @@ describe("working the switchboard", () => {
     expect(viewer.render(1, mission).aim).toBe("Climatisation cockpit : mettre en veille");
   });
 
+  it("reaches the map console left of the desk within the look limits, and opens it", () => {
+    const { viewer, passes } = setup(desk());
+    viewer.render(0, mission);
+    const glass = passes[1].scene.getObjectByName("Screen_Map") as Object3D;
+    const to = glass.getWorldPosition(new Vector3()).sub(new Vector3(0, 1.25, 0));
+    const yaw = Math.atan2(-to.x, -to.z);
+    const pitch = Math.atan2(to.y, Math.hypot(to.x, to.z)) - 0.1;
+    expect(yaw).toBeGreaterThan(0);
+    expect(yaw).toBeLessThan(LOOK_LIMITS.yaw - 0.15);
+    expect(-pitch).toBeLessThan(LOOK_LIMITS.down);
+    viewer.look(-yaw / 0.0022, -pitch / 0.0022);
+    expect(viewer.render(1, mission).aim).toBe("Carte");
+    viewer.click(0, 0);
+    expect(viewer.render(5, mission).focused).toBe("Screen_Map");
+  });
+
   it("does nothing on the panel between the controls", () => {
     const { viewer, passes, orders } = setupDesk();
     const bare = pointOf(passes, "Switchboard_Power", new Vector3(-0.22, 0.03, -0.03));
@@ -451,8 +468,7 @@ describe("choosing on the Alerts screen", () => {
 
   it("shows the open crisis on the Alerts screen, and the mission on the other tools", () => {
     const texts: string[] = [];
-    const pen = { fillRect: () => undefined, fillText: (text: string) => texts.push(text) };
-    const canvas = () => ({ getContext: () => pen }) as unknown as HTMLCanvasElement;
+    const canvas = () => fakeCanvas(texts);
     const viewer = createViewer(wall(), fakeRenderer().renderer, canvas, () => undefined, () => undefined);
     viewer.render(0, storm);
     expect(texts).toEqual(expect.arrayContaining(["CRISE  TEMPETE DE SABLE", "1 RAPPELER LES ROBOTS", "MACHINES"]));
@@ -488,8 +504,7 @@ describe("choosing on the Alerts screen", () => {
 describe("following a machine on the drone screen", () => {
   function setupDrone() {
     const texts: string[] = [];
-    const pen = { fillRect: () => undefined, fillText: (text: string) => texts.push(text) };
-    const canvas = () => ({ getContext: () => pen }) as unknown as HTMLCanvasElement;
+    const canvas = () => fakeCanvas(texts);
     const fake = fakeRenderer();
     const viewer = createViewer(wall(), fake.renderer, canvas, () => undefined, () => undefined);
     viewer.resize(1600, 900);

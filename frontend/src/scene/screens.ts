@@ -1,8 +1,8 @@
 import { CanvasTexture, SRGBColorSpace } from "three";
 import { AMBER, GREY, RED } from "./palette";
 
-/** The glass of each monitor in the cockpit model, by node name. */
-export const SCREEN_NAMES = [
+/** The glass of each monitor set on a mount of the cockpit model, by node name. */
+export const MOUNTED_SCREENS = [
   "Screen_Drone",
   "Screen_Checklist",
   "Screen_Metrics",
@@ -12,8 +12,13 @@ export const SCREEN_NAMES = [
   "Screen_Aux_2",
 ] as const;
 
+export type MountedScreen = (typeof MOUNTED_SCREENS)[number];
+export type ToolScreen = Exclude<MountedScreen, "Screen_Drone">;
+
+/** Every monitor of the cockpit: those on the mounts, and the map console built on the desk. */
+export const SCREEN_NAMES = [...MOUNTED_SCREENS, "Screen_Map"] as const;
+
 export type ScreenName = (typeof SCREEN_NAMES)[number];
-export type ToolScreen = Exclude<ScreenName, "Screen_Drone">;
 
 /** The monitors that show the mission as it stands. */
 export const LIVE_SCREENS = [
@@ -35,6 +40,7 @@ export const SCREEN_LABELS: Readonly<Record<ScreenName, string>> = {
   Screen_Minitel: "Minitel",
   Screen_Aux_1: "Machines",
   Screen_Aux_2: "Énergie",
+  Screen_Map: "Carte",
 };
 
 /** How loud a line speaks: a warning in amber, a danger in red. */
