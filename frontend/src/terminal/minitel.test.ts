@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { pressKey, startConversation } from "../mira/conversation";
+import { pressKey, speak, startConversation } from "../mira/conversation";
 import { startMission } from "../game/state";
 import { SCREEN_PAGES } from "../scene/screens";
 import { Canvas } from "./canvas";
@@ -23,6 +23,11 @@ describe("minitelPage", () => {
     expect(lines).toHaveLength(3);
     expect(lines.at(-2)).toBe(said.at(-1));
     expect(lines.at(-1)).toEqual({ text: expect.stringMatching(/^> _?$/), tone: "typed" });
+  });
+
+  it("shows at once what MIRA is still typing, as a command reads the screen only once", () => {
+    const talking = speak(conversation, ["JE SUIS MIRA, TON ASSISTANTE."], later);
+    expect(minitelPage(talking, later, 3).lines.at(-2)).toBe("MIRA> JE SUIS MIRA, TON ASSISTANTE.");
   });
 
   it("shows what the explorer is typing", () => {
