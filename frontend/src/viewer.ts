@@ -80,7 +80,7 @@ import {
   telemetry,
 } from "./view/feed";
 import { discoveryLines } from "./view/discovery";
-import { mapAction } from "./view/mapKeys";
+import { mapAction, panMap, zoomMap } from "./view/mapKeys";
 import { MAP_START, type MapView } from "./view/mapShapes";
 import { applyLook, droneYaw, GIMBAL, type Look, tiltGimbal } from "./view/look";
 import { menuLines, type PilotMenu, pilotAction } from "./view/pilot";
@@ -136,9 +136,15 @@ export interface Viewer {
   render(seconds: number, mission: MissionState): Frame;
   /**
    * A pointer movement, in pixels. Seated, it turns the head. On the camera of the survey drone, across it turns
-   * the drone, sent once per frame, and up and down it tilts the camera. Ignored on any other monitor.
+   * the drone, sent once per frame, and up and down it tilts the camera. On the map, it moves the map of the camp
+   * over the territory. Ignored on any other monitor.
    */
   look(dx: number, dy: number): void;
+  /**
+   * A turn of the mouse wheel, by its `WheelEvent.deltaY`: on the map, away from the explorer it zooms in on the camp,
+   * towards them out on the territory. False when the monitor in view has no use for it.
+   */
+  zoom(deltaY: number): boolean;
   /** Where the screens last saw a machine, for the autopilot to follow it. */
   readonly sight: Sight;
   resize(width: number, height: number): void;
@@ -438,6 +444,9 @@ export function createViewer(
     return true;
   };
 
+  /** True while the map fills the view, settled. */
+  const onMap = (): boolean => focus.to === "Screen_Map" && isSettled(focus, now);
+
   const choose = (key: string): boolean => {
     const crisis = shown?.crises[0];
     const option = OPTION_KEYS.indexOf(key);
@@ -457,7 +466,16 @@ export function createViewer(
       } else if (steering()) {
         yawDue += droneYaw(dx);
         gimbal = tiltGimbal(gimbal, dy);
+      } else if (onMap()) {
+        mapView = panMap(mapView, dx, dy);
       }
+    },
+    zoom(deltaY) {
+      if (!onMap() || deltaY === 0) {
+        return false;
+      }
+      mapView = zoomMap(mapView, deltaY < 0);
+      return true;
     },
     sight,
     click(x, y) {

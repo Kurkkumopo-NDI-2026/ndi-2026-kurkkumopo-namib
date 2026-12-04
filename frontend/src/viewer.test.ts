@@ -297,6 +297,27 @@ describe("focusing a monitor", () => {
     viewer.render(1, found);
   });
 
+  it("zooms the map with the wheel and moves the map of the camp with the mouse, on the map only", () => {
+    const texts: string[] = [];
+    const viewer = createViewer(wall(), fakeRenderer().renderer, () => fakeCanvas(texts), () => undefined, () => undefined);
+    viewer.resize(1600, 900);
+    const titles = () => texts.filter((words) => words === "CARTE DU RAID").length;
+    viewer.render(0, mission);
+    expect(viewer.zoom(-100)).toBe(false);
+    viewer.focusOn("Screen_Map");
+    viewer.render(1, mission);
+    expect(viewer.zoom(0)).toBe(false);
+    expect(viewer.zoom(-100)).toBe(true);
+    viewer.render(2, mission);
+    expect(titles()).toBe(1);
+    viewer.look(-300, 40);
+    viewer.render(3, mission);
+    expect(titles()).toBe(2);
+    expect(viewer.zoom(100)).toBe(true);
+    viewer.render(4, mission);
+    expect(texts).toContain("CARTE DU TERRITOIRE");
+  });
+
   it("ignores clicks while the picture is broken", () => {
     const { viewer } = setup();
     viewer.render(0, mission);

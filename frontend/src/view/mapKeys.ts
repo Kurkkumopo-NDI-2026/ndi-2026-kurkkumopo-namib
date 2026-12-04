@@ -1,6 +1,7 @@
 import type { Command } from "../game/commands";
 import type { MissionState } from "../game/state";
 import { foundSites } from "../game/territory";
+import { clampPan, type MapScale } from "./mapDraw";
 import type { MapView } from "./mapShapes";
 import { pickedSite, SITE_KEYS } from "./mapTerritory";
 
@@ -22,6 +23,9 @@ function digitOf(code: string): string | null {
 
 function pick(view: MapView, mission: MissionState, code: string): MapView | null {
   const count = foundSites(mission).length;
+  if (count === 0) {
+    return null;
+  }
   const digit = digitOf(code);
   if (digit !== null) {
     const rank = SITE_KEYS.indexOf(digit);
@@ -31,17 +35,23 @@ function pick(view: MapView, mission: MissionState, code: string): MapView | nul
   if (step === undefined) {
     return null;
   }
-  return count === 0 ? view : { ...view, selected: (view.selected + step + count) % count };
+  return { ...view, selected: (view.selected + step + count) % count };
+}
+
+/** The view at a scale, back where the scale first shows, the site picked kept. */
+function atScale(view: MapView, scale: MapScale): MapView {
+  return { scale, selected: view.selected, pan: [0, 0] };
 }
 
 /**
  * What a key does on the map TV, by its `KeyboardEvent.code`, or null when it has nothing to do with it: T switches
  * between the territory and the camp, a digit or the up and down arrows pick a site discovered, Enter sends the mule
- * there and back. A digit past the end of the list is taken, and changes nothing.
+ * there and back. A digit past the end of the list is taken, and changes nothing; while no site is known, the digits,
+ * the arrows and Enter have nothing to do.
  */
 export function mapAction(view: MapView, code: string, mission: MissionState): MapAction | null {
   if (code === "KeyT") {
-    return { view: { ...view, scale: view.scale === "territory" ? "camp" : "territory" }, command: null };
+    return { view: atScale(view, view.scale === "territory" ? "camp" : "territory"), command: null };
   }
   if (SEND_CODES.includes(code)) {
     const site = pickedSite(mission, view);
@@ -49,4 +59,16 @@ export function mapAction(view: MapView, code: string, mission: MissionState): M
   }
   const picked = pick(view, mission, code);
   return picked ? { view: picked, command: null } : null;
+}
+
+/** The map moved by the mouse, in pixels of the frame east and south, kept on the territory. */
+export function panMap(view: MapView, dx: number, dy: number): MapView {
+  const [east, south] = view.pan ?? [0, 0];
+  return { ...view, pan: clampPan(view.scale, [east + dx, south + dy]) };
+}
+
+/** The map zoomed in on the camp, or out on the whole territory; a view already at that scale stays as it is. */
+export function zoomMap(view: MapView, closer: boolean): MapView {
+  const scale = closer ? "camp" : "territory";
+  return view.scale === scale ? view : atScale(view, scale);
 }

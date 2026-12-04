@@ -4,7 +4,20 @@ import type { Point } from "../game/relief";
 import { type Site, SITE_IDS, SITES } from "../game/sites";
 import type { MissionState } from "../game/state";
 import { foundSites, territoryShare } from "../game/territory";
-import { circle, type Dot, inFrame, type MapScale, rect, type Shape, text, toMapAt, WINDOWS } from "./mapDraw";
+import {
+  circle,
+  type Dot,
+  inFrame,
+  type MapWhere,
+  type MapWindow,
+  projectAt,
+  rect,
+  type Shape,
+  text,
+  toMapAt,
+  windowOf,
+} from "./mapDraw";
+import { type Box, type Label, markBox } from "./mapLabels";
 import type { MapView } from "./mapShapes";
 import { clip, shout } from "./pages";
 
@@ -33,8 +46,13 @@ function unexploredRuns(explored: readonly number[], row: number, columns: numbe
   return runs;
 }
 
+/** The window of the ground the map shows: its scale, moved as the explorer moved it. */
+export function viewWindow(view: MapView): MapWindow {
+  return windowOf(view.scale, view.pan);
+}
+
 /** The territory not explored yet, left dark over the relief, row after row. */
-export function fogShapes(state: MissionState, scale: MapScale): Shape[] {
+export function fogShapes(state: MissionState, scale: MapWhere): Shape[] {
   const columns = Math.round(Math.sqrt(TERRITORY_CELLS.length));
   const shapes: Shape[] = [];
   for (let row = 0; row < columns; row += 1) {
@@ -56,35 +74,63 @@ export function pickedSite(state: MissionState, view: MapView): Site | null {
   return sites.length === 0 ? null : sites[view.selected % sites.length];
 }
 
+/** The sites discovered whose centre the frame holds, with where it falls and their radius on the canvas. */
+function shownSites(state: MissionState, view: MapView): (readonly [Site, Dot, number])[] {
+  const window = viewWindow(view);
+  return foundSites(state)
+    .filter((site) => inFrame(window, site.x, site.z))
+    .map((site) => [site, projectAt(window, site.x, site.z), Math.max(5, Math.round(site.radius * window.scale))] as const);
+}
+
 /**
- * The sites discovered, each a circle with its name; the one picked brighter. Undiscovered ones are not drawn, nor
- * those out of the frame of the camp.
+ * The sites discovered, each a circle; the one picked brighter. Undiscovered ones are not drawn, nor those whose
+ * centre falls out of the frame.
  */
 export function siteShapes(state: MissionState, view: MapView): Shape[] {
   const picked = pickedSite(state, view);
-  const shown = foundSites(state).filter((site) => inFrame(view.scale, site.x, site.z));
-  return shown.flatMap((site) => {
-    const [x, y] = toMapAt(view.scale, site.x, site.z);
-    const r = Math.max(5, Math.round(site.radius * WINDOWS[view.scale].scale));
+  return shownSites(state, view).flatMap(([site, [x, y], r]) => {
     const tone = site === picked ? "ink" : "warning";
-    return [circle(x, y, r, tone, false), circle(x, y, 2, tone, true), text(x, y - r - 8, shout(site.name), tone, 12, "center")];
+    return [circle(x, y, r, tone, false), circle(x, y, 2, tone, true)];
   });
 }
 
-function pathDots(scale: MapScale, path: readonly Point[]): Dot[] {
-  return path.map(([x, z]) => toMapAt(scale, x, z));
+/** The names of the sites drawn, the one picked first: above its circle, else under it, else beside it. */
+export function siteLabels(state: MissionState, view: MapView): Label[] {
+  const picked = pickedSite(state, view);
+  const labels = shownSites(state, view).map(([site, [x, y], r]): Label => ({
+    words: shout(site.name),
+    tone: site === picked ? "ink" : "warning",
+    size: 12,
+    spots: [
+      { x, y: y - r - 8, align: "center" },
+      { x, y: y + r + 8, align: "center" },
+      { x: x + r + 4, y, align: "left" },
+      { x: x - r - 4, y, align: "right" },
+    ],
+  }));
+  return labels.sort((a, b) => Number(b.tone === "ink") - Number(a.tone === "ink"));
+}
+
+/** The centres of the sites drawn, which no label covers. */
+export function siteMarks(state: MissionState, view: MapView): Box[] {
+  return shownSites(state, view).map(([, at]) => markBox(at, 3));
+}
+
+function pathDots(window: MapWindow, path: readonly Point[]): Dot[] {
+  return path.map(([x, z]) => projectAt(window, x, z));
 }
 
 /** The itinerary of the mule: driven solid while it is out, else the one planned to the site picked, in dashes. */
 export function routeShapes(state: MissionState, view: MapView): Shape[] {
+  const window = viewWindow(view);
   const expedition = state.exploration.expedition;
   if (expedition) {
-    return [{ kind: "line", points: pathDots(view.scale, expedition.path), tone: "ink", width: 3 }];
+    return [{ kind: "line", points: pathDots(window, expedition.path), tone: "ink", width: 3 }];
   }
   const picked = pickedSite(state, view);
   const itinerary = picked && planExpedition(state, picked.id).itinerary;
   return itinerary
-    ? [{ kind: "line", points: pathDots(view.scale, itinerary.path), tone: "warning", width: 2, dashed: true }]
+    ? [{ kind: "line", points: pathDots(window, itinerary.path), tone: "warning", width: 2, dashed: true }]
     : [];
 }
 
@@ -159,7 +205,7 @@ const GROUND_LEGEND = ["VERT DUNES · AMBRE ROCHE", "BLEU LIT DU CANYON · BLANC
 
 /**
  * The side panel of the map of the territory: the exploration so far, the sites discovered by digit, the expedition
- * of the mule to the one picked or under way, what the colours stand for, and the keys.
+ * of the mule to the one picked or under way, what the colours stand for, and the keys that work.
  */
 export function panelShapes(state: MissionState, view: MapView): Shape[] {
   const known = `${state.exploration.found.length} / ${SITE_IDS.length} SITES · ${Math.floor(territoryShare(state) * 100)} %`;
@@ -167,8 +213,13 @@ export function panelShapes(state: MissionState, view: MapView): Shape[] {
     text(PANEL.left, PANEL.top - 6, known, "ink", 15),
     ...listShapes(state, view),
     ...planShapes(state, view),
-    ...GROUND_LEGEND.map((words, rank) => text(PANEL.left, PANEL.legend + rank * 16, words, "dim", 11)),
-    text(PANEL.left, PANEL.keys, "CHIFFRE, FLECHES : SITE", "ink", 13),
-    text(PANEL.left, PANEL.keys + 18, "T : ECHELLE CAMP", "ink", 13),
+    ...GROUND_LEGEND.map((words, rank) => text(PANEL.left, PANEL.legend + rank * 17, words, "ink", 12)),
+    ...keyLines(state).map((words, rank) => text(PANEL.left, PANEL.keys + rank * 18, words, "ink", 13)),
   ];
+}
+
+/** The keys that do something on the map of the territory as it stands: picking a site needs two to pick from. */
+function keyLines(state: MissionState): string[] {
+  const picking = foundSites(state).length > 1 ? ["CHIFFRE, HAUT BAS : SITE"] : [];
+  return [...picking, "T, MOLETTE : ECHELLE CAMP"];
 }

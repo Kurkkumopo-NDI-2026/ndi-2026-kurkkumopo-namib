@@ -64,8 +64,9 @@ describe("drawMap", () => {
   });
 
   it("leaves out the relief, which is a picture", () => {
-    const relief: Shape = { kind: "relief", scale: "camp", x: 0, y: 0, width: 800, height: 600, tone: "back" };
-    expect(plain([relief])).toEqual([]);
+    const relief: Shape = { kind: "relief", scale: "camp", column: 0, row: 0, x: 0, y: 0, cropX: 0, cropY: 0, width: 64, height: 64, tone: "back" };
+    const clip: Shape = { kind: "clip", x: 0, y: 0, width: 800, height: 600, tone: "back" };
+    expect(plain([relief, clip, { kind: "unclip", tone: "back" }])).toEqual([]);
   });
 
   it("writes names over the drawing, by their alignment", () => {

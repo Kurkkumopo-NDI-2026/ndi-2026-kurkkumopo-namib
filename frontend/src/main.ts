@@ -339,6 +339,16 @@ document.addEventListener("keydown", (event) => {
 });
 /** Letting go of a key puts the stick of the survey drone back on that axis. */
 document.addEventListener("keyup", (event) => viewer.release(event.code));
+/** The wheel zooms the map in full view, rather than scrolling the page. */
+canvas.addEventListener(
+  "wheel",
+  (event) => {
+    if (!isPaused(pause) && viewer.zoom(event.deltaY)) {
+      event.preventDefault();
+    }
+  },
+  { passive: false },
+);
 document.addEventListener("pointermove", (event) => {
   if (!isPaused(pause) && (isLooking() || event.pointerType === "touch")) {
     viewer.look(event.movementX, event.movementY);

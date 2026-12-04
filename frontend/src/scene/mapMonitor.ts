@@ -1,15 +1,15 @@
 import { CanvasTexture, SRGBColorSpace } from "three";
 import type { MachineId, MissionState } from "../game/state";
 import { type Fixes, machineBearings, trackFixes } from "../view/mapFixes";
-import { MAP_SIZE, type MapScale, type MapTone, mapShapes, type MapView, type Shape } from "../view/mapShapes";
-import { reliefPixels } from "../view/mapRelief";
+import { MAP_SIZE, type MapTone, mapShapes, type MapView, type Shape } from "../view/mapShapes";
+import { RELIEF_TILE, reliefTile } from "../view/mapRelief";
 import { AMBER, GREEN, RED } from "./palette";
 import type { Pose } from "./routes";
 import { penOf } from "./screens";
 
 const TONE_COLOURS: Readonly<Record<MapTone, string>> = {
   ink: GREEN,
-  dim: "#2f8a4f",
+  dim: "#44b86a",
   warning: AMBER,
   danger: RED,
   back: "#050807",
@@ -45,8 +45,8 @@ export type MapPen = Pick<
   | "putImageData"
 >;
 
-/** The pictures of the relief at each scale, made once for every map TV. */
-const RELIEFS = new Map<MapScale, ImageData>();
+/** The pictures of the tiles of the relief, by scale, column and row, made once for every map TV. */
+const RELIEFS = new Map<string, ImageData>();
 
 type Painters = { readonly [K in Shape["kind"]]: (pen: MapPen, shape: Extract<Shape, { kind: K }>) => void };
 
@@ -94,14 +94,24 @@ const PAINTERS: Painters = {
     pen.textAlign = align;
     pen.fillText(text, x, y);
   },
-  relief: (pen, { scale, x, y, width, height }) => {
-    let image = RELIEFS.get(scale);
+  relief: (pen, { scale, column, row, x, y, cropX, cropY, width, height }) => {
+    const key = `${scale} ${column} ${row}`;
+    let image = RELIEFS.get(key);
     if (!image) {
-      image = pen.createImageData(width, height);
-      image.data.set(reliefPixels(scale));
-      RELIEFS.set(scale, image);
+      image = pen.createImageData(RELIEF_TILE, RELIEF_TILE);
+      image.data.set(reliefTile(scale, column, row));
+      RELIEFS.set(key, image);
     }
-    pen.putImageData(image, x, y);
+    pen.putImageData(image, x, y, cropX, cropY, width, height);
+  },
+  clip: (pen, { x, y, width, height }) => {
+    pen.save();
+    pen.beginPath();
+    pen.rect(x, y, width, height);
+    pen.clip();
+  },
+  unclip: (pen) => {
+    pen.restore();
   },
   hatch: (pen, { x, y, width, height }) => {
     pen.save();
