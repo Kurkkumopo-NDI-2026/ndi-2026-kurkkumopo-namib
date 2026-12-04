@@ -52,7 +52,7 @@ Tests Vitest à côté de chaque fichier (`*.test.ts`), couverture LCOV analysé
 |---|---|---|
 | [Développez façon TPS](#développez-façon-tps) | ✅ en place | CI, SonarCloud, [`AGENT.md`](AGENT.md) |
 | [GreenSkill](#greenskill) | ✅ en place | [`.claude/skills/greenskill-analyser/`](.claude/skills/greenskill-analyser/), [`green-reports/`](green-reports/) |
-| [IA qu'à demander](#ia-quà-demander) | ✅ en place | [`backend/src/adapters/mcp.ts`](backend/src/adapters/mcp.ts), [`backend/src/domain/tools.ts`](backend/src/domain/tools.ts) |
+| [IA qu'à demander](#ia-quà-demander) | ✅ en place | [docs/mcp.md](docs/mcp.md), [`backend/src/adapters/mcp.ts`](backend/src/adapters/mcp.ts), [`backend/src/domain/tools.ts`](backend/src/domain/tools.ts) |
 | [curl-moi ça](#curl-moi-ça) | 🚧 en cours | [`frontend/src/terminal/`](frontend/src/terminal/) |
 | [Un café, deux sucres, trois erreurs dans les logs](#un-café-deux-sucres-trois-erreurs-dans-les-logs) | 🚧 en cours | [`backend/src/logger.ts`](backend/src/logger.ts), [backend/README.md](backend/README.md#journaux) |
 
@@ -83,7 +83,9 @@ Un skill Claude qui détecte et corrige le code qui surconsomme CPU, mémoire, I
 
 [Page du défi](https://www.nuitdelinfo.com/defis/01a21d6c-59ac-7989-829e-9b1e89e6bf0b) · Cyberg
 
-Un serveur MCP branché sur le jeu : une IA externe (assistant de bureau, éditeur) suit Stéphane depuis le « QG » avec les sept outils de MIRAGE.
+Un serveur MCP branché sur le jeu : une IA externe (assistant de bureau, éditeur) suit Stéphane depuis le « QG » avec les sept outils de MIRAGE, et lui propose des ordres qu'il valide dans le jeu.
+
+**Documentation complète : [docs/mcp.md](docs/mcp.md)** (brancher un client, outils, sécurité, scénario de démonstration, dépannage).
 
 | Outil | Type |
 |---|---|
@@ -97,7 +99,7 @@ Un serveur MCP branché sur le jeu : une IA externe (assistant de bureau, édite
 
 **Brancher un client MCP**
 
-1. Ouvrir le jeu : le Minitel affiche un code d'appairage. Sans le jeu, `npm run fake-game` dans `backend/` lance un faux onglet qui affiche aussi un code.
+1. Ouvrir le jeu et taper `CODE` sur le Minitel (ou ouvrir le menu de pause) : le code d'appairage de l'onglet s'affiche. Sans le jeu, `npm run fake-game` dans `backend/` lance un faux onglet qui affiche aussi un code.
 2. Déclarer le serveur dans le client, par exemple `mcp.json` :
 
    ```json
@@ -105,22 +107,21 @@ Un serveur MCP branché sur le jeu : une IA externe (assistant de bureau, édite
      "mcpServers": {
        "mirage": {
          "type": "http",
-         "url": "http://localhost:8080/api/mcp",
+         "url": "https://kurkkumopo.info/api/mcp",
          "headers": { "Authorization": "Bearer <CODE-D-APPAIRAGE>" }
        }
      }
    }
    ```
 
+   En local : `http://localhost:8080/api/mcp`.
 3. Demander par exemple « Comment va Stéphane ? », « Que gagnerait-il à couper le labo ? » ou « Replie les panneaux ».
 
 Sécurité :
 - Chaque requête doit porter le code d'appairage de l'onglet.
-- Les arguments sont validés par un schéma zod avant d'atteindre le jeu.
+- Les arguments sont validés par un schéma zod strict avant d'atteindre le jeu.
 - Une action n'est qu'une proposition : Stéphane la valide ou la refuse dans le jeu.
-- Les ordres du QG ne partent que pendant une fenêtre satellite.
-
-Contrat complet et limites connues : [backend/README.md](backend/README.md#serveur-mcp).
+- Les appels du QG ne passent que si la liaison satellite tient : antenne allumée, pas de tempête de sable.
 
 ### curl-moi ça
 
