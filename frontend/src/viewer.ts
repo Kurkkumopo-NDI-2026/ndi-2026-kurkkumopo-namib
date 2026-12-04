@@ -14,12 +14,13 @@ import { buildCockpitScene, facingPose, findScreen, fitScreens, mountDevices, se
 import { aimText, bindControl, type ControlSpec } from "./scene/controlLayout";
 import { buildSwitchboard } from "./scene/controls";
 import { createCrtMaterial, DRONE_FEED, TOOL_SCREEN, updateCrt } from "./scene/crt";
-import { flyDrone } from "./scene/drone";
+import { campShot, chaseShot, flyDrone, type News, newsOf, type Shot, spotShot } from "./scene/drone";
+import { createFeedOverlay } from "./scene/feedOverlay";
 import { createGlitchPass, setGlitch } from "./scene/glitch";
 import { buildHolograms, hologramViewport, spinHolograms } from "./scene/hologram";
 import { createLiveMonitor } from "./scene/liveMonitor";
 import { createMinitel } from "./scene/minitel";
-import { animateOutdoor, buildOutdoor, type Models, pickModel } from "./scene/outdoor";
+import { buildOutdoor, type Models, pickModel } from "./scene/outdoor";
 import { LIVE_SCREENS, SCREEN_LABELS, SCREEN_NAMES, type ScreenName, type ToolScreen } from "./scene/screens";
 import {
   type FocusState,
@@ -30,6 +31,7 @@ import {
   SEATED,
   shownTarget,
 } from "./view/focus";
+import { feedCaption, type Subject } from "./view/activity";
 import { applyLook, type Look } from "./view/look";
 
 /** The drone feed fills a 4:3 TV tube. */
@@ -39,6 +41,20 @@ const FEED_HEIGHT = 576;
 const HOME_PITCH = 0.1;
 /** Keys that pick an option of the open crisis on the Alerts screen, by rank. */
 const OPTION_KEYS = ["1", "2", "3"];
+/** What the drone feed can follow, picked on the drone screen by the keys 1 to 5. */
+const SUBJECTS: readonly Subject[] = [null, "mule", "scout", "drone1", "drone2"];
+const SUBJECT_KEYS = SUBJECTS.map((_, index) => String(index + 1));
+const SUBJECT_LABELS = ["CAMP", "MULE", "CH2019", "DRONE 1", "DRONE 2"];
+/** Real seconds the camp view shows what just changed, before it goes back to circling the camp. */
+const NEWS_SECONDS = 8;
+
+/** The keys of the drone screen, the subject followed in brackets. */
+function subjectKeys(followed: Subject): string {
+  return SUBJECTS.map((subject, index) => {
+    const key = `${SUBJECT_KEYS[index]} ${SUBJECT_LABELS[index]}`;
+    return subject === followed ? `[${key}]` : key;
+  }).join("  ");
+}
 
 /** The part of the WebGL renderer the viewer draws with. */
 export interface Renderer {
@@ -93,7 +109,8 @@ export interface Viewer {
   say(sentences: readonly string[]): void;
   /**
    * A key typed on the keyboard, by its `KeyboardEvent.key`. False when the monitor in view has no use for it.
-   * The Minitel takes text; the Alerts screen takes 1 to 3 to pick an option of the oldest open crisis.
+   * The Minitel takes text; the Alerts screen takes 1 to 3 to pick an option of the oldest open crisis; the drone
+   * screen takes 1 to 5 to pick what its feed follows.
    */
   type(key: string): boolean;
 }
@@ -112,6 +129,12 @@ export function createViewer(
   const outdoor = buildOutdoor(models);
   const feed = new WebGLRenderTarget(FEED_WIDTH, FEED_HEIGHT);
   const drone = new PerspectiveCamera(50, FEED_WIDTH / FEED_HEIGHT, 1, 400);
+  outdoor.scene.add(drone);
+  const overlay = createFeedOverlay(drone, makeCanvas());
+  let subject: Subject = null;
+  let shot = campShot(0);
+  /** What last changed in the camp, shown by the camp view until `until`. */
+  let news: { readonly about: News; readonly until: number } | null = null;
 
   const minitel = createMinitel(makeCanvas(), onMessage);
   const monitors = LIVE_SCREENS.map((name) => createLiveMonitor(name, makeCanvas()));
@@ -181,6 +204,29 @@ export function createViewer(
     }
   };
 
+  const follow = (key: string): boolean => {
+    const index = SUBJECT_KEYS.indexOf(key);
+    if (index < 0) {
+      return false;
+    }
+    subject = SUBJECTS[index];
+    return true;
+  };
+
+  /** The machine the feed follows: the one picked, or else the one that just left or came back. */
+  const followed = (seconds: number): Subject => {
+    const recent = news && seconds < news.until ? news.about : null;
+    return subject ?? (recent && "machine" in recent ? recent.machine : null);
+  };
+
+  const wantedShot = (seconds: number): Shot => {
+    const target = followed(seconds);
+    if (target) {
+      return chaseShot(outdoor.poseOf(target));
+    }
+    return news && seconds < news.until && "spot" in news.about ? spotShot(news.about.spot) : campShot(seconds);
+  };
+
   const choose = (key: string): boolean => {
     const crisis = shown?.crises[0];
     const option = OPTION_KEYS.indexOf(key);
@@ -230,6 +276,9 @@ export function createViewer(
       if (focus.to === "Screen_Alerts") {
         return choose(key);
       }
+      if (focus.to === "Screen_Drone") {
+        return follow(key);
+      }
       return focus.to === "Screen_Minitel" && minitel.press(key, now, lastMission);
     },
     resize(newWidth, newHeight) {
@@ -241,16 +290,22 @@ export function createViewer(
       eye.updateProjectionMatrix();
     },
     render(seconds, mission) {
+      const elapsed = Math.max(0, seconds - now);
       now = seconds;
       lastMission = mission;
+      const change = shown && newsOf(shown, mission);
+      if (change) {
+        news = { about: change, until: seconds + NEWS_SECONDS };
+      }
       shown = mission;
       const focused = shownTarget(focus, now);
       placeEye(focused);
       const seated = focused === null && isSettled(focus, now);
       const glitch = glitchAmount(focus, now);
 
-      animateOutdoor(outdoor, seconds);
-      flyDrone(drone, seconds);
+      outdoor.animate(seconds, mission);
+      shot = flyDrone(drone, shot, wantedShot(seconds), elapsed);
+      overlay.show(feedCaption(mission, followed(seconds)), subjectKeys(subject));
       spinHolograms(holograms, seconds);
       minitel.update(seconds);
       for (const monitor of monitors) {

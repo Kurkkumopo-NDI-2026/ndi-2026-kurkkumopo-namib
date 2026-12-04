@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
+import { startMission } from "../game/state";
 import { formatClock, HUD_FIELDS, hudReadouts } from "./hud";
+
+const mission = startMission(1);
 
 describe("formatClock", () => {
   it("pads hours and minutes", () => {
@@ -19,11 +22,11 @@ describe("formatClock", () => {
 
 describe("hudReadouts", () => {
   it("gives a text for every field of the visor", () => {
-    expect(Object.keys(hudReadouts({ day: 1, minute: 300 })).sort()).toEqual([...HUD_FIELDS].sort());
+    expect(Object.keys(hudReadouts(mission)).sort()).toEqual([...HUD_FIELDS].sort());
   });
 
   it("writes values with their units", () => {
-    expect(hudReadouts({ day: 3, minute: 14 * 60 })).toEqual({
+    expect(hudReadouts({ ...mission, day: 3, minute: 14 * 60 })).toMatchObject({
       day: "Jour 3 / 4 · Désert du Namib",
       clock: "14:00",
       air: "47 °C",
@@ -31,5 +34,9 @@ describe("hudReadouts", () => {
       wind: "28 km/h",
       humidity: "8 %",
     });
+  });
+
+  it("captions the robot holograms with what they are doing", () => {
+    expect(hudReadouts(mission)).toMatchObject({ mule: "Au camp", scout: "Ronde", drone: "Cartographie" });
   });
 });

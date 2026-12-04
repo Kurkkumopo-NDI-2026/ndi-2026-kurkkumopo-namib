@@ -1,5 +1,6 @@
 import { type MissionState, RAID_DAYS } from "../game/state";
 import { DAY_MINUTES, weatherOf } from "../game/weather";
+import { machineActivity, shownDrone } from "./activity";
 
 /** Clock time of a minute of the day, as HH:MM. */
 export function formatClock(minutes: number): string {
@@ -9,11 +10,11 @@ export function formatClock(minutes: number): string {
   return `${hh}:${mm}`;
 }
 
-export const HUD_FIELDS = ["day", "clock", "air", "ground", "wind", "humidity"] as const;
+export const HUD_FIELDS = ["day", "clock", "air", "ground", "wind", "humidity", "mule", "scout", "drone"] as const;
 export type HudField = (typeof HUD_FIELDS)[number];
 
-/** Text of each readout of the visor at a moment of the mission. */
-export function hudReadouts(mission: Pick<MissionState, "day" | "minute">): Readonly<Record<HudField, string>> {
+/** Text of each readout of the visor at a moment of the mission, the captions of the robot holograms included. */
+export function hudReadouts(mission: MissionState): Readonly<Record<HudField, string>> {
   const weather = weatherOf(mission);
   return {
     day: `Jour ${mission.day} / ${RAID_DAYS} · Désert du Namib`,
@@ -22,5 +23,8 @@ export function hudReadouts(mission: Pick<MissionState, "day" | "minute">): Read
     ground: `${weather.ground} °C`,
     wind: `${weather.wind} km/h`,
     humidity: `${weather.humidity} %`,
+    mule: machineActivity(mission, "mule").short,
+    scout: machineActivity(mission, "scout").short,
+    drone: machineActivity(mission, shownDrone(mission)).short,
   };
 }

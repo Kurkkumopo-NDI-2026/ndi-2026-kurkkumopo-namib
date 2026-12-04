@@ -8,7 +8,7 @@ export const SUNSET = 19 * 60 + 30;
 /** Wind of a sandstorm, in km/h, well past what the wind turbines bear. */
 export const STORM_WIND = 90;
 /** Share of the sun that gets through the sand of a storm. */
-const STORM_SUNLIGHT = 0.1;
+export const STORM_SUNLIGHT = 0.1;
 
 export interface Weather {
   /** Air temperature, in degrees Celsius. */
