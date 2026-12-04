@@ -19,6 +19,7 @@ const WALKTHROUGH: readonly TutorialSignal[] = [
   { kind: "view", view: null },
   { kind: "order", command: { type: "standby", device: "lab", standby: true } },
   { kind: "order", command: { type: "deploy", machine: "mule", deployed: true } },
+  { kind: "order", command: { type: "steer", thrust: 1, strafe: 0, climb: 0, yaw: 0 } },
   { kind: "view", view: "Screen_Alerts" },
   { kind: "message", text: "etat" },
   { kind: "message", text: "Pourquoi ?" },
@@ -49,9 +50,11 @@ describe("advance", () => {
       [3, { kind: "order", command: { type: "standby", device: "lab", standby: false } }],
       [3, { kind: "order", command: { type: "generator", on: true } }],
       [4, { kind: "view", view: "Screen_Checklist" }],
-      [5, { kind: "view", view: "Screen_Metrics" }],
-      [6, { kind: "order", command: { type: "generator", on: true } }],
-      [7, { kind: "message", text: "ETAT" }],
+      [5, { kind: "order", command: { type: "deploy", machine: "mule", deployed: true } }],
+      [5, { kind: "view", view: "Screen_Drone" }],
+      [6, { kind: "view", view: "Screen_Metrics" }],
+      [7, { kind: "order", command: { type: "generator", on: true } }],
+      [8, { kind: "message", text: "ETAT" }],
     ];
     for (const [step, signal] of ignored) {
       const state = at(step);
@@ -118,15 +121,16 @@ describe("tutorialPanel", () => {
       "todo",
       "todo",
       "todo",
+      "todo",
     ]);
     expect(panel.steps[3].label).toBe("Mettre en veille");
-    expect(panel.heading).toBe("Étape 4 / 8 · Mettre en veille");
+    expect(panel.heading).toBe("Étape 4 / 9 · Mettre en veille");
     expect(panel.action).toContain("LABO");
   });
 
   it("starts on leaving the Minitel", () => {
     expect(tutorialPanel(TUTORIAL_START)).toMatchObject({
-      heading: "Étape 1 / 8 · Quitter le Minitel",
+      heading: "Étape 1 / 9 · Quitter le Minitel",
       action: "Tab ou clic : retour au poste",
     });
   });

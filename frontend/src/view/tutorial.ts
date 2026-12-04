@@ -61,6 +61,12 @@ const STEPS: readonly Step[] = [
     isDone: (signal) => signal.kind === "order" && signal.command.type === "deploy",
   },
   {
+    label: "Piloter le drone",
+    action: "Clic sur la TV Drone, puis bouge la souris ou appuie sur Z",
+    mira: ["LE DRONE CARTOGRAPHIE LA DUNE 7.", "OUVRE LA TV DRONE ET PILOTE :", "SOURIS : CAP, Z : AVANCER."],
+    isDone: (signal) => signal.kind === "order" && signal.command.type === "steer",
+  },
+  {
     label: "Ouvrir les Alertes",
     action: "Clic sur la TV Alertes : une crise s'y règle avec 1, 2 ou 3",
     mira: ["UNE CRISE S'AFFICHE SUR LES ALERTES.", "REPONDS 1, 2 OU 3 AVANT LE COMPTE A 0."],
