@@ -48,8 +48,9 @@ function bare({ source, command, label }: Proposal): Proposal {
 
 /** The first of the waiting proposals ready to show at a time, the earliest first. */
 function nextReady(waiting: readonly Waiting[], now: number): Waiting | null {
-  const ready = waiting.filter(({ from }) => from <= now);
-  return ready.length === 0 ? null : ready.reduce((first, next) => (next.from < first.from ? next : first));
+  return waiting
+    .filter(({ from }) => from <= now)
+    .reduce<Waiting | null>((first, next) => (first === null || next.from < first.from ? next : first), null);
 }
 
 /**
