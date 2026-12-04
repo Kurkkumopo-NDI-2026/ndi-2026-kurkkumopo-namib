@@ -107,6 +107,13 @@ describe("/api/mcp", () => {
     expect(seen.filter((message) => message.type === "request")).toEqual([]);
   });
 
+  it.each(["GET", "DELETE"])("has no stream nor session to %s", async (method) => {
+    const res = await backend(() => ({ ok: true, data: null })).app.request("/api/mcp", { method });
+
+    expect(res.status).toBe(405);
+    expect(res.headers.get("allow")).toBe("POST");
+  });
+
   it.each([
     ["no code", {}],
     ["a code no game is paired to", { authorization: "Bearer ZZZZZZ" }],

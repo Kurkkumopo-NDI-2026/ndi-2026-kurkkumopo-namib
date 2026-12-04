@@ -49,9 +49,11 @@ function pairingCodeOf(c: Context): string {
 /**
  * `/api/mcp`: streamable HTTP, stateless, answers in plain JSON. Each request gets its own
  * server bound to the tab of its pairing code, so nothing is kept between two requests.
+ * Without sessions there is no stream to open nor session to end: GET and DELETE get a 405.
  */
 export function mountMcp(app: Hono, links: LinkRegistry) {
-  app.all("/api/mcp", async (c) => {
+  app.on(["GET", "DELETE"], "/api/mcp", (c) => c.text("Method Not Allowed", 405, { allow: "POST" }));
+  app.post("/api/mcp", async (c) => {
     const link = links.find(pairingCodeOf(c));
     if (!link) {
       return c.json({ jsonrpc: "2.0", error: { code: -32001, message: NOT_PAIRED }, id: null }, 401);
