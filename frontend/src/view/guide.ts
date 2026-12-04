@@ -34,7 +34,7 @@ const percent = (share: number): string => `${Math.floor(share * 100)} %`;
 
 const LAUNCH_HOW = "Au pupitre : clique le levier d'un drone";
 const SHOOT_HOW = "Drone : va à la balise orange, touche P";
-const ROVER_HOW = "Carte à gauche : T, chiffre du site, Entrée";
+const ROVER_HOW = "Minitel : réponds à MIRA par le numéro du site";
 
 /** The rank of the step the map of the canyon stands at, from 0; past the last one once done. */
 function canyonRank(state: MissionState): number {

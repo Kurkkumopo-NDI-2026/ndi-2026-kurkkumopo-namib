@@ -1,5 +1,5 @@
 import { ANALYSIS_MINUTES, CANYON_SITES, cartographyStage } from "../game/cartography";
-import { type ExpeditionPlan, planExpedition } from "../game/expedition";
+import { type ExpeditionPlan, planExpedition, WATER_HAUL } from "../game/expedition";
 import { SITES } from "../game/sites";
 import { isFound } from "../game/territory";
 import { workPace } from "../game/kit";
@@ -46,6 +46,14 @@ export interface Suggestion {
   readonly effect: readonly string[];
   /** The crisis it answers, or `null`. */
   readonly crisis: number | null;
+  /** The orders to pick one of, each on a row of the Minitel, when it has several answers: `command` is the first. */
+  readonly choices?: readonly SuggestedChoice[];
+}
+
+/** One answer to a suggestion that has several: a row to read, and the order it gives. */
+export interface SuggestedChoice {
+  readonly label: string;
+  readonly command: ToolCommand;
 }
 
 /** The mission and the projection of the day as it goes, computed once for all the rules that need it. */
@@ -463,24 +471,30 @@ function analysisSuggestion(context: Context): Suggestion {
   return step("survey-analysis", text, "Rien à faire : garde l'antenne allumée.");
 }
 
-/** True when a trip that leaves now meets the heat the motors bear badly: MIRA would call the mule back from it. */
-function isHot(state: MissionState, plan: ExpeditionPlan): boolean {
-  for (let minute = state.minute; minute <= state.minute + plan.minutes; minute += SCAN_MINUTES) {
-    if (weatherAt(minute).air > HEAT_LIMIT) {
-      return true;
-    }
-  }
-  return false;
-}
+/** Most trips MIRA offers at once: what reads at a glance on the Minitel. */
+const MOST_TRIPS = 3;
 
-/** The trips of the mule to the sites of the canyon known, the shortest first. */
+/** True when the mule would come back from a trip damaged by the heat. */
+const overheats = (plan: ExpeditionPlan): boolean => plan.hazards.some((hazard) => hazard.startsWith("CHALEUR"));
+
+/** The trips of the mule to the sites of the canyon known: the ones it bears first, then the shortest. */
 function canyonPlans(state: MissionState): ExpeditionPlan[] {
   return CANYON_SITES.filter((site) => isFound(state, site))
     .map((site) => planExpedition(state, site))
-    .sort((one, other) => one.minutes - other.minutes);
+    .sort((one, other) => Number(overheats(one)) - Number(overheats(other)) || one.minutes - other.minutes);
 }
 
-/** The map of the canyon is in: the mule drives to the nearest site of it she can reach, out of the heat. */
+/** A trip as a row of the Minitel: where to, how long out and back, what it brings and whether the heat harms it. */
+function tripRow(plan: ExpeditionPlan): string {
+  const site = SITES[plan.site];
+  const water = site.effect === "water" ? `, +${WATER_HAUL} L eau` : "";
+  return `${site.name.split(" ")[0]} : ${Math.round(plan.minutes)} min${water}${overheats(plan) ? ", chaud" : ""}`;
+}
+
+/**
+ * The map of the canyon is in: MIRA asks where to send the mule, among the sites of the canyon it can reach now. A
+ * trip marked hot brings it back damaged.
+ */
 function roverSuggestion(context: Context): Suggestion {
   const { state } = context;
   const later = "Je te dirai quand l'envoyer.";
@@ -488,14 +502,14 @@ function roverSuggestion(context: Context): Suggestion {
     return step("survey-rover-out", "La mule roule vers le canyon avec la carte du QG.", "Rien à faire : elle rentre seule.");
   }
   const plans = canyonPlans(state);
-  const ready = plans.find((plan) => !plan.refusal && !isHot(state, plan));
-  if (ready) {
-    const text = `Le QG a envoyé la carte du canyon : envoie la mule l'explorer, ${SITES[ready.site].name.toLowerCase()}.`;
-    const command: ToolCommand = { type: "expedition", site: ready.site };
-    return order(context, { id: `objective-rover-${ready.site}`, priority: "urgent", text, command });
-  }
-  if (plans.some((plan) => !plan.refusal)) {
-    return step("survey-rover-heat", "Carte du canyon reçue, mais il fait trop chaud pour la mule : elle s'abîmerait.", later);
+  const open = plans.filter((plan) => !plan.refusal).slice(0, MOST_TRIPS);
+  const [first] = open;
+  if (first) {
+    const choices = open.map((plan) => ({ label: tripRow(plan), command: { type: "expedition", site: plan.site } as const }));
+    const warning = open.some(overheats) ? " Chaud : elle rentre abîmée." : "";
+    const text = `Carte du canyon reçue : où envoyer la mule ?${warning}`;
+    const id = `objective-rover-${open.map(({ site }) => site).join("-")}`;
+    return { ...order(context, { id, priority: "urgent", text, command: choices[0].command }), choices };
   }
   const why = plans.at(0)?.refusal?.toLowerCase() ?? "aucun site connu";
   return step("survey-rover-wait", `Carte du canyon reçue, mais la mule ne peut pas partir : ${why}.`, later);

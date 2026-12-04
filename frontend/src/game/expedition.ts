@@ -11,10 +11,11 @@ import type { System } from "./tick";
 import { weatherAt } from "./weather";
 
 /**
- * Metres the mule drives per mission minute on an expedition, on its own along an itinerary: about 2 m per real
- * second, so that the farthest site is a morning out and back.
+ * Metres the mule drives per mission minute on an expedition, on its own along an itinerary: about 9 m per real
+ * second. The near sites of the canyon are less than an hour out and back, short enough to go in the heat of the
+ * day without harm; the far ones take longer than its motors bear above HEAT_LIMIT.
  */
-export const MULE_SPEED = 1.5;
+export const MULE_SPEED = 6;
 /** Battery points the mule must have left on its return, in case. */
 export const BATTERY_RESERVE = 10;
 /** Litres of water the mule brings back from the seep of the canyon, every time. */
