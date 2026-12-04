@@ -1,0 +1,48 @@
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: loki-config
+data:
+  loki.yaml: |
+    # Multi-tenant: every request needs an X-Scope-OrgID header.
+    #   fake = everything (the tenant used while auth was disabled, keeps the history)
+    #   ndi  = logs shown to the Nuit de l'Info judges (isolated Grafana org "NDI")
+    auth_enabled: true
+
+    server:
+      http_listen_port: 3100
+
+    common:
+      path_prefix: /var/loki
+      replication_factor: 1
+      ring:
+        kvstore:
+          store: inmemory
+      storage:
+        filesystem:
+          chunks_directory: /var/loki/chunks
+          rules_directory: /var/loki/rules
+
+    schema_config:
+      configs:
+        - from: 2024-04-01
+          store: tsdb
+          object_store: filesystem
+          schema: v13
+          index:
+            prefix: index_
+            period: 24h
+
+    querier:
+      # Lets the main Grafana datasource read several tenants at once ("fake|ndi")
+      multi_tenant_queries_enabled: true
+
+    limits_config:
+      allow_structured_metadata: true
+      retention_period: 72h
+
+    compactor:
+      working_directory: /var/loki/compactor
+      retention_enabled: true
+      delete_request_store: filesystem

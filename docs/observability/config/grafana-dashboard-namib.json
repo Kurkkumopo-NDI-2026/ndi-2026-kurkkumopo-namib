@@ -1,0 +1,1119 @@
+{
+  "uid": "ndi-namib",
+  "title": "Namib - Nuit de l'Info",
+  "tags": [
+    "ndi",
+    "namib"
+  ],
+  "timezone": "Europe/Paris",
+  "editable": false,
+  "refresh": "30s",
+  "time": {
+    "from": "now-24h",
+    "to": "now"
+  },
+  "schemaVersion": 39,
+  "panels": [
+    {
+      "id": 100,
+      "type": "row",
+      "title": "Error Overview",
+      "collapsed": false,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 0
+      },
+      "panels": []
+    },
+    {
+      "id": 101,
+      "type": "stat",
+      "title": "Errors",
+      "description": "Log lines at level error over the selected time range, all components.",
+      "datasource": {
+        "type": "loki",
+        "uid": "loki-ndi"
+      },
+      "gridPos": {
+        "h": 5,
+        "w": 6,
+        "x": 0,
+        "y": 1
+      },
+      "interval": "10m",
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "loki-ndi"
+          },
+          "expr": "sum(count_over_time({service_name=~\"namib-.+\"} | detected_level=\"error\" [$__interval]))"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "0",
+          "unit": "short",
+          "decimals": 0,
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "red",
+                "value": 1
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "sum"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "background",
+        "graphMode": "area",
+        "textMode": "value",
+        "justifyMode": "center",
+        "wideLayout": true
+      }
+    },
+    {
+      "id": 102,
+      "type": "stat",
+      "title": "Warnings",
+      "description": "Log lines at level warn: client errors (4xx), unknown routes, nginx warnings.",
+      "datasource": {
+        "type": "loki",
+        "uid": "loki-ndi"
+      },
+      "gridPos": {
+        "h": 5,
+        "w": 6,
+        "x": 6,
+        "y": 1
+      },
+      "interval": "10m",
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "loki-ndi"
+          },
+          "expr": "sum(count_over_time({service_name=~\"namib-.+\"} | detected_level=\"warn\" [$__interval]))"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "0",
+          "unit": "short",
+          "decimals": 0,
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 1
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "sum"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "background",
+        "graphMode": "area",
+        "textMode": "value",
+        "justifyMode": "center",
+        "wideLayout": true
+      }
+    },
+    {
+      "id": 103,
+      "type": "stat",
+      "title": "Database errors",
+      "description": "Database that cannot be opened, or failed SQL query (component = db).",
+      "datasource": {
+        "type": "loki",
+        "uid": "loki-ndi"
+      },
+      "gridPos": {
+        "h": 5,
+        "w": 6,
+        "x": 12,
+        "y": 1
+      },
+      "interval": "10m",
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "loki-ndi"
+          },
+          "expr": "sum(count_over_time({service_name=\"namib-backend\"} | component=\"db\" | detected_level=\"error\" [$__interval]))"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "0",
+          "unit": "short",
+          "decimals": 0,
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "red",
+                "value": 1
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "sum"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "background",
+        "graphMode": "area",
+        "textMode": "value",
+        "justifyMode": "center",
+        "wideLayout": true
+      }
+    },
+    {
+      "id": 104,
+      "type": "stat",
+      "title": "API errors (5xx)",
+      "description": "Unhandled exceptions, 5xx answers and failed calls to the MIRA model.",
+      "datasource": {
+        "type": "loki",
+        "uid": "loki-ndi"
+      },
+      "gridPos": {
+        "h": 5,
+        "w": 6,
+        "x": 18,
+        "y": 1
+      },
+      "interval": "10m",
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "loki-ndi"
+          },
+          "expr": "sum(count_over_time({service_name=\"namib-backend\"} | component=~\"api|inference\" | detected_level=\"error\" [$__interval]))"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "0",
+          "unit": "short",
+          "decimals": 0,
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "red",
+                "value": 1
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "sum"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "background",
+        "graphMode": "area",
+        "textMode": "value",
+        "justifyMode": "center",
+        "wideLayout": true
+      }
+    },
+    {
+      "id": 105,
+      "type": "timeseries",
+      "title": "Errors and warnings over time",
+      "datasource": {
+        "type": "loki",
+        "uid": "loki-ndi"
+      },
+      "description": "Per component and level. Use the Level and Component filters at the top.",
+      "gridPos": {
+        "h": 9,
+        "w": 15,
+        "x": 0,
+        "y": 6
+      },
+      "interval": "10m",
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "loki-ndi"
+          },
+          "legendFormat": "{{component}} · {{detected_level}}",
+          "expr": "sum by (component, detected_level) (count_over_time({service_name=~\"namib-.+\"} | detected_level=~\"$level\" | label_format component=`{{ if .component }}{{ .component }}{{ else }}nginx{{ end }}` | component=~\"$component\" [$__interval]))"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0,
+          "min": 0,
+          "custom": {
+            "drawStyle": "bars",
+            "fillOpacity": 85,
+            "barAlignment": 0,
+            "lineWidth": 0,
+            "stacking": {
+              "mode": "normal",
+              "group": "A"
+            }
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": ".*error.*"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "red"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": ".*warn.*"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "orange"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": ".*info.*"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "green"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 106,
+      "type": "bargauge",
+      "title": "Which component fails?",
+      "datasource": {
+        "type": "loki",
+        "uid": "loki-ndi"
+      },
+      "description": "Errors and warnings per component over the selected time range.",
+      "gridPos": {
+        "h": 9,
+        "w": 9,
+        "x": 15,
+        "y": 6
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "loki-ndi"
+          },
+          "queryType": "instant",
+          "legendFormat": "{{component}} · {{detected_level}}",
+          "expr": "sort_desc(sum by (component, detected_level) (count_over_time({service_name=~\"namib-.+\"} | detected_level=~\"$level\" | label_format component=`{{ if .component }}{{ .component }}{{ else }}nginx{{ end }}` | component=~\"$component\" [$__range])))"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0,
+          "min": 0,
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "blue"
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": ".*error.*"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "red"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": ".*warn.*"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "orange"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": ".*info.*"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "green"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "orientation": "horizontal",
+        "displayMode": "gradient",
+        "showUnfilled": true,
+        "valueMode": "color",
+        "namePlacement": "top",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        }
+      }
+    },
+    {
+      "id": 107,
+      "type": "logs",
+      "title": "Error log: time, component, message",
+      "datasource": {
+        "type": "loki",
+        "uid": "loki-ndi"
+      },
+      "description": "Newest first. Click a line to see all its fields: path, status, stack trace, SQL query, error code.",
+      "gridPos": {
+        "h": 14,
+        "w": 24,
+        "x": 0,
+        "y": 15
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "loki-ndi"
+          },
+          "expr": "{service_name=~\"namib-.+\"} | detected_level=~\"$level\" | label_format component=`{{ if .component }}{{ .component }}{{ else }}nginx{{ end }}` | component=~\"$component\" | json | drop __error__, __error_details__ | line_format `[{{ .component }}] {{ if .msg }}{{ .msg }}{{ if .query }}  ·  SQL: {{ .query }}{{ end }}{{ else }}{{ __line__ }}{{ end }}`"
+        }
+      ],
+      "options": {
+        "showTime": true,
+        "showLabels": false,
+        "showCommonLabels": false,
+        "wrapLogMessage": true,
+        "prettifyLogMessage": false,
+        "enableLogDetails": true,
+        "dedupStrategy": "none",
+        "sortOrder": "Descending"
+      }
+    },
+    {
+      "id": 108,
+      "type": "logs",
+      "title": "Failed SQL queries",
+      "datasource": {
+        "type": "loki",
+        "uid": "loki-ndi"
+      },
+      "description": "Errors of the SQLite mission log: query, SQLite code and message.",
+      "gridPos": {
+        "h": 7,
+        "w": 24,
+        "x": 0,
+        "y": 29
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "loki-ndi"
+          },
+          "expr": "{service_name=\"namib-backend\"} | component=\"db\" | json | drop __error__, __error_details__ | line_format `{{ .msg }}{{ if .query }}  ·  SQL: {{ .query }}{{ end }}{{ if .path }}  ·  file: {{ .path }}{{ end }}  ·  {{ .code }} {{ .errcode }} ({{ .errstr }})`"
+        }
+      ],
+      "options": {
+        "showTime": true,
+        "showLabels": false,
+        "wrapLogMessage": true,
+        "enableLogDetails": true,
+        "dedupStrategy": "none",
+        "sortOrder": "Descending"
+      }
+    },
+    {
+      "id": 109,
+      "type": "row",
+      "title": "Traffic",
+      "collapsed": true,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 36
+      },
+      "panels": [
+        {
+          "type": "stat",
+          "title": "Requests",
+          "gridPos": {
+            "h": 4,
+            "w": 6,
+            "x": 0,
+            "y": 72
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "datasource": {
+                "type": "loki",
+                "uid": "loki-ndi"
+              },
+              "expr": "sum(count_over_time({service_name=\"namib-frontend\"} != \"kube-probe\" | pattern `<_> - <_> [<_>] \"<method> <path> <_>\" <status> <bytes> \"<_>\" \"<ua>\" \"<client>\"` | status != \"\" [$__range]))",
+              "legendFormat": "",
+              "queryType": "instant",
+              "instant": true,
+              "range": false
+            }
+          ],
+          "options": {
+            "reduceOptions": {
+              "calcs": [
+                "lastNotNull"
+              ]
+            },
+            "colorMode": "background",
+            "graphMode": "none"
+          },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short",
+              "color": {
+                "mode": "fixed",
+                "fixedColor": "blue"
+              }
+            },
+            "overrides": []
+          },
+          "id": 1,
+          "datasource": {
+            "type": "loki",
+            "uid": "loki-ndi"
+          }
+        },
+        {
+          "type": "stat",
+          "title": "Unique visitors (IP)",
+          "gridPos": {
+            "h": 4,
+            "w": 6,
+            "x": 6,
+            "y": 72
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "datasource": {
+                "type": "loki",
+                "uid": "loki-ndi"
+              },
+              "expr": "count(sum by (client) (count_over_time({service_name=\"namib-frontend\"} != \"kube-probe\" | pattern `<_> - <_> [<_>] \"<method> <path> <_>\" <status> <bytes> \"<_>\" \"<ua>\" \"<client>\"` | status != \"\" [$__range])))",
+              "legendFormat": "",
+              "queryType": "instant",
+              "instant": true,
+              "range": false
+            }
+          ],
+          "options": {
+            "reduceOptions": {
+              "calcs": [
+                "lastNotNull"
+              ]
+            },
+            "colorMode": "background",
+            "graphMode": "none"
+          },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short",
+              "color": {
+                "mode": "fixed",
+                "fixedColor": "purple"
+              }
+            },
+            "overrides": []
+          },
+          "id": 2,
+          "datasource": {
+            "type": "loki",
+            "uid": "loki-ndi"
+          }
+        },
+        {
+          "type": "stat",
+          "title": "HTTP 5xx error rate",
+          "gridPos": {
+            "h": 4,
+            "w": 6,
+            "x": 12,
+            "y": 72
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "datasource": {
+                "type": "loki",
+                "uid": "loki-ndi"
+              },
+              "expr": "sum(count_over_time({service_name=\"namib-frontend\"} != \"kube-probe\" | pattern `<_> - <_> [<_>] \"<method> <path> <_>\" <status> <bytes> \"<_>\" \"<ua>\" \"<client>\"` | status != \"\" | status =~ \"5..\" [$__range])) / sum(count_over_time({service_name=\"namib-frontend\"} != \"kube-probe\" | pattern `<_> - <_> [<_>] \"<method> <path> <_>\" <status> <bytes> \"<_>\" \"<ua>\" \"<client>\"` | status != \"\" [$__range]))",
+              "legendFormat": "",
+              "queryType": "instant",
+              "instant": true,
+              "range": false
+            }
+          ],
+          "options": {
+            "reduceOptions": {
+              "calcs": [
+                "lastNotNull"
+              ]
+            },
+            "colorMode": "background",
+            "graphMode": "none"
+          },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "percentunit",
+              "color": {
+                "mode": "fixed",
+                "fixedColor": "red"
+              }
+            },
+            "overrides": []
+          },
+          "id": 3,
+          "datasource": {
+            "type": "loki",
+            "uid": "loki-ndi"
+          }
+        },
+        {
+          "type": "stat",
+          "title": "Data served",
+          "gridPos": {
+            "h": 4,
+            "w": 6,
+            "x": 18,
+            "y": 72
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "datasource": {
+                "type": "loki",
+                "uid": "loki-ndi"
+              },
+              "expr": "sum(sum_over_time({service_name=\"namib-frontend\"} != \"kube-probe\" | pattern `<_> - <_> [<_>] \"<method> <path> <_>\" <status> <bytes> \"<_>\" \"<ua>\" \"<client>\"` | status != \"\" | unwrap bytes [$__range]))",
+              "legendFormat": "",
+              "queryType": "instant",
+              "instant": true,
+              "range": false
+            }
+          ],
+          "options": {
+            "reduceOptions": {
+              "calcs": [
+                "lastNotNull"
+              ]
+            },
+            "colorMode": "background",
+            "graphMode": "none"
+          },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "bytes",
+              "color": {
+                "mode": "fixed",
+                "fixedColor": "green"
+              }
+            },
+            "overrides": []
+          },
+          "id": 4,
+          "datasource": {
+            "type": "loki",
+            "uid": "loki-ndi"
+          }
+        },
+        {
+          "type": "timeseries",
+          "title": "Requests per HTTP status",
+          "gridPos": {
+            "h": 8,
+            "w": 12,
+            "x": 0,
+            "y": 76
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "datasource": {
+                "type": "loki",
+                "uid": "loki-ndi"
+              },
+              "expr": "sum by (status) (count_over_time({service_name=\"namib-frontend\"} != \"kube-probe\" | pattern `<_> - <_> [<_>] \"<method> <path> <_>\" <status> <bytes> \"<_>\" \"<ua>\" \"<client>\"` | status != \"\" [$__auto]))",
+              "legendFormat": "{{status}}"
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "custom": {
+                "drawStyle": "bars",
+                "fillOpacity": 70,
+                "stacking": {
+                  "mode": "normal"
+                }
+              }
+            },
+            "overrides": []
+          },
+          "id": 5,
+          "datasource": {
+            "type": "loki",
+            "uid": "loki-ndi"
+          }
+        },
+        {
+          "type": "timeseries",
+          "title": "Throughput",
+          "gridPos": {
+            "h": 8,
+            "w": 12,
+            "x": 12,
+            "y": 76
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "datasource": {
+                "type": "loki",
+                "uid": "loki-ndi"
+              },
+              "expr": "sum(sum_over_time({service_name=\"namib-frontend\"} != \"kube-probe\" | pattern `<_> - <_> [<_>] \"<method> <path> <_>\" <status> <bytes> \"<_>\" \"<ua>\" \"<client>\"` | status != \"\" | unwrap bytes [$__auto]))",
+              "legendFormat": "bytes"
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "bytes",
+              "custom": {
+                "fillOpacity": 20
+              }
+            },
+            "overrides": []
+          },
+          "id": 6,
+          "datasource": {
+            "type": "loki",
+            "uid": "loki-ndi"
+          }
+        },
+        {
+          "type": "bargauge",
+          "title": "3D models loaded",
+          "gridPos": {
+            "h": 9,
+            "w": 12,
+            "x": 0,
+            "y": 84
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "datasource": {
+                "type": "loki",
+                "uid": "loki-ndi"
+              },
+              "expr": "topk(15, sum by (path) (count_over_time({service_name=\"namib-frontend\"} != \"kube-probe\" | pattern `<_> - <_> [<_>] \"<method> <path> <_>\" <status> <bytes> \"<_>\" \"<ua>\" \"<client>\"` | status != \"\" | path =~ \"/models/.*\" [$__range])))",
+              "legendFormat": "{{path}}",
+              "queryType": "instant",
+              "instant": true,
+              "range": false
+            }
+          ],
+          "options": {
+            "orientation": "horizontal",
+            "displayMode": "gradient",
+            "reduceOptions": {
+              "calcs": [
+                "lastNotNull"
+              ]
+            }
+          },
+          "fieldConfig": {
+            "defaults": {},
+            "overrides": []
+          },
+          "id": 7,
+          "datasource": {
+            "type": "loki",
+            "uid": "loki-ndi"
+          }
+        },
+        {
+          "type": "bargauge",
+          "title": "Most requested pages and files",
+          "gridPos": {
+            "h": 9,
+            "w": 12,
+            "x": 12,
+            "y": 84
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "datasource": {
+                "type": "loki",
+                "uid": "loki-ndi"
+              },
+              "expr": "topk(15, sum by (path) (count_over_time({service_name=\"namib-frontend\"} != \"kube-probe\" | pattern `<_> - <_> [<_>] \"<method> <path> <_>\" <status> <bytes> \"<_>\" \"<ua>\" \"<client>\"` | status != \"\" | path !~ \"/models/.*\" [$__range])))",
+              "legendFormat": "{{path}}",
+              "queryType": "instant",
+              "instant": true,
+              "range": false
+            }
+          ],
+          "options": {
+            "orientation": "horizontal",
+            "displayMode": "gradient",
+            "reduceOptions": {
+              "calcs": [
+                "lastNotNull"
+              ]
+            }
+          },
+          "fieldConfig": {
+            "defaults": {},
+            "overrides": []
+          },
+          "id": 8,
+          "datasource": {
+            "type": "loki",
+            "uid": "loki-ndi"
+          }
+        },
+        {
+          "type": "timeseries",
+          "title": "Log volume per container",
+          "gridPos": {
+            "h": 6,
+            "w": 24,
+            "x": 0,
+            "y": 93
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "datasource": {
+                "type": "loki",
+                "uid": "loki-ndi"
+              },
+              "expr": "sum by (service_name) (count_over_time({service_name=~\"namib-.+\"} [$__auto]))",
+              "legendFormat": "{{service_name}}"
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "custom": {
+                "drawStyle": "bars",
+                "fillOpacity": 60
+              }
+            },
+            "overrides": []
+          },
+          "id": 9,
+          "datasource": {
+            "type": "loki",
+            "uid": "loki-ndi"
+          }
+        },
+        {
+          "type": "logs",
+          "title": "Backend logs",
+          "gridPos": {
+            "h": 10,
+            "w": 24,
+            "x": 0,
+            "y": 99
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "datasource": {
+                "type": "loki",
+                "uid": "loki-ndi"
+              },
+              "expr": "{service_name=\"namib-backend\"}",
+              "legendFormat": ""
+            }
+          ],
+          "options": {
+            "showTime": true,
+            "wrapLogMessage": true,
+            "sortOrder": "Descending",
+            "enableLogDetails": true
+          },
+          "id": 10,
+          "datasource": {
+            "type": "loki",
+            "uid": "loki-ndi"
+          }
+        },
+        {
+          "type": "logs",
+          "title": "Frontend logs (nginx, without Kubernetes probes)",
+          "gridPos": {
+            "h": 12,
+            "w": 24,
+            "x": 0,
+            "y": 109
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "datasource": {
+                "type": "loki",
+                "uid": "loki-ndi"
+              },
+              "expr": "{service_name=\"namib-frontend\"} != \"kube-probe\"",
+              "legendFormat": ""
+            }
+          ],
+          "options": {
+            "showTime": true,
+            "wrapLogMessage": true,
+            "sortOrder": "Descending",
+            "enableLogDetails": true
+          },
+          "id": 11,
+          "datasource": {
+            "type": "loki",
+            "uid": "loki-ndi"
+          }
+        }
+      ]
+    }
+  ],
+  "description": "Namib errors on every layer (API, database, MIRA model, web server), searchable over the last 3 days.",
+  "templating": {
+    "list": [
+      {
+        "name": "level",
+        "label": "Level",
+        "type": "custom",
+        "query": "error,warn,info",
+        "multi": true,
+        "includeAll": false,
+        "current": {
+          "text": [
+            "error",
+            "warn"
+          ],
+          "value": [
+            "error",
+            "warn"
+          ]
+        },
+        "options": [
+          {
+            "text": "error",
+            "value": "error",
+            "selected": true
+          },
+          {
+            "text": "warn",
+            "value": "warn",
+            "selected": true
+          },
+          {
+            "text": "info",
+            "value": "info",
+            "selected": false
+          }
+        ]
+      },
+      {
+        "name": "component",
+        "label": "Component",
+        "type": "custom",
+        "query": "api,db,inference,frontend,server,nginx",
+        "multi": true,
+        "includeAll": true,
+        "allValue": ".+",
+        "current": {
+          "text": [
+            "All"
+          ],
+          "value": [
+            "$__all"
+          ]
+        },
+        "options": [
+          {
+            "text": "All",
+            "value": "$__all",
+            "selected": true
+          },
+          {
+            "text": "api",
+            "value": "api",
+            "selected": false
+          },
+          {
+            "text": "db",
+            "value": "db",
+            "selected": false
+          },
+          {
+            "text": "inference",
+            "value": "inference",
+            "selected": false
+          },
+          {
+            "text": "frontend",
+            "value": "frontend",
+            "selected": false
+          },
+          {
+            "text": "server",
+            "value": "server",
+            "selected": false
+          },
+          {
+            "text": "nginx",
+            "value": "nginx",
+            "selected": false
+          }
+        ]
+      }
+    ]
+  }
+}

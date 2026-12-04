@@ -1,0 +1,110 @@
+---
+# Collects the stdout logs of the Namib pods (Nuit de l'Info, namespace kurkkumopo) from the
+# node log files and writes them to the Loki tenant "ndi", the only tenant the judges' Grafana
+# org can read. Runs on every node; reads /var/log/pods read-only.
+apiVersion: opentelemetry.io/v1beta1
+kind: OpenTelemetryCollector
+metadata:
+  name: namib-logs
+spec:
+  mode: daemonset
+  image: otel/opentelemetry-collector-contrib:0.123.0
+  resources:
+    requests:
+      cpu: 10m
+      memory: 48Mi
+    limits:
+      memory: 192Mi
+  # Pod log files are owned by root
+  securityContext:
+    runAsUser: 0
+    runAsGroup: 0
+    readOnlyRootFilesystem: true
+    allowPrivilegeEscalation: false
+    capabilities:
+      drop: ["ALL"]
+      add: ["DAC_READ_SEARCH"]
+  volumes:
+    - name: varlogpods
+      hostPath:
+        path: /var/log/pods
+  volumeMounts:
+    - name: varlogpods
+      mountPath: /var/log/pods
+      readOnly: true
+  config:
+    receivers:
+      filelog:
+        include:
+          - /var/log/pods/kurkkumopo_namib-*/*/*.log
+        start_at: end
+        include_file_path: true
+        operators:
+          # Parses the CRI format and sets k8s.namespace.name, k8s.pod.name,
+          # k8s.container.name from the file path
+          - type: container
+            id: container-parser
+
+    processors:
+      memory_limiter:
+        check_interval: 5s
+        limit_percentage: 80
+        spike_limit_percentage: 25
+      # Drops the Kubernetes probes (nginx access lines with the kube-probe user agent)
+      filter/probes:
+        error_mode: ignore
+        logs:
+          log_record:
+            - IsMatch(body, "kube-probe/")
+      transform:
+        error_mode: ignore
+        log_statements:
+          - context: resource
+            statements:
+              # service_name in Loki: namib-backend / namib-frontend
+              - set(attributes["service.name"], Concat(["namib", attributes["k8s.container.name"]], "-"))
+          # Log level (detected_level in Loki), from the most generic rule to the most specific
+          - context: log
+            statements:
+              # Default: stdout = info, stderr = error
+              - set(severity_text, "INFO")
+              - set(severity_number, SEVERITY_NUMBER_INFO)
+              - set(severity_text, "ERROR") where attributes["log.iostream"] == "stderr"
+              - set(severity_number, SEVERITY_NUMBER_ERROR) where attributes["log.iostream"] == "stderr"
+              # nginx error log lines: [notice] / [warn] / [error] ...
+              - set(severity_text, "INFO") where IsMatch(body, "\\[(notice|info|debug)\\]")
+              - set(severity_number, SEVERITY_NUMBER_INFO) where IsMatch(body, "\\[(notice|info|debug)\\]")
+              - set(severity_text, "WARN") where IsMatch(body, "\\[warn\\]")
+              - set(severity_number, SEVERITY_NUMBER_WARN) where IsMatch(body, "\\[warn\\]")
+              # A missing file is a 404 (already logged as warn by the access line), not a server error
+              - set(severity_text, "WARN") where IsMatch(body, "\\[error\\].*No such file or directory")
+              - set(severity_number, SEVERITY_NUMBER_WARN) where IsMatch(body, "\\[error\\].*No such file or directory")
+              # nginx access lines: 4xx = warn, 5xx = error
+              - set(severity_text, "WARN") where IsMatch(body, "\" 4\\d\\d ")
+              - set(severity_number, SEVERITY_NUMBER_WARN) where IsMatch(body, "\" 4\\d\\d ")
+              - set(severity_text, "ERROR") where IsMatch(body, "\" 5\\d\\d ")
+              - set(severity_number, SEVERITY_NUMBER_ERROR) where IsMatch(body, "\" 5\\d\\d ")
+              # JSON lines (structured app logs): use their "level" field
+              - merge_maps(cache, ParseJSON(body), "upsert") where IsMatch(body, "^\\s*\\{")
+              - set(severity_text, ToUpperCase(cache["level"])) where cache["level"] != nil
+              # "component" of a JSON line becomes a filterable attribute (component concerned)
+              - set(attributes["component"], cache["component"]) where cache["component"] != nil
+              - set(severity_number, SEVERITY_NUMBER_ERROR) where IsMatch(severity_text, "^(ERROR|FATAL)$")
+              - set(severity_number, SEVERITY_NUMBER_WARN) where IsMatch(severity_text, "^WARN(ING)?$")
+              - set(severity_number, SEVERITY_NUMBER_DEBUG) where severity_text == "DEBUG"
+      batch:
+        timeout: 5s
+        send_batch_size: 1024
+
+    exporters:
+      otlphttp/loki-ndi:
+        endpoint: http://loki.monitoring.svc.cluster.local:3100/otlp
+        headers:
+          X-Scope-OrgID: ndi
+
+    service:
+      pipelines:
+        logs:
+          receivers: [filelog]
+          processors: [memory_limiter, filter/probes, transform, batch]
+          exporters: [otlphttp/loki-ndi]
