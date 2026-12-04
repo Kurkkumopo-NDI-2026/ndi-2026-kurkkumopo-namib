@@ -491,7 +491,7 @@ describe("following a machine on the drone screen", () => {
     const pen = { fillRect: () => undefined, fillText: (text: string) => texts.push(text) };
     const canvas = () => ({ getContext: () => pen }) as unknown as HTMLCanvasElement;
     const fake = fakeRenderer();
-    const viewer = createViewer(wall(), fake.renderer, canvas, () => undefined);
+    const viewer = createViewer(wall(), fake.renderer, canvas, () => undefined, () => undefined);
     viewer.resize(1600, 900);
     viewer.render(0, mission);
     viewer.click(0, 0);
