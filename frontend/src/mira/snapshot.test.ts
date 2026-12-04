@@ -28,7 +28,7 @@ describe("missionSnapshot", () => {
       ],
       droneReturnBattery: 20,
       crises: [],
-      objective: "Cartographier la dune 7 au drone",
+      objective: "Cartographier le canyon",
       projection: projectionSummary(project(DAWN)),
     });
   });

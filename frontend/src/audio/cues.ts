@@ -132,7 +132,7 @@ const machineRule: Rule = (before, after) =>
   });
 
 const mapRule: Rule = (before, after) =>
-  when(after.mission.survey.mapped.length > before.mission.survey.mapped.length, "mapBlip");
+  when(after.mission.survey.shots.length > before.mission.survey.shots.length, "mapBlip");
 
 const objectiveRule: Rule = (before, after) =>
   when(

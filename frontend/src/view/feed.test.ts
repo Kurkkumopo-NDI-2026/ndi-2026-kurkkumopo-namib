@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { type Machine, type MachineId, type MissionState, startMission } from "../game/state";
-import { DUNE_CELLS, flySurvey } from "../game/survey";
+import { CANYON_VIEWS, flySurvey, nextView } from "../game/survey";
 import { ZONES } from "../game/zones";
 import { applyCommand } from "../game/commands";
 import type { Autopilot } from "../game/state";
-import { ALTITUDE, MAPPING_CEILING } from "../game/survey";
+import { MAPPING_CEILING } from "../game/survey";
 import {
   BATTERY_WARNING,
   cameraOfKey,
@@ -23,6 +23,15 @@ import {
 const start = startMission(1);
 /** Drone 1 out on its survey, as on the first morning. */
 const flying = flySurvey(start, 0.01);
+
+/** The survey drone moved over a view of the canyon, at the cruise height, with the photos taken so far. */
+function overView(rank: number, shots: readonly number[] = []): MissionState {
+  const { x, z } = CANYON_VIEWS[rank];
+  return { ...flying, survey: { ...flying.survey, x, z, shots } };
+}
+
+/** Every view of the canyon photographed. */
+const ALL_SHOTS = CANYON_VIEWS.map((_, index) => index);
 
 function withMachine(id: MachineId, change: Partial<Machine>, mission: MissionState = start): MissionState {
   return { ...mission, machines: { ...mission.machines, [id]: { ...mission.machines[id], ...change } } };
@@ -93,9 +102,9 @@ describe("feedTitle", () => {
   });
 
   it("tells the survey from the camera of the survey drone", () => {
-    expect(feedTitle(flying, "drone1", "", true)).toBe("CAMERA DRONE 1 · EN VOL VERS LA DUNE 7");
-    const over = { ...flying, survey: { ...flying.survey, x: ZONES.dune7.x, z: ZONES.dune7.z, mapped: [0, 1] } };
-    expect(feedTitle(over, "drone1", "", true)).toBe(`CAMERA DRONE 1 · CARTOGRAPHIE 2 / ${DUNE_CELLS.length}`);
+    expect(feedTitle(flying, "drone1", "", true)).toBe("CAMERA DRONE 1 · PHOTOS DU CANYON 0 / 3");
+    expect(feedTitle(overView(0), "drone1", "", true)).toBe("CAMERA DRONE 1 · VUE DANS LE CADRE");
+    expect(feedTitle(overView(0, ALL_SHOTS), "drone1", "", true)).toBe("CAMERA DRONE 1 · CANYON PHOTOGRAPHIE");
     const mira = { ...flying, survey: { ...flying.survey, autopilot: { mode: "mira" as const } } };
     expect(feedTitle(mira, "drone1", "", true)).toBe("CAMERA DRONE 1 · MIRA AUX COMMANDES");
   });
@@ -116,7 +125,7 @@ describe("feedKeys", () => {
     expect(feedKeys("mast", "JOUR", false)).toEqual(["[1 MAT]  2 DRONE 1  3 DRONE 2 · V JOUR"]);
     expect(feedKeys("drone1", "INFRAROUGE", true)).toEqual([
       "1 MAT  [2 DRONE 1]  3 DRONE 2 · V INFRAROUGE",
-      "G ALLER · F SUIVRE · C CARTO · X STOP · ESPACE/MAJ : HAUT/BAS",
+      "P PHOTO · C AUTO · G ALLER · F SUIVRE · X STOP · ESPACE/MAJ : HAUT/BAS",
     ]);
   });
 
@@ -129,10 +138,10 @@ describe("feedStatus", () => {
   const engaged = (autopilot: Autopilot): MissionState => applyCommand(flying, { type: "autopilot", autopilot });
 
   it("says who flies the survey drone, and what for", () => {
-    expect(feedStatus(flying, "drone1", true)).toBe("TU PILOTES · SOURIS : CAP · ZQSD : AVANCER");
-    const mira = { ...flying, survey: { ...flying.survey, autopilot: { mode: "mira" as const }, mapped: [1, 2] } };
-    expect(feedStatus(mira, "drone1", true)).toBe(`MIRA PILOTE · CARTOGRAPHIE 2 / ${DUNE_CELLS.length}`);
-    expect(feedStatus(engaged({ mode: "map" }), "drone1", true)).toBe(`AUTOPILOTE · CARTOGRAPHIE 0 / ${DUNE_CELLS.length}`);
+    expect(feedStatus(flying, "drone1", true)).toBe("TU PILOTES · SOURIS : CAP · ZQSD : AVANCER · P : PHOTO");
+    const mira = { ...flying, survey: { ...flying.survey, autopilot: { mode: "mira" as const }, shots: [1, 2] } };
+    expect(feedStatus(mira, "drone1", true)).toBe("MIRA PILOTE · PHOTOS 2 / 3");
+    expect(feedStatus(engaged({ mode: "map" }), "drone1", true)).toBe("AUTOPILOTE · PHOTOS 0 / 3");
     const distance = Math.round(Math.hypot(ZONES.dune7.x - flying.survey.x, ZONES.dune7.z - flying.survey.z));
     expect(feedStatus(engaged({ mode: "goto", zone: "dune7" }), "drone1", true)).toBe(
       `AUTOPILOTE · CAP SUR DUNE 7 · ${distance} M`,
@@ -143,7 +152,7 @@ describe("feedStatus", () => {
   it("says why the other drone does what it does", () => {
     expect(feedStatus(start, "drone2", false)).toBe("AU SOL · LANCE LE DRONE AU PUPITRE");
     expect(feedStatus(withMachine("drone2", { deployed: true }), "drone2", true)).toBe(
-      "VOL PROGRAMME · L'AUTRE DRONE CARTOGRAPHIE",
+      "VOL PROGRAMME · L'AUTRE DRONE PHOTOGRAPHIE",
     );
     expect(feedStatus(withMachine("drone2", { battery: 19 }), "drone2", true)).toBe("RETOUR AU CAMP · BATTERIE FAIBLE");
     expect(feedStatus(start, "drone2", true)).toBe("RETOUR AU CAMP · RAPPELE AU PUPITRE");
@@ -159,18 +168,22 @@ describe("feedStatus", () => {
 
 describe("feedNotes", () => {
   it("warns of a low battery before the drone flies home", () => {
-    expect(feedNotes(flying, "drone1")).toEqual([]);
-    const low = withMachine("drone1", { battery: BATTERY_WARNING - 6.6 }, flying);
+    const done = overView(0, ALL_SHOTS);
+    expect(feedNotes(done, "drone1")).toEqual([]);
+    const low = withMachine("drone1", { battery: BATTERY_WARNING - 6.6 }, done);
     expect(feedNotes(low, "drone1")).toEqual(["BATTERIE 28 % · RETOUR A 20 %"]);
   });
 
-  it("warns of a height too great to map, and tells what to do over Dune 7", () => {
-    const high = { ...flying, survey: { ...flying.survey, altitude: MAPPING_CEILING + 1 } };
-    expect(feedNotes(high, "drone1")).toEqual(["TROP HAUT POUR CARTOGRAPHIER · MAX 25 M"]);
-    const over = { ...flying, survey: { ...flying.survey, x: ZONES.dune7.x, z: ZONES.dune7.z, altitude: ALTITUDE.cruise } };
-    expect(feedNotes(over, "drone1")).toEqual([`ZONE DUNE 7 · ${DUNE_CELLS.length} CASES A COUVRIR · RADAR`]);
-    const done = { ...over, survey: { ...over.survey, mapped: DUNE_CELLS.map((_, index) => index) } };
-    expect(feedNotes(done, "drone1")).toEqual([]);
+  it("tells how far the next view of the canyon is, until it is in the frame and the photo can be taken", () => {
+    const view = nextView(flying)!;
+    const distance = Math.round(Math.hypot(view.x - flying.survey.x, view.z - flying.survey.z));
+    expect(feedNotes(flying, "drone1")).toEqual([`PROCHAINE PHOTO : BELVEDERE · ${distance} M`]);
+    expect(feedNotes(overView(1, [0]), "drone1")).toEqual(["SOURCE DANS LE CADRE · P : PHOTO"]);
+  });
+
+  it("warns of a height too great for the photo", () => {
+    const high = { ...overView(0), survey: { ...overView(0).survey, altitude: MAPPING_CEILING + 1 } };
+    expect(feedNotes(high, "drone1")).toEqual(["TROP HAUT POUR LA PHOTO · MAX 25 M"]);
   });
 
   it("warns of nothing on the other cameras", () => {

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { openCrisis } from "../game/decisions";
 import { type MachineId, type MissionState, startMission } from "../game/state";
-import { CELL_SIZE, DUNE_CELLS } from "../game/survey";
+import { CANYON_VIEWS } from "../game/survey";
 import { ZONES } from "../game/zones";
 import { VIPER } from "../scene/outdoor";
 import { type Fix, type Fixes, trackFixes } from "./mapFixes";
@@ -97,13 +97,15 @@ describe("mapShapes", () => {
     expect(textShape(shapes, "HELISURFACE").y).toBeGreaterThan(toMap(ZONES.helisurface.x, ZONES.helisurface.z)[1]);
   });
 
-  it("shows the cells of Dune 7, mapped ones filled, and counts them", () => {
-    const mapped = { ...mission, survey: { ...mission.survey, mapped: [0, 1, 2] } };
-    const shapes = mapShapes(mapped, fixes);
-    const cells = shapes.filter((shape) => shape.kind === "rect" && shape.width === CELL_SIZE * 4 - 2);
-    expect(cells).toHaveLength(DUNE_CELLS.length);
-    expect(cells.filter((cell) => cell.kind === "rect" && cell.fill)).toHaveLength(3);
-    expect(texts(shapes)).toContain("DUNE 7  3 / 32");
+  it("marks the views of the canyon left to photograph, with their names, until their photo is taken", () => {
+    const shot = { ...mission, survey: { ...mission.survey, shots: [0] } };
+    const shapes = mapShapes(shot, fixes);
+    const [x, y] = toMap(CANYON_VIEWS[1].x, CANYON_VIEWS[1].z);
+    expect(shapes).toContainEqual({ kind: "rect", x: x - 6, y: y - 6, width: 12, height: 12, tone: "ink", fill: false });
+    expect(textShape(shapes, "PHOTO SOURCE")).toMatchObject({ x: x + 12, y, tone: "ink" });
+    expect(texts(shapes)).toContain("PHOTO EMBOUCHURE");
+    expect(texts(shapes)).not.toContain("PHOTO BELVEDERE");
+    expect(texts(shapes)).toContain("DUNE 7");
   });
 
   it("draws the equipment of the camp where it stands, and none of the rocks", () => {
@@ -173,7 +175,7 @@ describe("mapShapes", () => {
 
   it("explains every symbol in the legend", () => {
     const names = texts(mapShapes(mission, fixes));
-    for (const name of ["LEGENDE", "EN DIRECT", "DERNIERE POSITION", "EN PANNE", "CASE CARTOGRAPHIEE", "TENTE LABO", "HELIPAD"]) {
+    for (const name of ["LEGENDE", "EN DIRECT", "DERNIERE POSITION", "EN PANNE", "PHOTO A PRENDRE", "TENTE LABO", "HELIPAD"]) {
       expect(names).toContain(name);
     }
     expect(names).toContain("20 M");

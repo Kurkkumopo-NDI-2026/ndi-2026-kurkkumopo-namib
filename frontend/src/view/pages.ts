@@ -18,7 +18,6 @@ import {
   RAID_DAYS,
   type VigilanceLevel,
 } from "../game/state";
-import { surveyActivity, surveyDrone } from "../game/survey";
 import { explorationLabel, recentDiscovery } from "../game/territory";
 import { HEAT_STROKE, isCooled } from "../game/survival";
 import { VIGILANCE_LABELS, vigilanceLevel, vigilanceScore } from "../game/vigilance";
@@ -26,6 +25,7 @@ import { optionCosts } from "../mira/projectionText";
 import { recommendedOption } from "../mira/suggestions";
 import { AMBER, BLUE, GREEN } from "../scene/palette";
 import type { LiveScreen, ScreenLine, ScreenPage, Tone } from "../scene/screens";
+import { objectiveGuide } from "./guide";
 import { formatClock } from "./hud";
 
 /** Characters across a tube, and lines between its title bar and its keys. */
@@ -136,8 +136,13 @@ function todayLines(state: MissionState, objective: Objective): ScreenLine[] {
   }
   const progress = `Objectif du jour  ${Math.floor(objective.progress * 100)} %  ${bar(objective.progress, 14)}`;
   if (objective.id === "survey") {
-    const tone = surveyDrone(state) ? null : "warning";
-    return [progress, "Il faut : piloter un drone sur la dune 7", toned(surveyActivity(state), tone)];
+    const guide = objectiveGuide(state);
+    const now = guide.steps.flatMap((step, rank) =>
+      step.state === "now"
+        ? [`Étape ${rank + 1} / ${guide.steps.length} : ${step.label}`, ...wrap(step.how, PAGE_COLUMNS, 2)]
+        : [],
+    );
+    return [progress, ...now];
   }
   const work = WORK[objective.id];
   if (!work) {

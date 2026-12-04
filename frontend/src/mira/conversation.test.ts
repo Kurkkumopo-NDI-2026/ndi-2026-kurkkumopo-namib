@@ -4,6 +4,7 @@ import {
   COLUMNS,
   type Conversation,
   handOver,
+  HISTORY_LINE,
   isMinitelKey,
   isOpenQuestion,
   pressKey,
@@ -46,9 +47,10 @@ describe("wrap", () => {
 });
 
 describe("isMinitelKey", () => {
-  it("takes characters, Backspace and Enter only", () => {
-    expect(["a", " ", "é", "Backspace", "Enter"].every(isMinitelKey)).toBe(true);
-    expect(["Tab", "Escape", "Shift", "ArrowUp"].some(isMinitelKey)).toBe(false);
+  it("takes characters, Backspace, Enter and the keys that scroll only", () => {
+    const keys = ["a", " ", "é", "Backspace", "Enter", "ArrowUp", "ArrowDown", "PageUp", "PageDown"];
+    expect(keys.every(isMinitelKey)).toBe(true);
+    expect(["Tab", "Escape", "Shift", "ArrowLeft", "ArrowRight"].some(isMinitelKey)).toBe(false);
   });
 });
 
@@ -92,7 +94,7 @@ describe("a conversation", () => {
     expect(screenLines(state, LATER)).toEqual(["> MENU", "", "> _"]);
     const done = screenLines(state, LATER + 10);
     expect(done[0]).toBe("> MENU");
-    expect(done[1]).toBe("MIRA> BONJOUR STEPHANE. DEMANDE-MOI :");
+    expect(done[1]).toBe("MIRA> TAPE UN MOT, PUIS ENTREE :");
     expect(done.every((line) => line.length <= COLUMNS)).toBe(true);
   });
 
@@ -106,7 +108,7 @@ describe("a conversation", () => {
   it("remembers the last advice, to explain it", () => {
     const state = sendText(sendText(startConversation([]), "alertes"), "pourquoi", LATER + 10);
     expect(state.topic).toBe("alerts");
-    expect(screenLines(state, LATER + 20).join(" ")).toContain("IL NE CARTOGRAPHIE QUE CE QU'IL");
+    expect(screenLines(state, LATER + 20).join(" ")).toContain("ECRAN DRONE : SUIS LE REPERE PHOTO,");
   });
 
   it("scrolls, keeping the last lines above the prompt", () => {
@@ -118,6 +120,61 @@ describe("a conversation", () => {
     expect(lines).toHaveLength(ROWS + 1);
     expect(lines.at(-3)).toBe("MIRA> CARTE : ECRAN A GAUCHE DU BUREAU.");
     expect(lines.at(-2)).toBe("MIRA> CONSEIL : TOUT TOURNE, RIEN A FAIRE.");
+  });
+});
+
+describe("reading back", () => {
+  /** Twenty-five lines, all typed out by LATER: fifteen more than the tube shows. */
+  const history = Array.from({ length: 25 }, (_, rank) => `LIGNE ${rank}`);
+  const lines = (from: number, to: number): string[] => history.slice(from, to);
+
+  function press(state: Conversation, ...keys: string[]): Conversation {
+    return keys.reduce((pressed, key) => pressKey(pressed, key, LATER, MORNING), state);
+  }
+
+  it("scrolls back a line with the arrow up, and shows how to return in place of the prompt", () => {
+    const state = press(startConversation(history), "ArrowUp");
+    expect(state.scroll).toBe(1);
+    expect(screenLines(state, LATER)).toEqual([...lines(14, 24), HISTORY_LINE]);
+  });
+
+  it("scrolls a screen at a time with the pages, no further back than the first line", () => {
+    const back = press(startConversation(history), "PageUp");
+    expect(back.scroll).toBe(ROWS - 1);
+    const first = press(back, "PageUp");
+    expect(first.scroll).toBe(15);
+    expect(screenLines(first, LATER)).toEqual([...lines(0, 10), HISTORY_LINE]);
+    expect(press(first, "ArrowUp").scroll).toBe(15);
+  });
+
+  it("comes back down to the prompt, no further than the last line", () => {
+    const back = press(startConversation(history), "PageUp", "PageUp");
+    expect(press(back, "ArrowDown").scroll).toBe(14);
+    expect(press(back, "PageDown").scroll).toBe(15 - (ROWS - 1));
+    const down = press(back, "PageDown", "PageDown");
+    expect(down.scroll).toBe(0);
+    expect(screenLines(down, LATER)).toEqual([...lines(15, 25), "> _"]);
+    expect(press(down, "ArrowDown", "PageDown").scroll).toBe(0);
+  });
+
+  it("has nothing to scroll while the conversation fits the tube", () => {
+    expect(press(startConversation(["LIAISON QG ... OK"]), "ArrowUp", "PageUp").scroll).toBe(0);
+  });
+
+  it("returns to the prompt as soon as the explorer types, deletes, sends or hands over", () => {
+    const back = press(startConversation(history), "PageUp");
+    expect(typeText(back, "a").scroll).toBe(0);
+    expect(press(back, "Backspace").scroll).toBe(0);
+    expect(sendText(back, "menu").scroll).toBe(0);
+    expect(handOver(typeText(back, "que faire"), LATER).scroll).toBe(0);
+  });
+
+  it("keeps what is read back under the eyes while MIRA writes below", () => {
+    const back = press(startConversation(history), "ArrowUp");
+    const spoken = speak(back, ["JE SUIS MIRA.", "TU ES SEUL AU CAMP."], LATER);
+    expect(spoken.scroll).toBe(3);
+    expect(screenLines(spoken, LATER + 10)).toEqual(screenLines(back, LATER));
+    expect(speak(startConversation(history), ["JE SUIS MIRA."], LATER).scroll).toBe(0);
   });
 });
 

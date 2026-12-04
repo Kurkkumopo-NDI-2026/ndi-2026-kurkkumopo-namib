@@ -99,15 +99,19 @@ describe("advance", () => {
     expect(state.step).toBe(2);
     const progress = advance(state, WALKTHROUGH[2][0], SAVED);
     expect(progress.tutorial.step).toBe(6);
-    expect(progress.lines).toEqual(expect.arrayContaining(["ECRAN ALERTES DEJA VU.", "TU AS DEJA PILOTE LE DRONE."]));
-    expect(progress.lines).toContain("CARTE DEJA VUE.");
+    expect(progress.lines).toEqual(expect.arrayContaining(["TU AS DEJA VU L'ECRAN ALERTES.", "TU AS DEJA PILOTE LE DRONE."]));
+    expect(progress.lines).toContain("TU AS DEJA VU LA CARTE.");
     expect(progress.lines.at(-1)).toBe("ESSAIE : TAPE ETAT PUIS ENTREE.");
   });
 
   it("hands over the day at the end, and how to answer the suggestions that follow", () => {
     const { tutorial, lines } = advance(at(6), WALKTHROUGH[6][0], DAWN);
     expect(tutorial).toMatchObject({ skipped: false });
-    expect(lines).toEqual(["JOUR 1 : TIENS JUSQU'AU SOIR.", "JE CONSEILLE. O : OUI. N : NON."]);
+    expect(lines).toEqual([
+      "LA VISITE EST FINIE. JOUR 1 : A TOI DE JOUER.",
+      "L'OBJECTIF ET SON ETAPE SONT EN HAUT A GAUCHE.",
+      "QUAND JE PROPOSE UN ORDRE : O POUR OUI, N POUR NON.",
+    ]);
   });
 
   it("hands over the day on a skip too, and takes no signal once over but the way back to the Minitel", () => {
@@ -116,11 +120,12 @@ describe("advance", () => {
     expect(isRunning(tutorial)).toBe(false);
     expect(lines).toEqual([
       "VISITE PASSEE. JOUR 1 :",
-      "OBJECTIF : CARTOGRAPHIER LA DUNE 7 AU DRONE.",
-      "JE CONSEILLE. O : OUI. N : NON.",
+      "OBJECTIF : CARTOGRAPHIER LE CANYON.",
+      "L'OBJECTIF ET SON ETAPE SONT EN HAUT A GAUCHE.",
+      "QUAND JE PROPOSE UN ORDRE : O POUR OUI, N POUR NON.",
     ]);
     const noObjective = { ...DAWN, objectives: [] };
-    expect(advance(at(2), { kind: "skip" }, noObjective).lines).toHaveLength(2);
+    expect(advance(at(2), { kind: "skip" }, noObjective).lines).toHaveLength(3);
     expect(advance(tutorial, WALKTHROUGH[2][0], DAWN)).toEqual({ tutorial, lines: [] });
     expect(advance(tutorial, { kind: "skip" }, DAWN)).toEqual({ tutorial, lines: [] });
   });
@@ -131,7 +136,7 @@ describe("advance", () => {
     const read = (state: Tutorial) => pass(state, 0, "Screen_Minitel");
     expect(advance(away(read(at(1)), REPEAT_AWAY - 1), back, DAWN).lines).toEqual([]);
     const reminded = advance(away(read(at(1)), REPEAT_AWAY), back, DAWN);
-    expect(reminded.lines).toEqual(["RAPPEL : ECRAN ENERGIE, HAUT DROITE."]);
+    expect(reminded.lines).toEqual(["RAPPEL : OUVRE L'ECRAN ENERGIE."]);
     expect(reminded.tutorial.away).toBe(0);
     const over = advance(at(1), { kind: "skip" }, DAWN).tutorial;
     expect(advance(away(read(over), REPEAT_AWAY), back, DAWN).lines).toEqual([]);
@@ -160,27 +165,29 @@ describe("what MIRA says", () => {
   it("opens with who she is, the deal, how to skip and the first gesture", () => {
     const opening = openingLines(DAWN).join(" ");
     expect(opening).toContain("JE SUIS MIRA");
-    expect(opening).toContain("4 JOURS A TENIR");
+    expect(opening).toContain("TON BUT : TENIR 4 JOURS.");
+    expect(opening).toContain("CHAQUE JOUR A UN OBJECTIF.");
     expect(opening).toContain("TU DECIDES");
-    expect(opening).toContain("REVIENS ME LIRE QUAND TU NE SAIS PLUS QUOI FAIRE.");
-    expect(opening).toContain("ECHAP PUIS 2 : PASSER.");
-    expect(openingLines(DAWN).at(-1)).toBe("PUIS VISE-MOI ET CLIQUE.");
+    expect(opening).toContain("PUIS VISE LE MINITEL ET CLIQUE.");
+    expect(openingLines(DAWN).at(-1)).toBe("ECHAP PUIS 2 : PASSER LA VISITE.");
   });
 
   it("tells what changed with the numbers of the mission", () => {
     const said = messages();
-    expect(said[2]).toContain("PRODUCTION 225 W, CONSO 2600 W.");
-    expect(said[2]).toContain("SANS RIEN FAIRE, JE COUPE A 17:45.");
+    expect(said[2]).toContain("LE CAMP PRODUIT 225 W ET CONSOMME 2600 W.");
+    expect(said[2]).toContain("SANS RIEN FAIRE, JE COUPE DES APPAREILS A 17:45.");
+    expect(said[2]).toContain("A FAIRE AU PUPITRE : PASSER LE CAMP EN MODE ECONOMIE.");
     expect(said[3][1]).toBe("PLUS DE COUPURE AVANT CE SOIR.");
-    expect(said[5]).toContain("SURVOLE : 0 CASES SUR 32.");
+    expect(said[4]).toContain("1. LE DRONE PREND 3 PHOTOS DU CANYON.");
+    expect(said[5]).toContain("LA, TAPE P POUR LA PHOTO : 0 SUR 3.");
   });
 
   it("warns of a cut still coming, a climate left off, and launches a drone when none flies", () => {
     const lab = applyCommand(DAWN, { type: "standby", device: "lab", standby: true });
     const climate = applyCommand(lab, { type: "standby", device: "climate", standby: true });
     const lines = advance(at(2), { kind: "order", command: STANDBY }, climate).lines;
-    expect(lines[0]).toMatch(/^CONSO : \d+ W\.$/);
-    expect(lines).toContain("REMETS LA CLIM : SANS ELLE, TU CHAUFFES.");
+    expect(lines[0]).toMatch(/^BIEN\. LE CAMP CONSOMME \d+ W\.$/);
+    expect(lines).toContain("RALLUME LA CLIM : SANS ELLE, TU CHAUFFES.");
     expect(advance(at(2), { kind: "order", command: STANDBY }, lab).lines[1]).toMatch(/^JE COUPERAI QUAND MEME A /);
     const grounded = { ...SAVED, machines: { ...SAVED.machines, drone1: { ...SAVED.machines.drone1, deployed: false } } };
     expect(advance(at(3), WALKTHROUGH[3][0], grounded).lines).toContain("LANCE UN DRONE AU PUPITRE, A DROITE.");

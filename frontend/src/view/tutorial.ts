@@ -3,7 +3,7 @@ import { DRONE_RETURN_BATTERY } from "../game/machines";
 import { powerBalance } from "../game/power";
 import { project } from "../game/projection";
 import { ENERGY_CAPACITY, type MissionState } from "../game/state";
-import { AUTOPILOT_DELAY, DUNE_CELLS, MAPPING_CEILING, surveyDrone } from "../game/survey";
+import { AUTOPILOT_DELAY, CANYON_VIEWS, surveyDrone } from "../game/survey";
 import { foundSites } from "../game/territory";
 import { suggest } from "../mira/suggestions";
 import { orderLabel } from "../mira/tools";
@@ -76,8 +76,8 @@ interface Step {
 function savingLines(mission: MissionState): string[] {
   const saving = suggest(mission).find(({ id, command }) => id.startsWith("energy-") && command !== null);
   const shedding = project(mission).calm.shedding;
-  const cut = shedding ? [`SANS RIEN FAIRE, JE COUPE A ${formatClock(shedding.minute)}.`] : [];
-  const order = saving ? `${shout(orderLabel(saving.command!, mission))}, AU PUPITRE.` : "AU PUPITRE, METS UN APPAREIL EN VEILLE.";
+  const cut = shedding ? [`SANS RIEN FAIRE, JE COUPE DES APPAREILS A ${formatClock(shedding.minute)}.`] : [];
+  const order = saving ? `A FAIRE AU PUPITRE : ${shout(orderLabel(saving.command!, mission))}.` : "AU PUPITRE, METS UN APPAREIL EN VEILLE.";
   return [...cut, order];
 }
 
@@ -85,10 +85,10 @@ function savingLines(mission: MissionState): string[] {
 function savedLines(mission: MissionState): string[] {
   const { energy, shedding } = project(mission).calm;
   return [
-    `CONSO : ${powerBalance(mission).consumption} W.`,
+    `BIEN. LE CAMP CONSOMME ${powerBalance(mission).consumption} W.`,
     shedding ? `JE COUPERAI QUAND MEME A ${formatClock(shedding.minute)}.` : "PLUS DE COUPURE AVANT CE SOIR.",
     `CE SOIR : ${energy.toFixed(1)} KWH EN BATTERIE.`,
-    ...(mission.devices.climate.standby ? ["REMETS LA CLIM : SANS ELLE, TU CHAUFFES."] : []),
+    ...(mission.devices.climate.standby ? ["RALLUME LA CLIM : SANS ELLE, TU CHAUFFES."] : []),
   ];
 }
 
@@ -103,107 +103,101 @@ const STEPS: readonly Step[] = [
     goal: "minitel",
     now: true,
     brief: () => [
-      "JE SUIS MIRA, TON ASSISTANTE DE BORD.",
-      "TU ES SEUL AU CAMP, DESERT DU NAMIB.",
-      "4 JOURS A TENIR. JE SURVEILLE LE CAMP,",
-      "JE T'ALERTE, JE CONSEILLE. TU DECIDES.",
-      "REVIENS ME LIRE QUAND TU NE SAIS PLUS QUOI FAIRE.",
-      "VISITE : 3 MIN. ECHAP PUIS 2 : PASSER.",
-      "TAB : QUITTE L'ECRAN, REGARDE AUTOUR.",
-      "PUIS VISE-MOI ET CLIQUE.",
+      "BONJOUR. JE SUIS MIRA, TON ASSISTANTE.",
+      "TU ES SEUL AU CAMP, DANS LE NAMIB.",
+      "TON BUT : TENIR 4 JOURS.",
+      "CHAQUE JOUR A UN OBJECTIF.",
+      "JE TE DIS QUOI FAIRE, TU DECIDES.",
+      "APPUIE SUR TAB POUR QUITTER L'ECRAN.",
+      "PUIS VISE LE MINITEL ET CLIQUE.",
+      "ECHAP PUIS 2 : PASSER LA VISITE.",
     ],
-    reminder: "TAB, REGARDE, PUIS CLIQUE-MOI.",
+    reminder: "TAB, PUIS CLIQUE LE MINITEL.",
     done: () => [
-      "LE MUR DE TV, DE GAUCHE A DROITE :",
+      "VOICI LE MUR D'ECRANS DEVANT TOI.",
       "EN HAUT : MACHINES, ALERTES, ENERGIE.",
       "EN BAS : CHECK-LIST, DRONE, COCKPIT.",
-      "PUPITRE DESSOUS, CARTE A GAUCHE.",
+      "LE PUPITRE DE COMMANDE EST DESSOUS.",
     ],
   },
   {
     goal: "energy",
     brief: (mission) => [
-      `1ER SOUCI, L'ENERGIE : ${mission.resources.energy.toFixed(1)} KWH SUR ${ENERGY_CAPACITY}.`,
-      "SEUL LE SOLEIL LA RECHARGE, LE JOUR.",
-      "A SEC, JE COUPE DES APPAREILS ;",
-      "LA CLIM EN DERNIER : ELLE T'EVITE",
-      "LE COUP DE CHALEUR.",
-      "OUVRE L'ECRAN ENERGIE, HAUT DROITE.",
+      `D'ABORD L'ENERGIE : ${mission.resources.energy.toFixed(1)} KWH SUR ${ENERGY_CAPACITY}.`,
+      "LE SOLEIL RECHARGE LES BATTERIES.",
+      "SI ELLES SE VIDENT, JE COUPE DES APPAREILS, LA CLIM EN DERNIER.",
+      "CLIQUE L'ECRAN ENERGIE, EN HAUT A DROITE.",
     ],
-    reminder: "ECRAN ENERGIE, HAUT DROITE.",
-    ahead: "ECRAN ENERGIE DEJA VU.",
+    reminder: "OUVRE L'ECRAN ENERGIE.",
+    ahead: "TU AS DEJA VU L'ECRAN ENERGIE.",
     done: (mission) => {
       const { production, consumption } = powerBalance(mission);
-      return [`PRODUCTION ${production} W, CONSO ${consumption} W.`];
+      return [`LE CAMP PRODUIT ${production} W ET CONSOMME ${consumption} W.`];
     },
   },
   {
     goal: "save",
-    brief: (mission) => [...savingLines(mission), "PUPITRE : A GAUCHE DU MINITEL."],
+    brief: (mission) => [...savingLines(mission), "LE PUPITRE EST A GAUCHE DU MINITEL."],
     reminder: "ECONOMISE AU PUPITRE.",
-    ahead: "ENERGIE DEJA ECONOMISEE, BIEN.",
+    ahead: "TU AS DEJA ECONOMISE L'ENERGIE, BIEN.",
     done: savedLines,
   },
   {
     goal: "alerts",
     brief: () => [
-      "2E SOUCI : TEMPETE, SERPENT, MATERIEL.",
-      "EN CRISE, L'HEURE S'ARRETE : 30 S.",
-      "CA SONNE BIP BIP BIP : VIENS ICI OU",
-      "AUX ALERTES. COUTS ET CONSEIL Y SONT.",
-      "TAPE LE CHIFFRE DE TON CHOIX.",
-      "AILLEURS, O ACCEPTE ET N REFUSE.",
-      "OUVRE LES ALERTES, EN HAUT AU MILIEU.",
+      "ENSUITE, LES CRISES : TEMPETE, SERPENT, MATERIEL.",
+      "UNE ALARME SONNE : L'HEURE S'ARRETE.",
+      "TU AS 30 S POUR CHOISIR 1, 2 OU 3.",
+      "CLIQUE L'ECRAN ALERTES, EN HAUT AU MILIEU.",
     ],
-    reminder: "ECRAN ALERTES, HAUT MILIEU.",
-    ahead: "ECRAN ALERTES DEJA VU.",
-    done: () => ["C'EST LA QUE TU REPONDRAS AUX CRISES."],
+    reminder: "OUVRE L'ECRAN ALERTES.",
+    ahead: "TU AS DEJA VU L'ECRAN ALERTES.",
+    done: () => ["C'EST ICI QUE TU REPONDRAS AUX CRISES."],
   },
   {
     goal: "fly",
     brief: (mission) => [
-      "OBJECTIF DU JOUR 1 : CARTOGRAPHIER",
-      "LA DUNE 7 AU DRONE, TES YEUX DEHORS.",
+      "OBJECTIF DU JOUR : LA CARTE DU CANYON.",
+      `1. LE DRONE PREND ${CANYON_VIEWS.length} PHOTOS DU CANYON.`,
+      "2. LE QG LES ANALYSE, ENVOIE LA CARTE.",
+      "3. LA MULE PART EXPLORER LE CANYON.",
       flyingLine(mission),
-      "OUVRE LA VUE DRONE, EN BAS AU MILIEU.",
-      "SOURIS : CAP. ZQSD/FLECHES : AVANCER.",
+      "OUVRE L'ECRAN DRONE, EN BAS AU MILIEU.",
+      "SOURIS : TOURNER. ZQSD : AVANCER.",
     ],
-    reminder: "VUE DRONE, SOURIS ET ZQSD.",
+    reminder: "PILOTE A L'ECRAN DRONE.",
     ahead: "TU AS DEJA PILOTE LE DRONE.",
     done: (mission) => [
-      `SOUS ${MAPPING_CEILING} M, IL CARTOGRAPHIE CE QU'IL`,
-      `SURVOLE : ${mission.survey.mapped.length} CASES SUR ${DUNE_CELLS.length}.`,
-      `LACHE-LE ${AUTOPILOT_DELAY.alert} S : JE PRENDS LE MANCHE.`,
-      `A ${DRONE_RETURN_BATTERY} % DE BATTERIE, IL RENTRE.`,
+      "SUIS LE REPERE PHOTO JUSQU'AU CANYON.",
+      `LA, TAPE P POUR LA PHOTO : ${mission.survey.shots.length} SUR ${CANYON_VIEWS.length}.`,
+      `SI TU LACHES LE DRONE ${AUTOPILOT_DELAY.alert} S, JE PILOTE.`,
+      `A ${DRONE_RETURN_BATTERY} % DE BATTERIE, IL RENTRE SEUL.`,
     ],
   },
   {
     goal: "map",
     brief: () => [
-      "LE DRONE REVELE AUSSI DES SITES : EAU,",
-      "PIECE DE RECHANGE, RELAIS RADIO.",
-      "LA MULE VA LES CHERCHER POUR TOI.",
+      "LE DRONE DECOUVRE AUSSI DES SITES : EAU, PIECES, RELAIS RADIO.",
+      "LA MULE Y VA, DEPUIS LA CARTE.",
       "OUVRE LA CARTE, A GAUCHE DU BUREAU.",
-      "T : ECHELLE. CHIFFRE : UN SITE.",
-      "ENTREE : LA MULE Y VA.",
+      "T : ZOOM. CHIFFRE : SITE. ENTREE : ALLER.",
     ],
-    reminder: "LA CARTE, A GAUCHE DU BUREAU.",
-    ahead: "CARTE DEJA VUE.",
+    reminder: "OUVRE LA CARTE, A GAUCHE.",
+    ahead: "TU AS DEJA VU LA CARTE.",
     done: (mission) => {
       const found = foundSites(mission).length;
-      return [found > 0 ? `${found} SITE(S) CONNU(S) SUR LA CARTE.` : "AUCUN SITE ENCORE : LE DRONE CHERCHE."];
+      return [found > 0 ? `${found} SITE(S) CONNU(S) SUR LA CARTE.` : "PAS ENCORE DE SITE : LE DRONE CHERCHE."];
     },
   },
   {
     goal: "message",
     now: true,
     brief: () => [
-      "MA MISSION : GARDER TA VIGILANCE.",
-      "FATIGUE, CHALEUR, SOIF : JE SURVEILLE.",
-      "A TOUJOURS LA ?, TAPE UN MOT, ENTREE.",
-      "PARLE-MOI : ETAT, ENERGIE, PROJECTION,",
-      "SI LABO VEILLE, AIDE, MENU.",
-      "EN LIGNE, POSE-MOI AUSSI TES QUESTIONS.",
+      "MON ROLE : VEILLER SUR TOI.",
+      "JE SURVEILLE TA FATIGUE, LA CHALEUR ET LA SOIF.",
+      "SI JE DEMANDE TOUJOURS LA ?, REPONDS UN MOT.",
+      "PARLE-MOI : ETAT, ENERGIE, AIDE.",
+      "FLECHES HAUT ET BAS : RELIRE MES MESSAGES.",
       "ESSAIE : TAPE ETAT PUIS ENTREE.",
     ],
     reminder: "TAPE ETAT PUIS ENTREE.",
@@ -256,7 +250,9 @@ export function openingLines(mission: MissionState): readonly string[] {
 }
 
 /** How to answer what MIRA suggests from now on, unasked. */
-const ANSWER_HER = "JE CONSEILLE. O : OUI. N : NON.";
+const ANSWER_HER = "QUAND JE PROPOSE UN ORDRE : O POUR OUI, N POUR NON.";
+/** Where the objective of the day and its step to do now stay in sight. */
+const WHERE_TO_LOOK = "L'OBJECTIF ET SON ETAPE SONT EN HAUT A GAUCHE.";
 
 /** The objective of the day, in one line, or nothing on a day without one. */
 function objectiveLine(mission: MissionState): string[] {
@@ -270,8 +266,8 @@ function objectiveLine(mission: MissionState): string[] {
  */
 function finish(state: Tutorial, mission: MissionState, skipped: boolean): Progress {
   const lines = skipped
-    ? [`VISITE PASSEE. JOUR ${mission.day} :`, ...objectiveLine(mission), ANSWER_HER]
-    : [`JOUR ${mission.day} : TIENS JUSQU'AU SOIR.`, ANSWER_HER];
+    ? [`VISITE PASSEE. JOUR ${mission.day} :`, ...objectiveLine(mission), WHERE_TO_LOOK, ANSWER_HER]
+    : [`LA VISITE EST FINIE. JOUR ${mission.day} : A TOI DE JOUER.`, WHERE_TO_LOOK, ANSWER_HER];
   return { tutorial: { ...state, step: STEPS.length, skipped, away: 0, briefed: false }, lines };
 }
 

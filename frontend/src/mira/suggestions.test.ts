@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { CANYON_SITES } from "../game/cartography";
 import { applyCommand } from "../game/commands";
 import { openCrisis } from "../game/decisions";
 import type { Outlook } from "../game/projection";
@@ -279,28 +280,88 @@ describe("the objective of the day", () => {
     objectives: state.objectives.map((objective) => ({ ...objective, progress: share })),
   });
 
-  it("has the fullest drone launched when none maps Dune 7, with the gesture to follow", () => {
+  /** The photos of the canyon all taken, the QG at some share of its analysis. */
+  const photographed = (state: MissionState, analysis: number): MissionState => ({
+    ...state,
+    survey: { ...state.survey, shots: [0, 1, 2], analysis },
+  });
+  /** The map of the canyon in from the QG, with the sites of the canyon known. */
+  const charted = (state: MissionState): MissionState => {
+    const found = CANYON_SITES.map((site) => ({ site, day: state.day, minute: state.minute }));
+    return { ...photographed(state, 1), exploration: { ...state.exploration, found } };
+  };
+
+  it("has the fullest drone launched when none photographs the canyon, with the gesture to follow", () => {
     expect(find(grounded, "objective-drone2")).toMatchObject({
       priority: "urgent",
       command: { type: "deploy", machine: "drone2", deployed: true },
-      text: "La dune 7 est cartographiée à 0 % : lance le drone 2 au pupitre, puis ouvre la vue drone.",
+      text: "Carte du canyon : 0 photo(s) sur 3. Lance le drone 2 au pupitre, puis ouvre la vue drone.",
     });
     expect(find(withMachine(progress(grounded, 0.3), "drone2", { battery: 40 }), "objective-drone1")?.priority).toBe(
       "useful",
     );
   });
 
-  it("follows the drone that maps: by MIRA, or by hand", () => {
-    const flying = progress(QUIET, 0.38);
+  it("follows the drone that photographs: by MIRA, or by hand", () => {
+    const flying = { ...QUIET, survey: { ...QUIET.survey, shots: [0] } };
     expect(find(flying, "step-survey-hand")).toMatchObject({
-      text: "Le drone 1 cartographie la dune 7 : 38 %.",
-      hint: "Pilote-le sur la dune 7 : Z avance, la souris tourne. Lâche le manche, je reprends.",
+      text: "Le drone 1 photographie le canyon : 1 photo(s) sur 3. Prochaine vue : source.",
+      hint: "Vue drone : suis le repère PHOTO, Z avance, la souris tourne, P prend la photo. Lâche le manche, je reprends.",
     });
     const mira = {
       ...flying,
       survey: { ...flying.survey, drone: "drone1" as const, autopilot: { mode: "mira" as const } },
     };
-    expect(find(mira, "step-survey-mira")?.hint).toMatch(/^Je le pilote\./);
+    expect(find(mira, "step-survey-mira")?.hint).toMatch(/^Je le pilote et je prends les photos\./);
+  });
+
+  it("has the antenna switched back on for the photos to reach the QG, then tells when the map comes", () => {
+    const waiting = standby(photographed(QUIET, 0.5), "antenna");
+    expect(find(waiting, "objective-antenna")).toMatchObject({
+      priority: "urgent",
+      command: { type: "standby", device: "antenna", standby: false },
+      text: "Les photos du canyon attendent : elles partent au QG par l'antenne. Rallume-la.",
+    });
+    expect(find(photographed(QUIET, 0.5), "step-survey-analysis")).toMatchObject({
+      text: "Le QG analyse les photos du canyon : 50 %, carte reçue vers 05:30.",
+      hint: "Rien à faire : garde l'antenne allumée.",
+    });
+    const late = photographed(at(1, 19 * 60 + 30, QUIET), 0);
+    expect(find(late, "step-survey-analysis")?.text).toBe(
+      "Le QG analyse les photos du canyon : 0 %, carte reçue vers 19:59.",
+    );
+  });
+
+  it("has the mule sent to the nearest site of the canyon once the map is in, out of the heat", () => {
+    expect(find(charted(QUIET), "objective-rover-belvedere")).toMatchObject({
+      priority: "urgent",
+      command: { type: "expedition", site: "belvedere" },
+      text: "Le QG a envoyé la carte du canyon : envoie la mule l'explorer, belvédère du canyon.",
+    });
+  });
+
+  it("tells the mule out on its way to the canyon, then nothing to do", () => {
+    const ready = charted(QUIET);
+    const out = applyCommand(ready, { type: "expedition", site: CANYON_SITES[0] });
+    expect(find(out, "step-survey-rover-out")).toMatchObject({
+      text: "La mule roule vers le canyon avec la carte du QG.",
+      hint: "Rien à faire : elle rentre seule.",
+    });
+  });
+
+  it("holds the mule back from the heat, or tells why it cannot leave", () => {
+    expect(find(charted(at(1, 13 * 60, QUIET)), "step-survey-rover-heat")).toMatchObject({
+      text: "Carte du canyon reçue, mais il fait trop chaud pour la mule : elle s'abîmerait.",
+      hint: "Je te dirai quand l'envoyer.",
+    });
+    const broken = withMachine(charted(QUIET), "mule", { status: "down" });
+    expect(find(broken, "step-survey-rover-wait")?.text).toBe(
+      "Carte du canyon reçue, mais la mule ne peut pas partir : mule en panne.",
+    );
+    const unknown = { ...photographed(QUIET, 1), exploration: { ...QUIET.exploration, found: [] } };
+    expect(find(unknown, "step-survey-rover-wait")?.text).toBe(
+      "Carte du canyon reçue, mais la mule ne peut pas partir : aucun site connu.",
+    );
   });
 
   it("waits for the drones: the storm, the charge, the charger, the repairs", () => {

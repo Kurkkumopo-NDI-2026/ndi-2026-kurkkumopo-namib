@@ -1,6 +1,6 @@
 import { workPace } from "./kit";
 import type { MachineId, MissionState, Objective } from "./state";
-import { mappedShare } from "./survey";
+import { cartographyProgress } from "./cartography";
 import { relayPace } from "./territory";
 
 /** What does the work of an objective: a machine, or the antenna that sends the report. */
@@ -8,7 +8,7 @@ export type Worker = MachineId | "antenna";
 
 /**
  * What an objective asks for: one of its workers at work, kept up for some mission minutes.
- * The survey of Dune 7 is not in it: it follows the cells the drone maps, flown by hand.
+ * The map of the canyon is not in it: it follows its own steps, see `cartography.ts`.
  */
 export interface Work {
   readonly workers: readonly Worker[];
@@ -35,7 +35,8 @@ function advance(objective: Objective, state: MissionState, minutes: number): Ob
     return objective;
   }
   if (objective.id === "survey") {
-    const progress = mappedShare(state);
+    // A mule called back on its way keeps what was done: the objective never goes backwards.
+    const progress = Math.max(objective.progress, cartographyProgress(state));
     return { ...objective, progress, done: progress === 1 };
   }
   if (!work?.workers.some((worker) => atWork(state, worker))) {
@@ -48,7 +49,7 @@ function advance(objective: Objective, state: MissionState, minutes: number): Ob
 
 /**
  * Objectives of the day move on while the right machine is at work, at the pace the kit of the
- * sortie allows, and are ticked off once done. The survey stands as far as Dune 7 is mapped.
+ * sortie allows, and are ticked off once done. The map of the canyon stands as far as its steps are done.
  */
 export function advanceObjectives(state: MissionState, minutes: number, before: MissionState): MissionState {
   if (state.day !== before.day) {

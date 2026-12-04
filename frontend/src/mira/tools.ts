@@ -3,17 +3,19 @@ import { compare } from "../game/projection";
 import { DEVICE_IDS, type DeviceId, MACHINE_IDS, type MachineId, type MissionState } from "../game/state";
 import { vitalReport } from "../game/vigilance";
 import { formatClock } from "../view/hud";
+import { planExpedition } from "../game/expedition";
+import { SITES } from "../game/sites";
 import { linkUp } from "../view/mapFixes";
 import { shout } from "../view/pages";
 import { comparisonLines } from "./projectionText";
 import { projectionSummary } from "./snapshot";
 
 /**
- * An order the tools can give: every command but the stick of the survey drone and the trips of the mule. The levers
- * of the economy mode and of the storm shelter are only proposed by MIRA's own suggestions: the backend does not know
- * them, and its orders never make them.
+ * An order the tools can give: every command but the stick and the photos of the survey drone. The levers of the
+ * economy mode and of the storm shelter, and the trips of the mule, are only proposed by MIRA's own suggestions: the
+ * backend does not know them, and its orders never make them.
  */
-export type ToolCommand = Exclude<Command, { readonly type: "steer" | "autopilot" | "expedition" }>;
+export type ToolCommand = Exclude<Command, { readonly type: "steer" | "autopilot" | "photo" }>;
 
 /** An order checked against the tool that asked for it, with its name in plain French. */
 export interface Order {
@@ -257,6 +259,10 @@ const REFUSALS: ByType<string | null> = {
   deploy: deployRefusal,
   repair: repairRefusal,
   choose: choiceRefusal,
+  expedition: ({ site }, state) => {
+    const refusal = planExpedition(state, site).refusal;
+    return refusal ? `La mule ne peut pas partir : ${refusal.toLowerCase()}.` : null;
+  },
 };
 
 /** Why the camp cannot carry out an order now, in French, or `null` when it can. */
@@ -279,6 +285,7 @@ const LABELS: ByType<string> = {
     const chosen = state.crises.find(({ id }) => id === crisis)?.options[option];
     return `Crise n° ${crisis} : ${chosen?.label ?? `option ${option}`}`;
   },
+  expedition: ({ site }) => `Envoyer la mule : ${SITES[site].name}`,
 };
 
 /** The order in plain French, as Stéphane reads it before he validates it. */

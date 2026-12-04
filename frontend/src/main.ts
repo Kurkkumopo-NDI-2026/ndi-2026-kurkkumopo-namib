@@ -29,6 +29,7 @@ import {
   endingTexts,
 } from "./view/ending";
 import type { FocusTarget } from "./view/focus";
+import { guideLines, objectiveGuide } from "./view/guide";
 import { HUD_FIELDS, hudReadouts } from "./view/hud";
 import {
   DAYLIGHT,
@@ -343,6 +344,7 @@ const readouts = HUD_FIELDS.map((field) => [field, document.querySelector(`[data
 const aim = document.querySelector('[data-hud="aim"]')!;
 const ending = document.querySelector<HTMLElement>("#ending")!;
 const nudgeLine = document.querySelector<HTMLElement>("#nudge")!;
+const guideBox = document.querySelector<HTMLElement>("#guide")!;
 const pauseBox = document.querySelector<HTMLElement>("#pause")!;
 const startBox = document.querySelector<HTMLElement>("#start")!;
 const pauseTitle = document.querySelector("[data-pause-title]")!;
@@ -510,6 +512,9 @@ const frame = (milliseconds: number): void => {
   for (const [field, element] of readouts) {
     put(element, "textContent", texts[field]);
   }
+  // The objective of the day and its step to do now, kept quiet while MIRA leads the visit and once it is all over.
+  const guided = isRunning(tutorial) || isOver() ? "" : guideLines(objectiveGuide(mission)).join("\n");
+  put(guideBox, "textContent", guided);
   const waiting = nudge(tutorial);
   put(nudgeLine, "textContent", waiting);
   put(nudgeLine, "hidden", waiting === "");

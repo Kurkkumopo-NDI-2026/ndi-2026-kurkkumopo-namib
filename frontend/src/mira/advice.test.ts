@@ -59,7 +59,7 @@ describe("urgentAdvice", () => {
 
   it("then the machines, then the work of the day", () => {
     expect(urgentAdvice(withMachine(MISSION, "scout", { status: "down" })).text).toBe("RAPPELLE Éclaireur CH2019.");
-    expect(urgentAdvice(MISSION).text).toBe("PILOTE LE DRONE SUR LA DUNE 7.");
+    expect(urgentAdvice(MISSION).text).toBe("PHOTOGRAPHIER LE CANYON 0 / 3.");
   });
 });
 
@@ -103,19 +103,24 @@ describe("machineAdvice", () => {
 
 describe("objectiveAdvice", () => {
   it("asks for the machines the objective needs", () => {
-    const docked = withMachine(MISSION, "drone1", { deployed: false });
-    expect(objectiveAdvice(docked).text).toBe("SORS Drone 1 OU Drone 2.");
-    expect(objectiveAdvice(withMachine(MISSION, "drone1", { status: "down" })).text).toBe("SORS Drone 1 OU Drone 2.");
-    expect(text(objectiveAdvice(docked))).toContain("IL N'AVANCE QU'AVEC Drone 1 OU Drone 2 SUR LA DUNE 7.");
     expect(text(objectiveAdvice({ ...MISSION, day: 2 }))).toContain(
       "SORS Mule QrX16. OBJECTIF FAIT A 0 %. IL N'AVANCE QU'AVEC Mule QrX16 DEHORS.",
     );
   });
 
-  it("asks to fly the drone over Dune 7 once one is out", () => {
-    expect(text(objectiveAdvice(MISSION))).toContain(
-      "PILOTE LE DRONE SUR LA DUNE 7. OBJECTIF FAIT A 0 %. IL NE CARTOGRAPHIE QUE CE QU'IL SURVOLE.",
+  it("gives the step of the map of the canyon to do now, with its gesture", () => {
+    const docked = withMachine(MISSION, "drone1", { deployed: false });
+    expect(objectiveAdvice(docked)).toEqual({
+      text: "LANCER UN DRONE.",
+      why: ["OBJECTIF FAIT A 0 %.", "AU PUPITRE : CLIQUE LE LEVIER D'UN DRONE."],
+    });
+    expect(text(objectiveAdvice(MISSION))).toBe(
+      "PHOTOGRAPHIER LE CANYON 0 / 3. OBJECTIF FAIT A 0 %. ECRAN DRONE : SUIS LE REPERE PHOTO, TOUCHE P.",
     );
+    const photographed = { ...MISSION, survey: { ...MISSION.survey, shots: [0, 1, 2], analysis: 0.5 } };
+    expect(objectiveAdvice(photographed).text).toBe("LE QG ANALYSE LES PHOTOS 50 %.");
+    const charted = { ...photographed, survey: { ...photographed.survey, analysis: 1 } };
+    expect(objectiveAdvice(charted).text).toBe("ENVOYER LA MULE EXPLORER LE CANYON.");
   });
 
   it("asks for the antenna on the last day", () => {

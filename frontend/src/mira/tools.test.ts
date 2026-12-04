@@ -211,6 +211,18 @@ describe("orderRefusal", () => {
     expect(refusal({ type: "choose", crisis: 3, option: 2 }, STORMY)).toBe("La crise n° 3 n'a pas d'option 2.");
     expect(refusal({ type: "choose", crisis: 3, option: 1 }, STORMY)).toBeNull();
   });
+
+  it("sends the mule only on a trip it can make", () => {
+    const trip = { type: "expedition", site: "belvedere" } as const;
+    expect(refusal(trip)).toBe("La mule ne peut pas partir : site non decouvert.");
+    const found = [{ site: "belvedere" as const, day: 1, minute: 300 }];
+    const charted = {
+      ...DAWN,
+      survey: { ...DAWN.survey, shots: [0, 1, 2], analysis: 1 },
+      exploration: { ...DAWN.exploration, found },
+    };
+    expect(refusal(trip, charted)).toBeNull();
+  });
 });
 
 describe("orderLabel", () => {
@@ -230,6 +242,7 @@ describe("orderLabel", () => {
         { type: "economy", on: false },
         { type: "shelter", on: true },
         { type: "shelter", on: false },
+        { type: "expedition", site: "belvedere" },
       ] as const
     ).map((command) => orderLabel(command, DAWN));
     expect(labels).toEqual([
@@ -246,6 +259,7 @@ describe("orderLabel", () => {
       "Quitter le mode économie",
       "Mettre le camp à l'abri : panneaux repliés, éoliennes freinées",
       "Remettre panneaux et éoliennes au travail",
+      "Envoyer la mule : Belvédère du canyon",
     ]);
   });
 });

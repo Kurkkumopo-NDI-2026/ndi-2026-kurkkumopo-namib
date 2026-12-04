@@ -73,7 +73,7 @@ export const SCREEN_PAGES = {
       "MIRA> BONJOUR STEPHANE.",
       "MIRA> TU AS DORMI 5 H. PRET ?",
     ],
-    keys: "SOMMAIRE   GUIDE   ENVOI",
+    keys: "MENU + ENTREE : AIDE · FLECHES : RELIRE",
   },
 } satisfies Readonly<Record<"Screen_Minitel", ScreenPage>>;
 

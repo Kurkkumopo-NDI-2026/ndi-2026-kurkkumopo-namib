@@ -2,13 +2,14 @@ import { DRONE_RETURN_BATTERY } from "../game/machines";
 import { destination } from "../game/sites";
 import type { MachineId, MissionState, Stick } from "../game/state";
 import {
-  DUNE_CELLS,
+  CANYON_VIEWS,
   MAPPING_CEILING,
+  nextView,
   type SurveyDrone,
   surveyActivity,
   surveyDrone,
+  viewInFrame,
 } from "../game/survey";
-import { inZone, ZONES } from "../game/zones";
 import type { Vision } from "../scene/crt";
 import type { News } from "../scene/drone";
 import { MACHINE_NAMES, machineActivity } from "./activity";
@@ -117,7 +118,7 @@ export function feedKeys(camera: CameraId, vision: Vision, steering: boolean, me
   if (!steering) {
     return [keys];
   }
-  const pilot = menu ? "CHIFFRE : CHOISIR · ECHAP : FERMER" : "G ALLER · F SUIVRE · C CARTO · X STOP · ESPACE/MAJ : HAUT/BAS";
+  const pilot = menu ? "CHIFFRE : CHOISIR · ECHAP : FERMER" : "P PHOTO · C AUTO · G ALLER · F SUIVRE · X STOP · ESPACE/MAJ : HAUT/BAS";
   return [keys, pilot];
 }
 
@@ -126,15 +127,15 @@ export const BATTERY_WARNING = 35;
 
 /** Who flies the survey drone and what for. */
 function surveyStatus(mission: MissionState, drone: SurveyDrone): string {
-  const cells = `${mission.survey.mapped.length} / ${DUNE_CELLS.length}`;
+  const photos = `PHOTOS ${mission.survey.shots.length} / ${CANYON_VIEWS.length}`;
   const autopilot = drone.autopilot;
   switch (autopilot?.mode) {
     case undefined:
-      return "TU PILOTES · SOURIS : CAP · ZQSD : AVANCER";
+      return "TU PILOTES · SOURIS : CAP · ZQSD : AVANCER · P : PHOTO";
     case "mira":
-      return `MIRA PILOTE · CARTOGRAPHIE ${cells}`;
+      return `MIRA PILOTE · ${photos}`;
     case "map":
-      return `AUTOPILOTE · CARTOGRAPHIE ${cells}`;
+      return `AUTOPILOTE · ${photos}`;
     case "goto": {
       const zone = destination(autopilot.zone);
       const distance = Math.round(Math.hypot(zone.x - drone.x, zone.z - drone.z));
@@ -152,7 +153,7 @@ function droneStatus(mission: MissionState, id: MachineId, flying: boolean): str
     return "EN PANNE · RAPPELLE-LE AU PUPITRE";
   }
   if (deployed) {
-    return "VOL PROGRAMME · L'AUTRE DRONE CARTOGRAPHIE";
+    return "VOL PROGRAMME · L'AUTRE DRONE PHOTOGRAPHIE";
   }
   if (!flying) {
     return "AU SOL · LANCE LE DRONE AU PUPITRE";
@@ -172,9 +173,25 @@ export function feedStatus(mission: MissionState, camera: CameraId, flying: bool
   return drone?.machine === camera ? surveyStatus(mission, drone) : droneStatus(mission, camera, flying);
 }
 
+/** What the feed says of the photos of the canyon: the one to take now, or where the next view is and how far. */
+function photoNotes(mission: MissionState, drone: SurveyDrone): string[] {
+  const view = nextView(mission);
+  if (!view) {
+    return [];
+  }
+  if (drone.altitude > MAPPING_CEILING) {
+    return [`TROP HAUT POUR LA PHOTO · MAX ${MAPPING_CEILING} M`];
+  }
+  if (viewInFrame(mission)) {
+    return [`${view.label} DANS LE CADRE · P : PHOTO`];
+  }
+  const distance = Math.round(Math.hypot(view.x - drone.x, view.z - drone.z));
+  return [`PROCHAINE PHOTO : ${view.label} · ${distance} M`];
+}
+
 /**
- * The warnings of the feed of the survey drone: a battery soon too low to keep flying, a height too great to map,
- * and where to fly once over Dune 7. None on the other cameras.
+ * The warnings of the feed of the survey drone: a battery soon too low to keep flying, and the next photo of the
+ * canyon, to take now or to fly to. None on the other cameras.
  */
 export function feedNotes(mission: MissionState, camera: CameraId): readonly string[] {
   const drone = surveyDrone(mission);
@@ -186,14 +203,7 @@ export function feedNotes(mission: MissionState, camera: CameraId): readonly str
   if (battery < BATTERY_WARNING) {
     notes.push(`BATTERIE ${battery} % · RETOUR A ${DRONE_RETURN_BATTERY} %`);
   }
-  if (drone.altitude > MAPPING_CEILING) {
-    notes.push(`TROP HAUT POUR CARTOGRAPHIER · MAX ${MAPPING_CEILING} M`);
-  }
-  const left = DUNE_CELLS.length - mission.survey.mapped.length;
-  if (left > 0 && inZone(ZONES.dune7, drone.x, drone.z)) {
-    notes.push(`ZONE DUNE 7 · ${left} CASES A COUVRIR · RADAR`);
-  }
-  return notes;
+  return [...notes, ...photoNotes(mission, drone)];
 }
 
 const CARDINALS = ["N", "NE", "E", "SE", "S", "SO", "O", "NO"];

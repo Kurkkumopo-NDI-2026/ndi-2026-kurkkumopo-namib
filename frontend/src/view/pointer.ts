@@ -1,7 +1,6 @@
 import { destination } from "../game/sites";
 import type { MissionState } from "../game/state";
-import { DUNE_CELLS, type Sight, surveyDrone } from "../game/survey";
-import { inZone, ZONES } from "../game/zones";
+import { nextView, type Sight, surveyDrone } from "../game/survey";
 import { MACHINE_NAMES } from "./activity";
 import { shout } from "./pages";
 
@@ -13,8 +12,8 @@ export interface Target {
 }
 
 /**
- * Where the survey drone is bound: the zone or the machine of its autopilot, or else Dune 7 while cells are left
- * to map and the drone is not over it yet. None without a survey drone, or for a machine out of sight.
+ * Where the survey drone is bound: the zone or the machine of its autopilot, or else the next view of the canyon to
+ * photograph while some are left. None without a survey drone, or for a machine out of sight.
  */
 export function pilotTarget(mission: MissionState, sight: Sight): Target | null {
   const drone = surveyDrone(mission);
@@ -27,9 +26,8 @@ export function pilotTarget(mission: MissionState, sight: Sight): Target | null 
     const seen = sight(autopilot.machine);
     return seen && { x: seen.x, z: seen.z, label: MACHINE_NAMES[autopilot.machine] };
   }
-  const left = mission.survey.mapped.length < DUNE_CELLS.length;
-  const { dune7 } = ZONES;
-  return drone && left && !inZone(dune7, drone.x, drone.z) ? { x: dune7.x, z: dune7.z, label: "DUNE 7" } : null;
+  const view = drone ? nextView(mission) : null;
+  return view && { x: view.x, z: view.z, label: `PHOTO ${view.label}` };
 }
 
 /** A marker of the target on the feed, in pixels of the overlay: on it when in sight, else at the edge towards it. */

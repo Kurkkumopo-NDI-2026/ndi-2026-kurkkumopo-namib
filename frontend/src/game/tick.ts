@@ -1,3 +1,4 @@
+import { analyse } from "./cartography";
 import { economize } from "./economy";
 import { events } from "./events";
 import { runExpedition } from "./expedition";
@@ -23,6 +24,7 @@ const SYSTEMS: readonly System[] = [
   survive,
   explore,
   runExpedition,
+  analyse,
   advanceObjectives,
 ];
 

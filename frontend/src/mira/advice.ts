@@ -10,6 +10,8 @@ import {
 } from "../game/state";
 import { HEAT_STROKE, HOT_AIR, isCooled, NIGHT_WATER } from "../game/survival";
 import { weatherOf } from "../game/weather";
+import { currentStep, objectiveGuide } from "../view/guide";
+import { shout } from "../view/pages";
 
 /** What MIRA advises, and the rule with the numbers that make it true, told when asked why. */
 export interface Advice {
@@ -161,8 +163,8 @@ export function needOf(objective: Objective, mission: MissionState): Need {
   }
   const labels = need.map((id) => mission.machines[id].label).join(" OU ");
   const met = need.some((id) => mission.machines[id].deployed && mission.machines[id].status !== "down");
-  // The dune is only mapped where a drone flies over it.
-  const where = objective.id === "survey" ? "SUR LA DUNE 7" : "DEHORS";
+  // The canyon is only photographed from a drone flying over it.
+  const where = objective.id === "survey" ? "AU-DESSUS DU CANYON" : "DEHORS";
   return { what: `${labels} ${where}`, action: `SORS ${labels}`, met };
 }
 
@@ -177,11 +179,13 @@ export function objectiveAdvice(mission: MissionState): Advice {
     const why = ["L'OBJECTIF DU JOUR EST ATTEINT.", "MENAGE LE CAMP POUR DEMAIN."];
     return { text: "RIEN DE PLUS AUJOURD'HUI.", why };
   }
-  const need = needOf(today, mission);
   const progress = `OBJECTIF FAIT A ${Math.round(today.progress * 100)} %.`;
-  if (need.met && today.id === "survey") {
-    return { text: "PILOTE LE DRONE SUR LA DUNE 7.", why: [progress, "IL NE CARTOGRAPHIE QUE CE QU'IL SURVOLE."] };
+  // The map of the canyon goes by steps: the one to do now, and the gesture that does it.
+  const step = today.id === "survey" ? currentStep(objectiveGuide(mission)) : null;
+  if (step) {
+    return { text: shout(`${step.label}.`), why: [progress, shout(`${step.how}.`)] };
   }
+  const need = needOf(today, mission);
   if (need.met) {
     return { text: "LAISSE LE TRAVAIL AVANCER.", why: [progress, `IL AVANCE TANT QU'IL Y A ${need.what}.`] };
   }

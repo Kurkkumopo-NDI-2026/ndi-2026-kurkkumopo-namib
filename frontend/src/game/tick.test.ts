@@ -104,8 +104,13 @@ describe("tick", () => {
   });
 
   it("works on the objectives of the day", () => {
-    const flown = { ...startMission(1), survey: { ...startMission(1).survey, mapped: [0, 1, 2, 3] } };
+    const flown = { ...startMission(1), survey: { ...startMission(1).survey, shots: [0, 1] } };
     expect(tick(flown, 1).objectives[0].progress).toBeGreaterThan(0);
+  });
+
+  it("lets the QG read the photos of the canyon", () => {
+    const shot = { ...startMission(1), survey: { ...startMission(1).survey, shots: [0, 1, 2] } };
+    expect(tick(shot, 30).survey.analysis).toBeCloseTo(0.5);
   });
 
   it("replays the same mission from the same seed", () => {

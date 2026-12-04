@@ -10,6 +10,8 @@ import { fogShapes, formatDuration, panelShapes, pickedSite, routeShapes, siteSh
 
 const start = startMission(3);
 const territory: MapView = { scale: "territory", selected: 0 };
+/** The morning the QG sent the map of the canyon: the mule may drive there. */
+const charted: MissionState = { ...start, survey: { ...start.survey, analysis: 1 } };
 
 function withFound(state: MissionState, sites: readonly (typeof SITE_IDS)[number][]): MissionState {
   const found = sites.map((site) => ({ site, day: 1, minute: 300 }));
@@ -52,7 +54,7 @@ describe("siteShapes", () => {
 
 describe("routeShapes", () => {
   it("dashes the itinerary planned to the site picked, and draws the one driven solid", () => {
-    const known = withFound(start, ["seep"]);
+    const known = withFound(charted, ["seep"]);
     const [planned] = routeShapes(known, territory);
     expect(planned).toMatchObject({ kind: "line", tone: "warning", dashed: true });
     const driven = routeShapes(launchExpedition(known, "seep"), territory);
@@ -80,7 +82,7 @@ describe("panelShapes", () => {
   });
 
   it("lists the sites by digit, the one picked on a bright band, and the expedition there", () => {
-    const shapes = panelShapes(withFound(start, ["belvedere", "seep"]), { ...territory, selected: 1 });
+    const shapes = panelShapes(withFound(charted, ["belvedere", "seep"]), { ...territory, selected: 1 });
     const words = texts(shapes);
     expect(words).toEqual(expect.arrayContaining(["1 BELVEDERE DU CANYON", "2 SOURCE DU CANYON", "MULE VERS CE SITE"]));
     expect(shapes).toContainEqual(expect.objectContaining({ kind: "text", text: "2 SOURCE DU CANYON", tone: "back" }));
@@ -90,6 +92,8 @@ describe("panelShapes", () => {
   });
 
   it("says why the mule cannot go", () => {
+    const uncharted = texts(panelShapes(withFound(start, ["seep"]), territory));
+    expect(uncharted.some((word) => word.startsWith("CANYON SANS CARTE"))).toBe(true);
     const words = texts(panelShapes(withFound(start, ["summit"]), territory));
     expect(words).toContain("AUCUN PASSAGE POUR LA MULE");
     expect(words.some((word) => word.startsWith("ALLER-RETOUR"))).toBe(false);

@@ -66,8 +66,8 @@ function pickIn(menu: Exclude<PilotMenu, null>, code: string, mission: MissionSt
 
 /**
  * What a key does to the autopilot of the survey drone, by its `KeyboardEvent.code`, or `null` when it has nothing
- * to do with it: G opens the list of the zones, F the list of the machines out, C asks MIRA to map Dune 7 now, and
- * X stops the autopilot, hovering.
+ * to do with it: G opens the list of the zones, F the list of the machines out, C asks MIRA to take the photos of
+ * the canyon now, and X stops the autopilot, hovering.
  */
 export function pilotAction(menu: PilotMenu, code: string, mission: MissionState): PilotAction | null {
   const picked = menu ? pickIn(menu, code, mission) : null;

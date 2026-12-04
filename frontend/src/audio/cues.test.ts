@@ -132,9 +132,9 @@ describe("cues of the mission", () => {
     expect(cues(moment(), machine("mule", { status: "degraded" }))).toEqual(["lamp"]);
   });
 
-  it("blips for each cell mapped and plays a fanfare when an objective is done", () => {
-    const mapped = withMission({ survey: { ...MORNING.survey, mapped: [4] } });
-    expect(cues(moment(), mapped)).toEqual(["mapBlip"]);
+  it("blips for each view photographed and plays a fanfare when an objective is done", () => {
+    const shot = withMission({ survey: { ...MORNING.survey, shots: [1] } });
+    expect(cues(moment(), shot)).toEqual(["mapBlip"]);
     const objectives = MORNING.objectives.map((objective, rank) => ({ ...objective, done: rank === 0 }));
     expect(cues(moment(), withMission({ objectives }))).toEqual(["fanfare"]);
     expect(cues(withMission({ objectives }), withMission({ objectives }))).toEqual([]);

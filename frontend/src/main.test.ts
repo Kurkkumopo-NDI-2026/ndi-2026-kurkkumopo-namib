@@ -531,7 +531,7 @@ describe("the pause menu", () => {
     press("Digit1", "1");
     viewer.render.mockReturnValueOnce({ ...seatedFrame, focused: "Screen_Minitel" });
     frames[2](2000);
-    expect(viewer.say).toHaveBeenLastCalledWith(expect.arrayContaining(["PUPITRE DESSOUS, CARTE A GAUCHE."]));
+    expect(viewer.say).toHaveBeenLastCalledWith(expect.arrayContaining(["LE PUPITRE DE COMMANDE EST DESSOUS."]));
   });
 
   it("restarts the raid and the visit from the start on 4, or on a click on its entry", async () => {
@@ -574,7 +574,7 @@ describe("the pause menu", () => {
     expect(viewer.focusOn).toHaveBeenCalledOnce();
     expect(readouts.get("#nightfall")).toMatchObject({ hidden: false });
     expect(readouts.get('[data-nightfall="title"]')?.textContent).toBe(
-      "JOUR 1 / 4 · 05:00\nCARTOGRAPHIER LA DUNE 7 AU DRONE",
+      "JOUR 1 / 4 · 05:00\nCARTOGRAPHIER LE CANYON",
     );
 
     pause();
@@ -696,6 +696,24 @@ it("draws every frame and keeps the visor readouts up to date", async () => {
   expect(readouts.get('[data-hud="clock"]')?.textContent).toBe("08:20");
   expect(readouts.get('[data-hud="air"]')?.textContent).toMatch(/^\d+ °C$/);
   expect(frames).toHaveLength(2);
+});
+
+it("shows the objective of the day on the visor once the visit is over, with the step to do now", async () => {
+  const { frames, readouts, skipTutorial } = fakePage();
+  await import("./main");
+  skipTutorial();
+
+  frames[0](1000);
+  expect(readouts.get("#guide")?.textContent).toBe(
+    [
+      "Jour 1 · Cartographier le canyon",
+      "[X] 1. Lancer un drone",
+      " >  2. Photographier le canyon 0 / 3",
+      "       Écran drone : suis le repère PHOTO, touche P",
+      "[ ] 3. Le QG analyse les photos 0 %",
+      "[ ] 4. Envoyer la mule explorer le canyon",
+    ].join("\n"),
+  );
 });
 
 it("runs the mission clock: a day of watch in four and a half minutes, then stops at dusk", async () => {
@@ -820,6 +838,7 @@ describe("the end of the raid", () => {
 
     expect(playUntil(() => readouts.get("#ending")?.hidden === false)).toBe(true);
     expect(shown()).toMatchObject({ day: 1, outcome: "lost", lossReason: "heat" });
+    expect(readouts.get("#guide")?.textContent).toBe("");
     expect(readouts.get('[data-ending="title"]')?.textContent).toBe("Stéphane n'a pas tenu");
     expect(readouts.get('[data-ending="reason"]')?.textContent).toContain("Coup de chaleur");
     expect(readouts.get('[data-ending="recap"]')?.textContent).toBe("");
@@ -1048,7 +1067,7 @@ describe("the tutorial", () => {
       viewing(focused);
       frames[index](index * 1000);
     }
-    expect(viewer.say).toHaveBeenLastCalledWith(expect.arrayContaining(["PUPITRE : A GAUCHE DU MINITEL."]));
+    expect(viewer.say).toHaveBeenLastCalledWith(expect.arrayContaining(["LE PUPITRE EST A GAUCHE DU MINITEL."]));
     dispatch({ type: "standby", device: "droneCharger", standby: true });
     viewing("Screen_Alerts");
     frames[4](4000);
@@ -1056,7 +1075,7 @@ describe("the tutorial", () => {
     viewing("Screen_Map");
     frames[5](5000);
     hear("ETAT");
-    expect(viewer.say).toHaveBeenLastCalledWith(expect.arrayContaining(["JOUR 1 : TIENS JUSQU'AU SOIR."]));
+    expect(viewer.say).toHaveBeenLastCalledWith(expect.arrayContaining(["LA VISITE EST FINIE. JOUR 1 : A TOI DE JOUER."]));
     expect(shown()).toMatchObject({ minute: 300, devices: { droneCharger: { standby: true } } });
 
     frames[6](15000);
@@ -1078,7 +1097,7 @@ describe("the tutorial", () => {
     frames[2](27000);
     expect(line()).toMatchObject({ hidden: true, textContent: "" });
     expect(readouts.has("#tutorial")).toBe(false);
-    expect(readouts.has("#guide")).toBe(false);
+    expect(readouts.get("#guide")?.textContent).toBe("");
   });
 
   it("is skipped from the pause menu, once, with the day handed over, and the game resumes", async () => {

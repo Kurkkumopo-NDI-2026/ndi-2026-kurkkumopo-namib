@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { startMission } from "../game/state";
-import { DUNE_CELLS, MAPPING_CEILING } from "../game/survey";
+import { CANYON_VIEWS, MAPPING_CEILING } from "../game/survey";
 import { ZONES } from "../game/zones";
 import type { Pose } from "../scene/routes";
 import type { Shape } from "./mapShapes";
@@ -11,6 +11,8 @@ const centre: RadarCentre = { machine: "drone1", x: 0, y: 12, z: 0, heading: Mat
 const far: Pose = { x: 500, y: 0, z: -500, heading: 0 };
 const near: Pose = { x: 10, y: 0, z: 20, heading: 0 };
 const poseOf = (id: string): Pose => (id === "mule" ? far : near);
+/** Every view of the canyon photographed: no mark of a view left on the radar. */
+const photographed = { ...mission, survey: { ...mission.survey, shots: CANYON_VIEWS.map((_, index) => index) } };
 const middle = [RADAR.left + RADAR.size / 2, RADAR.top + RADAR.size / 2];
 
 const texts = (shapes: Shape[]) => shapes.flatMap((shape) => (shape.kind === "text" ? [shape.text] : []));
@@ -25,17 +27,32 @@ describe("radarShapes", () => {
     expect(shapes[0]).toMatchObject({ kind: "rect", tone: "back", fill: true });
   });
 
-  it("draws the zones and the cells of Dune 7 where they lie, north up and east right, the mapped ones dark", () => {
-    const shapes = radarShapes({ ...mission, survey: { ...mission.survey, mapped: [0] } }, centre, poseOf);
+  it("draws the zones where they lie, north up and east right", () => {
+    const shapes = radarShapes(mission, centre, poseOf);
     const camp = circles(shapes).find((shape) => shape.dashed && shape.x === middle[0] && shape.y === middle[1]);
     expect(camp?.r).toBeCloseTo(ZONES.camp.radius * 1.5);
     const dune = circles(shapes).find((shape) => shape.dashed && shape.r === ZONES.dune7.radius * 1.5);
     expect(dune?.x).toBeGreaterThan(middle[0]);
     expect(dune?.y).toBeLessThan(middle[1]);
-    const cells = shapes.filter((shape) => shape.kind === "rect" && shape.width < 10);
-    expect(cells).toHaveLength(DUNE_CELLS.length);
-    expect(cells[0]).toMatchObject({ tone: "dim", fill: true });
-    expect(cells[1]).toMatchObject({ tone: "ink", fill: false });
+  });
+
+  it("crosses the views of the canyon photographed, and marks the others bright, pinned to the edge when far", () => {
+    const [belvedere, seep] = CANYON_VIEWS;
+    const nearby: RadarCentre = { ...centre, x: seep.x - 10, z: seep.z + 20 };
+    const shot = { ...mission, survey: { ...mission.survey, shots: [0] } };
+    const shapes = radarShapes(shot, nearby, poseOf);
+    const cross = shapes.find((shape) => shape.kind === "text" && shape.text === "X");
+    expect(cross).toMatchObject({
+      x: middle[0] + (belvedere.x - nearby.x) * 1.5,
+      y: middle[1] + (belvedere.z - nearby.z) * 1.5,
+      tone: "dim",
+    });
+    expect(texts(shapes)).not.toContain("BELVEDERE");
+    const mark = circles(shapes).find((shape) => shape.r === 5 && shape.tone === "ink");
+    expect(mark).toMatchObject({ x: middle[0] + 15, y: middle[1] - 30, fill: false });
+    expect(shapes).toContainEqual(expect.objectContaining({ kind: "text", text: "SOURCE", x: middle[0] + 15, y: middle[1] - 41 }));
+    const pinned = circles(radarShapes(mission, centre, poseOf)).find((shape) => shape.r === 5);
+    expect(pinned).toMatchObject({ x: RADAR.left, y: middle[1] + belvedere.z * 1.5 });
   });
 
   it("names the other machines, pinned to the edge when far", () => {
@@ -48,12 +65,12 @@ describe("radarShapes", () => {
     expect(scout?.y).toBe(middle[1] + 30);
   });
 
-  it("rings the ground the camera maps at its height, and none above the ceiling or for a drone that does not map", () => {
+  it("rings the ground a photo shows at its height, and none above the ceiling or for a drone that takes no photo", () => {
     const ring = (altitude: number | null) =>
-      circles(radarShapes(mission, { ...centre, altitude }, poseOf)).filter(
+      circles(radarShapes(photographed, { ...centre, altitude }, poseOf)).filter(
         (shape) => shape.tone === "ink" && !shape.fill && !shape.dashed,
       );
-    expect(ring(12)[0].r).toBeCloseTo(4.5 * 1.5);
+    expect(ring(12)[0].r).toBeCloseTo(15 * 1.5);
     expect(ring(MAPPING_CEILING + 1)).toEqual([]);
     expect(ring(null)).toEqual([]);
   });

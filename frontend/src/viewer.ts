@@ -93,6 +93,8 @@ const HOME_PITCH = 0.1;
 const OPTION_KEYS = ["1", "2", "3"];
 /** Real seconds the mast camera looks at what just changed, before it goes back to sweeping the camp. */
 const NEWS_SECONDS = 8;
+/** The key that takes a photo from the survey drone, by its `KeyboardEvent.code`. */
+const PHOTO_CODE = "KeyP";
 /** A turn of the mouse smaller than this over a frame, in radians, leaves the drone to its autopilot. */
 const TAKEOVER_YAW = 0.02;
 
@@ -341,6 +343,10 @@ export function createViewer(
       return true;
     }
     if (usePilotKey(code)) {
+      return true;
+    }
+    if (code === PHOTO_CODE && steering()) {
+      dispatch({ type: "photo" });
       return true;
     }
     const picked = cameraOfKey(key, code);

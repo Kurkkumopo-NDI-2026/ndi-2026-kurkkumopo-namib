@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { applyCommand } from "./commands";
 import { advanceObjectives, atWork, WORK } from "./mission";
+import type { SiteId } from "./sites";
 import { type MachineId, type MissionState, startMission } from "./state";
-import { DUNE_CELLS } from "./survey";
 
 function onDay(day: number, state: MissionState = startMission(1)): MissionState {
   return { ...state, day };
@@ -16,8 +16,14 @@ function work(state: MissionState, minutes: number): MissionState {
   return advanceObjectives(state, minutes, state);
 }
 
-function mapped(state: MissionState, cells: readonly number[]): MissionState {
-  return { ...state, survey: { ...state.survey, mapped: cells } };
+function photographed(state: MissionState, shots: readonly number[], analysis = 0): MissionState {
+  return { ...state, survey: { ...state.survey, shots, analysis } };
+}
+
+/** The mule some metres out on its way to a site, out of a trip 100 m long. */
+function heading(state: MissionState, site: SiteId, travelled: number): MissionState {
+  const expedition = { site, path: [], length: 100, travelled };
+  return { ...state, exploration: { ...state.exploration, expedition } };
 }
 
 function objective(state: MissionState, id: string) {
@@ -25,15 +31,21 @@ function objective(state: MissionState, id: string) {
 }
 
 describe("advanceObjectives", () => {
-  it("maps the dune as far as the drone flew over it, and ticks it off once all of it is", () => {
-    const half = DUNE_CELLS.slice(0, DUNE_CELLS.length / 2).map((_, index) => index);
-    const halfway = mapped(onDay(1), half);
-    expect(objective(work(halfway, 60), "survey")).toMatchObject({ progress: 0.5, done: false });
-    const all = mapped(onDay(1), DUNE_CELLS.map((_, index) => index));
-    expect(objective(work(all, 1), "survey")).toMatchObject({ progress: 1, done: true });
+  it("maps the canyon as far as its steps go, and ticks it off once the mule reached a site of the canyon", () => {
+    expect(objective(work(photographed(onDay(1), [0]), 60), "survey")?.progress).toBeCloseTo(0.4 / 3);
+    const charted = photographed(onDay(1), [0, 1, 2], 1);
+    expect(objective(work(charted, 1), "survey")).toMatchObject({ progress: 0.7, done: false });
+    expect(objective(work(heading(charted, "seep", 50), 1), "survey")?.progress).toBeCloseTo(0.85);
+    expect(objective(work(heading(charted, "seep", 100), 1), "survey")).toMatchObject({ progress: 1, done: true });
   });
 
-  it("does not map the dune as time goes by with a drone out but flown nowhere", () => {
+  it("never takes the map of the canyon backwards when the mule is called back on its way", () => {
+    const charted = photographed(onDay(1), [0, 1, 2], 1);
+    const halfway = work(heading(charted, "seep", 50), 1);
+    expect(objective(work(heading(halfway, "seep", 0), 1), "survey")?.progress).toBeCloseTo(0.85);
+  });
+
+  it("does not map the canyon as time goes by with a drone out but no photo taken", () => {
     expect(objective(work(onDay(1), 120), "survey")?.progress).toBe(0);
   });
 
@@ -70,7 +82,7 @@ describe("advanceObjectives", () => {
   });
 
   it("only works on the objectives of the day", () => {
-    const later = work(mapped(send(onDay(2), "mule", true), [0, 1]), 120);
+    const later = work(photographed(send(onDay(2), "mule", true), [0, 1]), 120);
     expect(objective(later, "survey")?.progress).toBe(0);
     expect(objective(later, "samples")?.progress).toBe(0);
   });

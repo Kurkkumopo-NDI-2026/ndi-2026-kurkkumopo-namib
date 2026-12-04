@@ -37,7 +37,7 @@ describe("nightfall", () => {
 
   it("opens a day on its title, without holding the game", () => {
     expect(daybreak(dawn)).toMatchObject({ phase: "title", evening: false, recap: [] });
-    expect(daybreak(dawn).title).toEqual(["JOUR 1 / 4 · 05:00", "CARTOGRAPHIER LA DUNE 7 AU DRONE"]);
+    expect(daybreak(dawn).title).toEqual(["JOUR 1 / 4 · 05:00", "CARTOGRAPHIER LE CANYON"]);
     expect(daybreak({ ...dawn, objectives: [] }).title).toEqual(["JOUR 1 / 4 · 05:00"]);
     expect(holdsGame(daybreak(dawn))).toBe(false);
   });

@@ -1,5 +1,5 @@
 import { MACHINE_IDS, type MachineId, type MissionState } from "../game/state";
-import { CELL_SIZE, sensorRange, surveyCells } from "../game/survey";
+import { canyonViews, photoRange } from "../game/survey";
 import { ZONES } from "../game/zones";
 import type { Pose } from "../scene/routes";
 import { type Dot, type MapTone, type Shape, SHORT_NAMES } from "./mapShapes";
@@ -13,7 +13,7 @@ const TICK_LENGTH = 12;
 /** The drone at the centre of the radar: where it is, which way it faces as the models count headings, and its height. */
 export interface RadarCentre extends Pose {
   readonly machine: MachineId;
-  /** Height above the sand the camera maps from, or `null` for a drone that does not map. */
+  /** Height above the sand the camera shoots from, or `null` for a drone that takes no photo. */
   readonly altitude: number | null;
 }
 
@@ -57,11 +57,14 @@ function tick(at: Dot, heading: number, tone: MapTone): Shape {
   return { kind: "line", points: [at, tip], tone, width: 2 };
 }
 
-function cellShapes(mission: MissionState, centre: Pose): Shape[] {
-  const side = CELL_SIZE * SCALE - 1;
-  return surveyCells(mission).map((cell) => {
-    const [x, y] = toRadar(centre, cell.x - CELL_SIZE / 2, cell.z - CELL_SIZE / 2);
-    return { kind: "rect", x, y, width: side, height: side, tone: cell.mapped ? "dim" : "ink", fill: cell.mapped };
+/** The views of the canyon: a cross once photographed, else a bright mark, pinned to the edge when far. */
+function viewShapes(mission: MissionState, centre: Pose): Shape[] {
+  return canyonViews(mission).flatMap((view): Shape[] => {
+    if (view.shot) {
+      return [text(toRadar(centre, view.x, view.z), "X", "dim")];
+    }
+    const at = toRadar(centre, view.x, view.z, true);
+    return [circle(at, 5, "ink", false), text([at[0], at[1] - 11], view.label, "ink")];
   });
 }
 
@@ -74,20 +77,20 @@ function machineShapes(centre: RadarCentre, poseOf: (id: MachineId) => Pose): Sh
 }
 
 /**
- * The radar inset of the feed of a drone, north up, the drone at its centre with its heading: the zones, the cells of
- * Dune 7 bright until mapped, the ground the camera maps from its height, and the other machines, pinned to the edge
- * when far. To be painted clipped to the square of RADAR.
+ * The radar inset of the feed of a drone, north up, the drone at its centre with its heading: the zones, the views of
+ * the canyon bright until photographed, the ground a photo shows from its height, and the other machines, pinned to
+ * the edge when far. To be painted clipped to the square of RADAR.
  */
 export function radarShapes(mission: MissionState, centre: RadarCentre, poseOf: (id: MachineId) => Pose): Shape[] {
   const zones = Object.values(ZONES).flatMap((zone) => {
     const at = toRadar(centre, zone.x, zone.z);
     return [circle(at, zone.radius * SCALE, "dim", false, true)];
   });
-  const range = centre.altitude === null ? 0 : sensorRange(centre.altitude);
+  const range = centre.altitude === null ? 0 : photoRange(centre.altitude);
   return [
     { kind: "rect", x: RADAR.left, y: RADAR.top, width: RADAR.size, height: RADAR.size, tone: "back", fill: true },
     ...zones,
-    ...cellShapes(mission, centre),
+    ...viewShapes(mission, centre),
     ...machineShapes(centre, poseOf),
     ...(range > 0 ? [circle(CENTRE, range * SCALE, "ink", false)] : []),
     tick(CENTRE, centre.heading, "ink"),

@@ -16,12 +16,15 @@ import { SITE_IDS, type SiteId } from "./sites";
 import { DAY_START, type Machine, type MissionState, startMission } from "./state";
 import { tick } from "./tick";
 
-/** Day 1 at dawn with every site discovered, the mule at the camp. */
-const known: MissionState = (() => {
+/** Day 1 at dawn with every site discovered, before the QG sent its map of the canyon, the mule at the camp. */
+const uncharted: MissionState = (() => {
   const start = startMission(7);
   const found = SITE_IDS.map((site) => ({ site, day: 1, minute: DAY_START }));
   return { ...start, exploration: { ...start.exploration, found } };
 })();
+
+/** The same morning with the map of the canyon in. */
+const known: MissionState = { ...uncharted, survey: { ...uncharted.survey, shots: [0, 1, 2], analysis: 1 } };
 
 function withMule(state: MissionState, changes: Partial<Machine>): MissionState {
   return { ...state, machines: { ...state.machines, mule: { ...state.machines.mule, ...changes } } };
@@ -67,6 +70,14 @@ describe("planExpedition", () => {
     const need = Math.ceil(planExpedition(known, "acacia").battery + BATTERY_RESERVE);
     expect(refusal(withMule(known, { battery: 30 }), "acacia")).toBe(`BATTERIE INSUFFISANTE : ${need} % REQUIS`);
     expect(refusal({ ...known, minute: 19 * 60 + 50 })).toBe("RETOUR APRES LA NUIT");
+  });
+
+  it("keeps the mule off the canyon until the QG sent its map, a site not discovered refused first", () => {
+    expect(planExpedition(uncharted, "seep").refusal).toBe("CANYON SANS CARTE DU QG");
+    expect(planExpedition(uncharted, "acacia").refusal).toBe("CANYON SANS CARTE DU QG");
+    expect(planExpedition(uncharted, "arch").refusal).toBeNull();
+    expect(planExpedition(startMission(7), "seep").refusal).toBe("SITE NON DECOUVERT");
+    expect(launchExpedition(uncharted, "seep")).toBe(uncharted);
   });
 
   it("lets the mule go once the objective of the day is done", () => {

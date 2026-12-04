@@ -558,10 +558,10 @@ describe("the cameras of the drone screen", () => {
 
   it("shows the camera of drone 1 at first, as it flies the survey, and the keys that work", () => {
     const { texts, feedCamera } = setupDrone();
-    expect(texts).toContain("CAMERA DRONE 1 · EN VOL VERS LA DUNE 7");
+    expect(texts).toContain("CAMERA DRONE 1 · PHOTOS DU CANYON 0 / 3");
     expect(texts).toContain("1 MAT  [2 DRONE 1]  3 DRONE 2 · V JOUR");
-    expect(texts).toContain("G ALLER · F SUIVRE · C CARTO · X STOP · ESPACE/MAJ : HAUT/BAS");
-    expect(texts).toContain("TU PILOTES · SOURIS : CAP · ZQSD : AVANCER");
+    expect(texts).toContain("P PHOTO · C AUTO · G ALLER · F SUIVRE · X STOP · ESPACE/MAJ : HAUT/BAS");
+    expect(texts).toContain("TU PILOTES · SOURIS : CAP · ZQSD : AVANCER · P : PHOTO");
     expect(texts).toContain("BATT 100 %");
     expect(feedCamera().near).toBeLessThan(0.5);
   });
@@ -625,7 +625,7 @@ describe("the cameras of the drone screen", () => {
     viewer.render(6, mission);
     const second = docked(docked(mission, "drone2", true), "drone1", false);
     viewer.render(7, second);
-    expect(title()).toBe("CAMERA DRONE 2 · EN VOL VERS LA DUNE 7");
+    expect(title()).toBe("CAMERA DRONE 2 · PHOTOS DU CANYON 0 / 3");
     viewer.type("1", "Digit1");
     viewer.render(8, second);
     viewer.render(9, second);
@@ -685,6 +685,15 @@ describe("steering the survey drone from its camera", () => {
       { type: "steer", thrust: 0, strafe: -1, climb: 0, yaw: 0 },
       { type: "steer", thrust: 0, strafe: 0, climb: 0, yaw: 0 },
     ]);
+  });
+
+  it("takes a photo on P while it steers the survey drone, and none on another camera", () => {
+    const { viewer, orders } = setupSteer();
+    expect(viewer.type("p", "KeyP")).toBe(true);
+    expect(orders).toEqual([{ type: "photo" }]);
+    viewer.type("1", "Digit1");
+    expect(viewer.type("p", "KeyP")).toBe(false);
+    expect(orders).toEqual([{ type: "photo" }]);
   });
 
   it("puts the stick back to neutral on leaving the screen", () => {
@@ -845,10 +854,10 @@ describe("the autopilot from the drone screen", () => {
     expect(viewer.type("c", "KeyC")).toBe(false);
   });
 
-  it("points at Dune 7 with its distance on the camera of the survey drone, and draws the radar", () => {
+  it("points at the next view of the canyon with its distance on the camera of the survey drone, and draws the radar", () => {
     const { viewer, texts } = setupPilot();
     viewer.render(5.1, mission);
-    expect(texts.some((text) => /^DUNE 7 · \d+ M$/.test(text))).toBe(true);
+    expect(texts.some((text) => /^PHOTO BELVEDERE · \d+ M$/.test(text))).toBe(true);
     expect(texts).toEqual(expect.arrayContaining(["N", "50 M", "CH2019"]));
     const going = applyCommand(flySurvey(mission, 0.01), { type: "autopilot", autopilot: { mode: "goto", zone: "camp" } });
     viewer.render(5.2, going);
@@ -864,7 +873,7 @@ describe("the autopilot from the drone screen", () => {
     viewer.type("3", "Digit3");
     viewer.render(5.2, mission);
     expect(texts).toContain("50 M");
-    expect(texts.some((text) => text.startsWith("DUNE 7 · "))).toBe(false);
+    expect(texts.some((text) => text.startsWith("PHOTO BELVEDERE · "))).toBe(false);
   });
 });
 
