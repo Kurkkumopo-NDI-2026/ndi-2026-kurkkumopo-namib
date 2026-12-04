@@ -44,11 +44,10 @@ export function drawMonitor(canvas: Canvas, box: Box, page: ScreenPage, label = 
   const ink = INKS[page.ink] ?? INKS[GREEN];
   const inner = box.width - 2;
   const text = box.width - 4;
-  const rows = box.height - 3;
-  const showKeys = page.keys !== "" && rows > 0;
+  const showKeys = page.keys !== "" && box.height > 3;
   drawFrame(canvas, box, foreground(ink));
   canvas.write(box.x + 1, box.y + 1, ` ${fit(page.title, inner - 1)}`.padEnd(inner), banner(ink));
-  page.lines.slice(0, Math.max(0, rows - (showKeys ? 1 : 0))).forEach((line, index) => {
+  page.lines.slice(0, bodyRows(box, page.keys)).forEach((line, index) => {
     canvas.write(box.x + 2, box.y + 2 + index, fit(textOf(line), text), styleOf(line, ink));
   });
   if (showKeys) {
@@ -57,6 +56,11 @@ export function drawMonitor(canvas: Canvas, box: Box, page: ScreenPage, label = 
   if (label !== "") {
     canvas.write(box.x + 2, box.y + box.height - 1, ` ${fit(label, text - 2)} `, `1;${foreground(LABEL_INK)}`);
   }
+}
+
+export function bodyRows(box: Box, keys: string): number {
+  const rows = box.height - 3;
+  return Math.max(0, rows - (keys !== "" && rows > 0 ? 1 : 0));
 }
 
 function drawFrame(canvas: Canvas, box: Box, style: string): void {
