@@ -208,6 +208,65 @@ body {
   font-size: 22px;
 }
 
+/* The menu takes the cursor, freed while it is open. */
+.hud-pause {
+  top: 50%;
+  left: 50%;
+  gap: 8px;
+  width: min(420px, 80vw);
+  box-sizing: border-box;
+  padding: 24px 36px 26px;
+  background: var(--holo-backing);
+  pointer-events: auto;
+  transform: translate(-50%, -50%);
+}
+
+#pause:not([hidden]) {
+  display: grid;
+}
+
+.hud-pause h2 {
+  margin: 0 0 8px;
+  font-size: 26px;
+  font-weight: normal;
+  letter-spacing: 0.1em;
+  text-align: center;
+}
+
+.hud-pause button {
+  padding: 8px 14px;
+  border: 1px solid var(--holo-dim);
+  background: var(--holo-glass);
+  color: inherit;
+  font: inherit;
+  font-size: 15px;
+  letter-spacing: inherit;
+  text-align: left;
+  text-shadow: inherit;
+  text-transform: inherit;
+  cursor: pointer;
+}
+
+.hud-pause button:hover,
+.hud-pause button:focus-visible {
+  border-color: var(--holo);
+  background: rgb(111 233 255 / 22%);
+  outline: none;
+}
+
+.hud-pause ul {
+  margin: 12px 0 0;
+  padding: 12px 0 0;
+  border-top: 1px solid var(--holo-dim);
+  color: var(--holo-dim);
+  list-style: none;
+  text-transform: none;
+}
+
+.hud-pause li {
+  padding: 2px 0;
+}
+
 .hud-aim:empty,
 .hud-hint-seat,
 .hud-hint-screen,

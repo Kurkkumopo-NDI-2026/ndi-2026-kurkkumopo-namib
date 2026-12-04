@@ -56,11 +56,22 @@ function fakePage() {
   const setProperty = vi.fn();
   const toggle = vi.fn();
   const frames: ((milliseconds: number) => void)[] = [];
+  const buttons = ["resume", "skip", "restart"].map((choice) => {
+    const clicks: (() => void)[] = [];
+    return {
+      dataset: { pause: choice },
+      hidden: false,
+      textContent: "",
+      addEventListener: (_type: string, listener: () => void) => clicks.push(listener),
+      click: () => clicks.forEach((listener) => listener()),
+    };
+  });
   const page = {
     pointerLockElement: null as unknown,
     body: { classList: { toggle }, style: { setProperty } },
     addEventListener: listen,
     createElement: vi.fn((tag: string) => ({ tag })),
+    querySelectorAll: (selector: string) => (selector === "[data-pause]" ? buttons : []),
     querySelector: (selector: string) => {
       if (selector === "#view") {
         return canvas;
@@ -91,9 +102,38 @@ function fakePage() {
     listeners.get(type)?.(event(movementX, movementY, pointerType, "", ""));
   const press = (code: string, key = "", modifiers: Modifiers = {}) =>
     listeners.get("keydown")?.({ ...event(0, 0, "", code, key), ...modifiers });
+  /** Leaves the first screen with its key, then forgets the keys pressed so far. */
+  const start = () => {
+    press("Digit1", "1");
+    preventDefault.mockClear();
+  };
+  /** Opens the pause menu on Escape, the way the browser lets the page see it when it holds no pointer. */
+  const pause = () => press("Escape", "Escape");
   /** Skips the tutorial the way a returning player does, so that the mission runs from the first frame. */
-  const skipTutorial = () => press("F2", "F2");
-  return { page, canvas, readouts, toggle, setProperty, frames, fire, press, preventDefault, skipTutorial };
+  const skipTutorial = () => {
+    start();
+    pause();
+    press("Digit2", "2");
+  };
+  const menu = () => readouts.get("#pause");
+  const shownEntries = () => buttons.filter(({ hidden }) => !hidden).map(({ textContent }) => textContent);
+  return {
+    page,
+    canvas,
+    readouts,
+    toggle,
+    setProperty,
+    frames,
+    fire,
+    press,
+    preventDefault,
+    buttons,
+    start,
+    pause,
+    skipTutorial,
+    menu,
+    shownEntries,
+  };
 }
 
 beforeEach(() => {
@@ -120,8 +160,9 @@ it("loads every model and hands them to the viewer", async () => {
 });
 
 it("carries out the orders given from the cockpit on the mission", async () => {
-  const { frames } = fakePage();
+  const { frames, start } = fakePage();
   await import("./main");
+  start();
 
   const dispatch = createViewer.mock.calls[0][3] as (command: unknown) => void;
   dispatch({ type: "standby", device: "lab", standby: true });
@@ -185,115 +226,323 @@ it("caps the pixel ratio and fits the view to the window", async () => {
   expect(viewer.resize).toHaveBeenCalledTimes(2);
 });
 
-it("takes the pointer on click, so that no cursor is shown", async () => {
-  const { canvas, page, toggle, fire } = fakePage();
+describe("the first screen", () => {
+  it("only offers to start, and holds the game until then", async () => {
+    const { frames, menu, shownEntries, press, fire } = fakePage();
+    await import("./main");
+
+    frames[0](30000);
+    expect(menu()).toMatchObject({ hidden: false });
+    expect(shownEntries()).toEqual(["1 · Commencer"]);
+    expect(viewer.render).toHaveBeenLastCalledWith(0, expect.objectContaining({ minute: 300 }));
+    press("Digit2", "2");
+    press("Space", " ");
+    fire("pointermove", 10, 5, "touch");
+    expect(viewer.type).not.toHaveBeenCalled();
+    expect(viewer.leave).not.toHaveBeenCalled();
+    expect(viewer.look).not.toHaveBeenCalled();
+  });
+
+  it("stays when the pointer is let go before the start", async () => {
+    const { frames, page, fire, menu } = fakePage();
+    await import("./main");
+
+    page.pointerLockElement = null;
+    fire("pointerlockchange");
+    frames[0](1000);
+    expect(menu()).toMatchObject({ hidden: false });
+    expect(viewer.leave).not.toHaveBeenCalled();
+  });
+
+  it("starts on 1, whatever the layout types, takes the pointer, and runs the scene from then on", async () => {
+    const { canvas, frames, menu, press, preventDefault } = fakePage();
+    await import("./main");
+
+    frames[0](30000);
+    press("Digit1", "&");
+    expect(preventDefault).toHaveBeenCalledOnce();
+    expect(canvas.requestPointerLock).toHaveBeenCalledOnce();
+    frames[1](32000);
+    expect(menu()).toMatchObject({ hidden: true });
+    expect(viewer.render).toHaveBeenLastCalledWith(2, expect.anything());
+  });
+
+  it("starts on a click on the scene, without opening what lies under the cursor", async () => {
+    const { canvas, fire, frames, menu } = fakePage();
+    await import("./main");
+
+    fire("click", 960, 180);
+    expect(viewer.click).not.toHaveBeenCalled();
+    expect(canvas.requestPointerLock).toHaveBeenCalledOnce();
+    frames[0](1000);
+    expect(menu()).toMatchObject({ hidden: true });
+  });
+});
+
+it("takes the pointer once started, so that no cursor is shown", async () => {
+  const { canvas, page, toggle, fire, start } = fakePage();
   await import("./main");
 
-  fire("click");
+  start();
   expect(canvas.requestPointerLock).toHaveBeenCalledOnce();
   page.pointerLockElement = canvas;
   fire("pointerlockchange");
   expect(toggle).toHaveBeenLastCalledWith("looking", true);
-  expect(viewer.leave).not.toHaveBeenCalled();
   page.pointerLockElement = null;
   fire("pointerlockchange");
   expect(toggle).toHaveBeenLastCalledWith("looking", false);
 });
 
-it("opens the monitor under the pointer on a click with the cursor", async () => {
-  const { fire } = fakePage();
+it("opens the monitor under the pointer on a click with the cursor, while the pointer was never taken", async () => {
+  const { fire, start } = fakePage();
   await import("./main");
+  start();
 
   fire("click", 960, 180);
   expect(viewer.click).toHaveBeenLastCalledWith(0.5, 0.5);
 });
 
 it("opens the monitor under the reticle once the pointer is taken", async () => {
-  const { canvas, page, fire } = fakePage();
+  const { canvas, page, fire, start } = fakePage();
   await import("./main");
+  start();
 
   page.pointerLockElement = canvas;
   fire("click", 960, 180);
   expect(viewer.click).toHaveBeenLastCalledWith(0, 0);
-  expect(canvas.requestPointerLock).not.toHaveBeenCalled();
-});
-
-it("goes back to the seat when the pointer is released", async () => {
-  const { page, fire } = fakePage();
-  await import("./main");
-
-  page.pointerLockElement = null;
-  fire("pointerlockchange");
-  expect(viewer.leave).toHaveBeenCalledOnce();
-});
-
-it("only takes the pointer back on the click after it was released, so as not to open a monitor", async () => {
-  const { canvas, page, fire } = fakePage();
-  await import("./main");
-
-  page.pointerLockElement = canvas;
-  fire("pointerlockchange");
-  page.pointerLockElement = null;
-  fire("pointerlockchange");
-  expect(viewer.leave).toHaveBeenCalledOnce();
-  fire("click", 960, 180);
-  expect(viewer.click).not.toHaveBeenCalled();
   expect(canvas.requestPointerLock).toHaveBeenCalledOnce();
 });
 
-it("catches a refused pointer, and asks again on the next click", async () => {
-  const { canvas, fire } = fakePage();
-  const refusal = Promise.reject(new DOMException("exited the lock", "SecurityError"));
-  const caught = vi.spyOn(refusal, "catch");
-  canvas.requestPointerLock.mockReturnValueOnce(refusal);
-  await import("./main");
+describe("the pause menu", () => {
+  const shown = () => viewer.render.mock.lastCall?.[1] as MissionState;
 
-  fire("click");
-  expect(caught).toHaveBeenCalledOnce();
-  fire("click");
-  expect(canvas.requestPointerLock).toHaveBeenCalledTimes(2);
+  it("opens when the pointer is let go, on the screen in view, and stands the game still", async () => {
+    const { canvas, page, fire, frames, menu, shownEntries, skipTutorial } = fakePage();
+    await import("./main");
+    skipTutorial();
+    page.pointerLockElement = canvas;
+    fire("pointerlockchange");
+
+    frames[0](10000);
+    const minute = shown().minute;
+    expect(menu()).toMatchObject({ hidden: true });
+    page.pointerLockElement = null;
+    fire("pointerlockchange");
+    frames[1](70000);
+    expect(viewer.leave).not.toHaveBeenCalled();
+    expect(menu()).toMatchObject({ hidden: false });
+    expect(shownEntries()).toEqual(["1 · Reprendre", "3 · Recommencer"]);
+    expect(viewer.render).toHaveBeenLastCalledWith(10, expect.anything());
+    expect(shown()).toMatchObject({ minute, vigilance: { idleSeconds: 10 } });
+  });
+
+  it("opens on Escape when the browser lets the page see it", async () => {
+    const { frames, menu, start, pause, preventDefault } = fakePage();
+    await import("./main");
+    start();
+
+    pause();
+    expect(preventDefault).toHaveBeenCalledOnce();
+    expect(viewer.leave).not.toHaveBeenCalled();
+    frames[0](1000);
+    expect(menu()).toMatchObject({ hidden: false });
+  });
+
+  it("offers to skip the visit while it runs", async () => {
+    const { frames, start, pause, shownEntries } = fakePage();
+    await import("./main");
+    start();
+    pause();
+
+    frames[0](1000);
+    expect(shownEntries()).toEqual(["1 · Reprendre", "2 · Passer la visite", "3 · Recommencer"]);
+  });
+
+  it("gives no key nor pointer move to the game while open, and Escape again changes nothing", async () => {
+    const { fire, press, start, pause, preventDefault } = fakePage();
+    await import("./main");
+    start();
+    pause();
+
+    press("KeyA", "a");
+    press("Space", " ");
+    press("Digit4", "4");
+    pause();
+    fire("pointermove", 10, 5, "touch");
+    expect(viewer.type).toHaveBeenCalledTimes(1);
+    expect(viewer.leave).not.toHaveBeenCalled();
+    expect(viewer.look).not.toHaveBeenCalled();
+    expect(preventDefault).toHaveBeenCalledOnce();
+  });
+
+  it("resumes on 1, and takes the pointer back", async () => {
+    const { canvas, frames, press, start, pause, menu } = fakePage();
+    await import("./main");
+    start();
+    pause();
+    frames[0](1000);
+
+    press("Numpad1", "1");
+    expect(canvas.requestPointerLock).toHaveBeenCalledTimes(2);
+    frames[1](3000);
+    expect(menu()).toMatchObject({ hidden: true });
+    expect(viewer.render).toHaveBeenLastCalledWith(2, expect.anything());
+  });
+
+  it("resumes on a click on its entry, or on the scene, without opening a monitor", async () => {
+    const { canvas, fire, buttons, start, pause } = fakePage();
+    await import("./main");
+    start();
+
+    pause();
+    buttons[0].click();
+    expect(canvas.requestPointerLock).toHaveBeenCalledTimes(2);
+    pause();
+    fire("click", 960, 180);
+    expect(canvas.requestPointerLock).toHaveBeenCalledTimes(3);
+    expect(viewer.click).not.toHaveBeenCalled();
+    fire("click", 960, 180);
+    expect(viewer.click).toHaveBeenCalledOnce();
+  });
+
+  it("only takes the pointer back on a click without it, once it was taken", async () => {
+    const { canvas, page, fire, start } = fakePage();
+    await import("./main");
+    start();
+    page.pointerLockElement = canvas;
+    fire("pointerlockchange");
+    page.pointerLockElement = null;
+    fire("pointerlockchange");
+    fire("click");
+
+    fire("click", 960, 180);
+    expect(viewer.click).not.toHaveBeenCalled();
+    expect(canvas.requestPointerLock).toHaveBeenCalledTimes(3);
+  });
+
+  it("lets the game run with the cursor when the first pointer is refused", async () => {
+    const { canvas, frames, start, menu } = fakePage();
+    canvas.requestPointerLock.mockReturnValueOnce(Promise.reject(new DOMException("no lock", "NotSupportedError")));
+    await import("./main");
+
+    start();
+    await Promise.resolve();
+    await Promise.resolve();
+    frames[0](1000);
+    expect(menu()).toMatchObject({ hidden: true });
+  });
+
+  it("opens again when the browser refuses the pointer it gave before, right after Escape", async () => {
+    const { canvas, page, fire, frames, press, start, menu } = fakePage();
+    await import("./main");
+    start();
+    page.pointerLockElement = canvas;
+    fire("pointerlockchange");
+    page.pointerLockElement = null;
+    fire("pointerlockchange");
+
+    canvas.requestPointerLock.mockReturnValueOnce(Promise.reject(new DOMException("exited the lock", "SecurityError")));
+    press("Digit1", "1");
+    await Promise.resolve();
+    await Promise.resolve();
+    frames[0](1000);
+    expect(menu()).toMatchObject({ hidden: false });
+  });
+
+  it("waits for it to close before telling the tutorial that the view changed", async () => {
+    const { frames, start, pause, press } = fakePage();
+    await import("./main");
+    start();
+    viewer.render.mockReturnValueOnce({ ...seatedFrame, focused: "Screen_Minitel" });
+    frames[0](0);
+
+    pause();
+    frames[1](1000);
+    expect(viewer.say).toHaveBeenCalledOnce();
+    press("Digit1", "1");
+    frames[2](2000);
+    expect(viewer.say).toHaveBeenLastCalledWith(miraLines({ step: 1, skipped: false }));
+  });
+
+  it("restarts the mission and the visit from the start on 3, or on a click on its entry", async () => {
+    const { canvas, frames, press, buttons, skipTutorial, pause } = fakePage();
+    await import("./main");
+    skipTutorial();
+    frames[0](100000);
+    expect(shown().minute).toBeGreaterThan(300);
+
+    pause();
+    press("Digit3", "3");
+    expect(viewer.focusOn).toHaveBeenLastCalledWith("Screen_Minitel");
+    expect(viewer.say).toHaveBeenLastCalledWith(miraLines(TUTORIAL_START));
+    expect(canvas.requestPointerLock).toHaveBeenCalledTimes(3);
+    frames[1](160000);
+    expect(shown()).toMatchObject({ day: 1, minute: 300, vigilance: { idleSeconds: 0 } });
+
+    pause();
+    buttons[2].click();
+    expect(viewer.focusOn).toHaveBeenCalledTimes(3);
+  });
+
+  it("hides the end screen while it is open, and shows it again once closed", async () => {
+    const { frames, readouts, skipTutorial, pause, press } = fakePage();
+    await import("./main");
+    skipTutorial();
+
+    for (let day = 0; day <= 4; day += 1) {
+      frames[day](day * 270000 + 1000);
+    }
+    expect(readouts.get("#ending")).toMatchObject({ hidden: false });
+    pause();
+    frames[5](1090000);
+    expect(readouts.get("#ending")).toMatchObject({ hidden: true });
+    expect(readouts.get("#pause")).toMatchObject({ hidden: false });
+    press("Digit1", "1");
+    frames[6](1100000);
+    expect(readouts.get("#ending")).toMatchObject({ hidden: false });
+  });
 });
 
 it("goes back to the seat on Space, a key the browser leaves to the page", async () => {
-  const { press, preventDefault } = fakePage();
+  const { press, preventDefault, start } = fakePage();
   await import("./main");
+  start();
 
   press("Space");
   expect(viewer.leave).toHaveBeenCalledOnce();
   expect(preventDefault).toHaveBeenCalledOnce();
 });
 
-it("goes back to the seat on Escape when the browser lets the page see it", async () => {
-  const { press } = fakePage();
-  await import("./main");
-
-  press("Escape");
-  expect(viewer.leave).toHaveBeenCalledOnce();
-});
-
 it("goes back to the seat on Tab, the way back from the Minitel", async () => {
-  const { press } = fakePage();
+  const { press, start } = fakePage();
   await import("./main");
+  start();
 
   press("Tab", "Tab");
   expect(viewer.type).toHaveBeenCalledWith("Tab");
   expect(viewer.leave).toHaveBeenCalledOnce();
 });
 
-it("types on the Minitel the keys it takes, Space included, without going back", async () => {
-  const { press, preventDefault } = fakePage();
+it("types on the Minitel the keys it takes, Space and digits included, without going back", async () => {
+  const { press, preventDefault, start } = fakePage();
   await import("./main");
+  start();
 
   viewer.type.mockReturnValueOnce(true);
   press("Space", " ");
+  viewer.type.mockReturnValueOnce(true);
+  press("Digit2", "2");
   expect(viewer.type).toHaveBeenCalledWith(" ");
-  expect(preventDefault).toHaveBeenCalledOnce();
+  expect(viewer.type).toHaveBeenCalledWith("2");
+  expect(preventDefault).toHaveBeenCalledTimes(2);
   expect(viewer.leave).not.toHaveBeenCalled();
+  expect(viewer.say).toHaveBeenCalledOnce();
 });
 
 it("leaves the shortcuts of the browser alone, but types with AltGr", async () => {
-  const { press } = fakePage();
+  const { press, start } = fakePage();
   await import("./main");
+  start();
 
   press("KeyR", "r", { ctrlKey: true });
   press("KeyC", "c", { metaKey: true });
@@ -303,8 +552,9 @@ it("leaves the shortcuts of the browser alone, but types with AltGr", async () =
 });
 
 it("ignores the other keys", async () => {
-  const { press, preventDefault } = fakePage();
+  const { press, preventDefault, start } = fakePage();
   await import("./main");
+  start();
 
   press("KeyA");
   expect(viewer.leave).not.toHaveBeenCalled();
@@ -330,8 +580,9 @@ it("shows the glitch, the focused state and what is aimed at on each frame", asy
 });
 
 it("turns the head only while the pointer is taken, or by touch", async () => {
-  const { canvas, page, fire } = fakePage();
+  const { canvas, page, fire, start } = fakePage();
   await import("./main");
+  start();
 
   fire("pointermove", 10, 5);
   expect(viewer.look).not.toHaveBeenCalled();
@@ -420,16 +671,19 @@ describe("the tutorial", () => {
   });
 
   it("holds the mission clock, the countdowns and the idle time while it runs", async () => {
-    const { frames } = fakePage();
+    const { frames, start } = fakePage();
     await import("./main");
+    start();
 
     frames[0](60000);
+    expect(viewer.render).toHaveBeenLastCalledWith(60, expect.anything());
     expect(shown()).toMatchObject({ day: 1, minute: 300, vigilance: { idleSeconds: 0 } });
   });
 
   it("is done by doing each step for real, then lets the mission run", async () => {
-    const { frames } = fakePage();
+    const { frames, start } = fakePage();
     await import("./main");
+    start();
     const dispatch = createViewer.mock.calls[0][3] as (command: unknown) => void;
     const hear = createViewer.mock.calls[0][4] as (text: string) => void;
 
@@ -453,15 +707,16 @@ describe("the tutorial", () => {
   });
 
   it("shows its steps on the visor, the current one with what to do, until it is over", async () => {
-    const { frames, readouts, press } = fakePage();
+    const { frames, readouts, start, pause, press } = fakePage();
     await import("./main");
+    start();
     const panel = readouts.get("#tutorial");
     const items = vi.mocked(readouts.get('[data-tutorial="steps"]')!.replaceChildren).mock.calls[0] as {
       textContent: string;
       className: string;
     }[];
 
-    expect(readouts.get('[data-tutorial="skip"]')?.textContent).toBe("F2 : passer le tutoriel");
+    expect(readouts.get('[data-tutorial="skip"]')?.textContent).toBe("Échap puis 2 : passer la visite");
     viewing("Screen_Minitel");
     frames[0](0);
     viewing(null);
@@ -475,22 +730,27 @@ describe("the tutorial", () => {
     ]);
     expect(readouts.get('[data-tutorial="action"]')?.textContent).toContain("Check-list");
 
-    press("F2", "F2");
+    pause();
+    press("Digit2", "2");
     frames[2](2000);
     expect(panel).toMatchObject({ hidden: true });
     expect(readouts.get('[data-tutorial="action"]')?.textContent).toBe("");
   });
 
-  it("is skipped with its key at any time, once", async () => {
-    const { frames, press, preventDefault } = fakePage();
+  it("is skipped from the pause menu, once, and the game resumes", async () => {
+    const { canvas, frames, press, start, pause, buttons } = fakePage();
     await import("./main");
+    start();
 
-    press("F2", "F2");
-    expect(preventDefault).toHaveBeenCalledOnce();
+    pause();
+    press("Digit2", "2");
     expect(viewer.say).toHaveBeenLastCalledWith(miraLines(advance(TUTORIAL_START, { kind: "skip" })));
-    press("F2", "F2");
+    expect(canvas.requestPointerLock).toHaveBeenCalledTimes(2);
+    pause();
+    press("Digit2", "2");
+    buttons[1].click();
     expect(viewer.say).toHaveBeenCalledTimes(2);
-    expect(viewer.type).not.toHaveBeenCalled();
+    expect(viewer.type).not.toHaveBeenCalledWith("2");
     frames[0](10000);
     expect(shown().minute).toBeGreaterThan(300);
   });

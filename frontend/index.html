@@ -41,6 +41,18 @@
         <p data-ending="objectives"></p>
         <output data-ending="score"></output>
       </section>
+      <section id="pause" class="hud-panel hud-pause" aria-label="Menu">
+        <h2 data-pause-title>Raid Dune 7</h2>
+        <button type="button" data-pause="resume">1 · Commencer</button>
+        <button type="button" data-pause="skip" hidden>2 · Passer la visite</button>
+        <button type="button" data-pause="restart" hidden>3 · Recommencer</button>
+        <ul>
+          <li>Clic sur un écran : l'ouvrir</li>
+          <li>Clic sur une commande : l'actionner</li>
+          <li>Clic ou Espace : retour au poste</li>
+          <li>Échap : pause</li>
+        </ul>
+      </section>
       <p class="hud-hint hud-hint-minitel">Tapez · Entrée : envoyer · Clic ou Tab : retour au poste · Échap : lâcher le regard</p>
     </div>
     <script type="module" src="/src/main.ts"></script>

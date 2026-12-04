@@ -11,12 +11,12 @@ import { MODEL_NAMES, modelUrl } from "./scene/assets";
 import { ENDING_FIELDS, endingTexts } from "./view/ending";
 import type { FocusTarget } from "./view/focus";
 import { HUD_FIELDS, hudReadouts } from "./view/hud";
+import { choiceOf, isPaused, letGo, PAUSE_START, type PauseChoice, pauseMenu } from "./view/pause";
 import {
   advance,
   isRunning,
   miraLines,
   SKIP_HINT,
-  SKIP_KEY,
   TUTORIAL_START,
   type TutorialSignal,
   tutorialPanel,
@@ -42,6 +42,12 @@ const viewer = createViewer(new Map(loaded), renderer, () => document.createElem
 
 /** The game opens on the Minitel, where MIRA leads the tutorial. The mission waits for it to end. */
 let tutorial = TUTORIAL_START;
+/** Opens the tutorial on the Minitel, where MIRA starts it. */
+const openTutorial = (): void => {
+  tutorial = TUTORIAL_START;
+  viewer.focusOn("Screen_Minitel");
+  viewer.say(miraLines(tutorial));
+};
 const learn = (signal: TutorialSignal): void => {
   const next = advance(tutorial, signal);
   if (next !== tutorial) {
@@ -49,8 +55,7 @@ const learn = (signal: TutorialSignal): void => {
   }
   tutorial = next;
 };
-viewer.focusOn("Screen_Minitel");
-viewer.say(miraLines(tutorial));
+openTutorial();
 
 const fit = (): void => viewer.resize(window.innerWidth, window.innerHeight);
 window.addEventListener("resize", fit);
@@ -59,7 +64,11 @@ fit();
 /** The demo always replays the same mission. */
 const DEMO_SEED = 2019;
 let mission = startMission(DEMO_SEED);
-let missionSeconds = 0;
+/** Time of the last frame, and seconds of play since the start, the pauses left out: what the scene runs on. */
+let frameSeconds = 0;
+let playSeconds = 0;
+/** The game waits on the menu of the first screen until the first start. */
+let pause = PAUSE_START;
 
 const isLooking = (): boolean => document.pointerLockElement === canvas;
 /** Set once the pointer has been taken: from then on, a click without it only takes it back. */
@@ -68,7 +77,39 @@ let hasLooked = false;
 const stir = (): void => {
   mission = heedOrder(mission);
 };
+/** Takes the look, or opens the menu again when the browser refuses a pointer it gave before. */
+const takeLook = (): void => {
+  // Refused right after Escape until the next try.
+  Promise.resolve(canvas.requestPointerLock()).catch(() => {
+    if (hasLooked) {
+      pause = "open";
+    }
+  });
+};
+const choose = (choice: PauseChoice): void => {
+  if (choice === "skip") {
+    learn({ kind: "skip" });
+  } else if (choice === "restart") {
+    mission = startMission(DEMO_SEED);
+    openTutorial();
+  }
+  pause = "closed";
+  takeLook();
+};
+/** The entries of the menu, by what they do. */
+const pauseButtons = new Map(
+  [...document.querySelectorAll<HTMLButtonElement>("[data-pause]")].map((button) => {
+    const choice = button.dataset.pause as PauseChoice;
+    button.addEventListener("click", () => choose(choice));
+    return [choice, button] as const;
+  }),
+);
+/** A click on the scene while the menu is open resumes, as its first entry. */
 canvas.addEventListener("click", (event) => {
+  if (isPaused(pause)) {
+    choose("resume");
+    return;
+  }
   stir();
   if (isLooking()) {
     viewer.click(0, 0);
@@ -77,35 +118,43 @@ canvas.addEventListener("click", (event) => {
   if (!hasLooked) {
     viewer.click((event.clientX / window.innerWidth) * 2 - 1, 1 - (event.clientY / window.innerHeight) * 2);
   }
-  // Refused right after Escape until the next click, which tries again.
-  Promise.resolve(canvas.requestPointerLock()).catch(() => undefined);
+  takeLook();
 });
 document.addEventListener("pointerlockchange", () => {
   document.body.classList.toggle("looking", isLooking());
   if (isLooking()) {
     hasLooked = true;
   } else {
-    viewer.leave();
+    pause = letGo(pause);
   }
 });
 /** Tab goes back from the Minitel, where Space types a space. */
-const BACK_KEYS = new Set(["Space", "Escape", "Tab"]);
+const BACK_KEYS = new Set(["Space", "Tab"]);
 document.addEventListener("keydown", (event) => {
+  if (isPaused(pause)) {
+    const choice = choiceOf(pause, isRunning(tutorial), event.code);
+    if (choice) {
+      event.preventDefault();
+      choose(choice);
+    }
+    return;
+  }
   stir();
   // AltGr reports Ctrl and Alt together: it types characters, it is no shortcut.
   const shortcut = event.metaKey || (event.ctrlKey && !event.altKey);
-  if (event.key === SKIP_KEY) {
+  if (!shortcut && viewer.type(event.key)) {
     event.preventDefault();
-    learn({ kind: "skip" });
-  } else if (!shortcut && viewer.type(event.key)) {
+  } else if (event.code === "Escape") {
+    // Often kept by the browser to release the pointer: the menu then opens on that release.
     event.preventDefault();
+    pause = letGo(pause);
   } else if (BACK_KEYS.has(event.code)) {
     event.preventDefault();
     viewer.leave();
   }
 });
 document.addEventListener("pointermove", (event) => {
-  if (isLooking() || event.pointerType === "touch") {
+  if (!isPaused(pause) && (isLooking() || event.pointerType === "touch")) {
     viewer.look(event.movementX, event.movementY);
   }
 });
@@ -128,19 +177,34 @@ const showTutorial = (): void => {
     tutorialSteps[rank].className = status;
   });
 };
+const pauseBox = document.querySelector<HTMLElement>("#pause")!;
+const pauseTitle = document.querySelector("[data-pause-title]")!;
+/** Paints the menu as it stands, with only the entries it offers. */
+const showPause = (): void => {
+  const menu = pauseMenu(pause, isRunning(tutorial));
+  pauseBox.hidden = !menu.shown;
+  pauseTitle.textContent = menu.title;
+  for (const { choice, key, label, shown } of menu.entries) {
+    const button = pauseButtons.get(choice)!;
+    button.hidden = !shown;
+    button.textContent = `${key} · ${label}`;
+  }
+};
 const endingLines = ENDING_FIELDS.map((field) => [field, document.querySelector(`[data-ending="${field}"]`)!] as const);
 /** What filled the view on the last frame, to tell the tutorial when it changes. */
 let focused: FocusTarget = null;
 const frame = (milliseconds: number): void => {
   const seconds = milliseconds / 1000;
-  const elapsed = isRunning(tutorial) ? 0 : seconds - missionSeconds;
+  const played = isPaused(pause) ? 0 : seconds - frameSeconds;
+  frameSeconds = seconds;
+  playSeconds += played;
+  const elapsed = isRunning(tutorial) ? 0 : played;
   mission = runVigilance(mission, elapsed);
   mission = runCountdown(mission, elapsed);
   mission = flySurvey(mission, elapsed);
   mission = tick(mission, elapsed * MISSION_MINUTES_PER_SECOND);
-  missionSeconds = seconds;
-  const view = viewer.render(seconds, mission);
-  if (view.focused !== focused) {
+  const view = viewer.render(playSeconds, mission);
+  if (!isPaused(pause) && view.focused !== focused) {
     focused = view.focused;
     learn({ kind: "view", view: focused });
   }
@@ -153,7 +217,9 @@ const frame = (milliseconds: number): void => {
     element.textContent = texts[field];
   }
   showTutorial();
-  ending.hidden = mission.outcome === "running";
+  showPause();
+  // The menu takes the middle of the visor: the end screen comes back once it is closed.
+  ending.hidden = mission.outcome === "running" || isPaused(pause);
   const endTexts = endingTexts(mission);
   for (const [field, element] of endingLines) {
     element.textContent = endTexts[field];

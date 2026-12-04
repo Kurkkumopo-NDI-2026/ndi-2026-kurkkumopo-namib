@@ -2,9 +2,6 @@ import type { Command } from "../game/commands";
 import { minitelText } from "../mira/reply";
 import type { FocusTarget } from "./focus";
 
-/** The key that skips the tutorial: one the Minitel does not type with. */
-export const SKIP_KEY = "F2";
-
 /** What the game tells the tutorial: the view changed, an order was given, a message went to MIRA, or a skip. */
 export type TutorialSignal =
   | { readonly kind: "view"; readonly view: FocusTarget }
@@ -25,7 +22,7 @@ interface Step {
 const STEPS: readonly Step[] = [
   {
     label: "Quitter le Minitel",
-    action: "Tab, Échap ou clic : retour au poste",
+    action: "Tab ou clic : retour au poste",
     mira: [
       "JE SUIS MIRA, TON ASSISTANTE DE BORD.",
       "SI TU NE SAIS PLUS QUOI FAIRE, REVIENS",
@@ -35,7 +32,7 @@ const STEPS: readonly Step[] = [
       "LES ROBOTS ET TON CORPS EN VIE.",
       "JE TE FAIS VISITER. LE TEMPS ATTEND.",
       "QUITTE LA CONSOLE : TAB OU CLIC.",
-      `${SKIP_KEY} POUR PASSER LA VISITE.`,
+      "ECHAP PUIS 2 POUR PASSER LA VISITE.",
     ],
     isDone: (signal) => signal.kind === "view" && signal.view === null,
   },
@@ -146,5 +143,5 @@ export function tutorialPanel(state: Tutorial): TutorialPanel {
   };
 }
 
-/** The line of the panel that tells how to skip. */
-export const SKIP_HINT = `${SKIP_KEY} : passer le tutoriel`;
+/** The line that tells how to skip: from the pause menu. */
+export const SKIP_HINT = "Échap puis 2 : passer la visite";

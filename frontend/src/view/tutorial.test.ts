@@ -25,7 +25,7 @@ const WALKTHROUGH: readonly TutorialSignal[] = [
 ];
 
 function walk(signals: readonly TutorialSignal[], from = TUTORIAL_START): Tutorial {
-  return signals.reduce(advance, from);
+  return signals.reduce((state, signal) => advance(state, signal), from);
 }
 
 /** The state at the start of the step of a rank. */
@@ -82,7 +82,7 @@ describe("miraLines", () => {
     expect(opening).toContain("4 JOURS");
     expect(opening).toContain("TAB OU CLIC");
     expect(opening).toContain("SI TU NE SAIS PLUS QUOI FAIRE, REVIENS ICI");
-    expect(opening).toContain("F2");
+    expect(opening).toContain("ECHAP PUIS 2 POUR PASSER LA VISITE.");
   });
 
   it("starts the raid at the end, or on a skip, and reminds that the console is there in doubt", () => {
@@ -124,7 +124,7 @@ describe("tutorialPanel", () => {
   });
 
   it("starts on leaving the Minitel", () => {
-    expect(tutorialPanel(TUTORIAL_START).action).toBe("Tab, Échap ou clic : retour au poste");
+    expect(tutorialPanel(TUTORIAL_START).action).toBe("Tab ou clic : retour au poste");
   });
 
   it("goes away once the tutorial is over", () => {
@@ -132,7 +132,7 @@ describe("tutorialPanel", () => {
     expect(tutorialPanel(at(WALKTHROUGH.length)).steps.every((step) => step.status === "done")).toBe(true);
   });
 
-  it("names the skip key", () => {
-    expect(SKIP_HINT).toBe("F2 : passer le tutoriel");
+  it("tells how to skip from the pause menu", () => {
+    expect(SKIP_HINT).toBe("Échap puis 2 : passer la visite");
   });
 });
