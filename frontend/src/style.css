@@ -125,13 +125,6 @@ body {
   content: "▸ ";
 }
 
-.hud-tutorial p {
-  margin: 0 0 10px;
-  padding: 6px 8px;
-  border-left: 2px solid var(--holo);
-  text-transform: none;
-}
-
 .hud-reticle {
   position: absolute;
   top: 50%;
@@ -262,15 +255,60 @@ body {
   display: none;
 }
 
-/* The tutorial stays in sight on every monitor, the Minitel first: there, only what to do, over a dark glass. */
-.hud-tutorial:not([hidden]) {
-  display: block;
+/* What to do now during the tutorial: in sight on every monitor too, the Minitel first. */
+.hud-guide {
+  position: absolute;
+  bottom: var(--hud-margin);
+  left: 50%;
+  width: min(560px, 80vw);
+  box-sizing: border-box;
+  padding: 10px 18px 12px;
+  border: 1px solid var(--holo);
+  background: var(--holo-backing);
+  transform: translateX(-50%);
+  text-align: center;
 }
 
-.focused .hud-tutorial {
-  background: rgb(5 6 7 / 72%);
+.hud-guide p {
+  margin: 6px 0;
+  color: #eafcff;
+  font-size: 15px;
+  text-transform: none;
 }
 
-.focused .hud-tutorial ol {
-  display: none;
+.hud-guide-marks {
+  display: flex;
+  justify-content: center;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+
+/* On a monitor, lower and tighter, to keep clear of the input line of the Minitel. */
+.focused .hud-guide {
+  bottom: 6px;
+  padding: 6px 14px 8px;
+}
+
+.focused .hud-guide p {
+  margin: 3px 0;
+}
+
+.focused .hud-guide-marks {
+  margin-bottom: 4px;
+}
+
+.hud-guide-marks span {
+  width: 22px;
+  height: 4px;
+  border: 1px solid var(--holo-dim);
+}
+
+.hud-guide-marks .done {
+  background: var(--holo-dim);
+}
+
+.hud-guide-marks .current {
+  border-color: var(--holo);
+  background: var(--holo);
+  box-shadow: 0 0 6px var(--holo);
 }

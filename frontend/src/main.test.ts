@@ -702,17 +702,19 @@ describe("the tutorial", () => {
     expect(shown().vigilance.idleSeconds).toBe(10);
   });
 
-  it("shows its steps on the visor, the current one with what to do, until it is over", async () => {
-    const { frames, readouts, start, pause, press } = fakePage();
+  it("shows its steps on the visor, and at the bottom what to do now with a mark for each step, until over", async () => {
+    const { page, frames, readouts, start, pause, press } = fakePage();
     await import("./main");
     start();
     const panel = readouts.get("#tutorial");
-    const items = vi.mocked(readouts.get('[data-tutorial="steps"]')!.replaceChildren).mock.calls[0] as {
-      textContent: string;
-      className: string;
-    }[];
+    const guide = readouts.get("#guide");
+    const listed = (selector: string) =>
+      vi.mocked(readouts.get(selector)!.replaceChildren).mock.calls[0] as { textContent: string; className: string }[];
+    const items = listed('[data-tutorial="steps"]');
+    const marks = listed('[data-guide="marks"]');
 
-    expect(readouts.get('[data-tutorial="skip"]')?.textContent).toBe("Échap puis 2 : passer la visite");
+    expect(page.createElement).toHaveBeenCalledWith("span");
+    expect(readouts.get('[data-guide="skip"]')?.textContent).toBe("Échap puis 2 : passer la visite");
     viewing("Screen_Minitel");
     frames[0](0);
     viewing(null);
@@ -724,13 +726,17 @@ describe("the tutorial", () => {
       { textContent: "Ouvrir une TV", className: "current" },
       { className: "todo" },
     ]);
-    expect(readouts.get('[data-tutorial="action"]')?.textContent).toContain("Check-list");
+    expect(guide).toMatchObject({ hidden: false });
+    expect(marks.map(({ className }) => className)).toEqual(["done", "current", ...Array(6).fill("todo")]);
+    expect(readouts.get('[data-guide="heading"]')?.textContent).toBe("Étape 2 / 8 · Ouvrir une TV");
+    expect(readouts.get('[data-guide="action"]')?.textContent).toContain("Check-list");
 
     pause();
     press("Digit2", "2");
     frames[2](2000);
     expect(panel).toMatchObject({ hidden: true });
-    expect(readouts.get('[data-tutorial="action"]')?.textContent).toBe("");
+    expect(guide).toMatchObject({ hidden: true });
+    expect(readouts.get('[data-guide="action"]')?.textContent).toBe("");
   });
 
   it("is skipped from the pause menu, once, and the game resumes", async () => {

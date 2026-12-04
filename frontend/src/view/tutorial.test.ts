@@ -120,15 +120,19 @@ describe("tutorialPanel", () => {
       "todo",
     ]);
     expect(panel.steps[3].label).toBe("Mettre en veille");
+    expect(panel.heading).toBe("Étape 4 / 8 · Mettre en veille");
     expect(panel.action).toContain("LABO");
   });
 
   it("starts on leaving the Minitel", () => {
-    expect(tutorialPanel(TUTORIAL_START).action).toBe("Tab ou clic : retour au poste");
+    expect(tutorialPanel(TUTORIAL_START)).toMatchObject({
+      heading: "Étape 1 / 8 · Quitter le Minitel",
+      action: "Tab ou clic : retour au poste",
+    });
   });
 
   it("goes away once the tutorial is over", () => {
-    expect(tutorialPanel(advance(at(4), { kind: "skip" }))).toMatchObject({ shown: false, action: "" });
+    expect(tutorialPanel(advance(at(4), { kind: "skip" }))).toMatchObject({ shown: false, heading: "", action: "" });
     expect(tutorialPanel(at(WALKTHROUGH.length)).steps.every((step) => step.status === "done")).toBe(true);
   });
 

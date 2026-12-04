@@ -164,16 +164,26 @@ const ending = document.querySelector<HTMLElement>("#ending")!;
 const tutorialBox = document.querySelector<HTMLElement>("#tutorial")!;
 const tutorialSteps = tutorialPanel(tutorial).steps.map(() => document.createElement("li"));
 document.querySelector('[data-tutorial="steps"]')!.replaceChildren(...tutorialSteps);
-const tutorialAction = document.querySelector('[data-tutorial="action"]')!;
-document.querySelector('[data-tutorial="skip"]')!.textContent = SKIP_HINT;
-/** Paints the steps of the tutorial on the visor, or hides them once it is over. */
+const guideBox = document.querySelector<HTMLElement>("#guide")!;
+const guideMarks = tutorialSteps.map(() => document.createElement("span"));
+document.querySelector('[data-guide="marks"]')!.replaceChildren(...guideMarks);
+const guideHeading = document.querySelector('[data-guide="heading"]')!;
+const guideAction = document.querySelector('[data-guide="action"]')!;
+document.querySelector('[data-guide="skip"]')!.textContent = SKIP_HINT;
+/**
+ * Paints the tutorial on the visor, or hides it once it is over: the list of the steps on the right, and at the
+ * bottom what to do now, with a mark for each step.
+ */
 const showTutorial = (): void => {
   const panel = tutorialPanel(tutorial);
   tutorialBox.hidden = !panel.shown;
-  tutorialAction.textContent = panel.action;
+  guideBox.hidden = !panel.shown;
+  guideHeading.textContent = panel.heading;
+  guideAction.textContent = panel.action;
   panel.steps.forEach(({ label, status }, rank) => {
     tutorialSteps[rank].textContent = label;
     tutorialSteps[rank].className = status;
+    guideMarks[rank].className = status;
   });
 };
 const pauseBox = document.querySelector<HTMLElement>("#pause")!;

@@ -119,10 +119,12 @@ export function miraLines(state: Tutorial): readonly string[] {
 
 export type StepStatus = "done" | "current" | "todo";
 
-/** What the panel of the visor shows. */
+/** What the visor shows of the tutorial: the list of the steps, and the bar at the bottom that leads the player. */
 export interface TutorialPanel {
   readonly shown: boolean;
   readonly steps: readonly { readonly label: string; readonly status: StepStatus }[];
+  /** Rank and name of the current step, such as "Étape 4 / 8 · Mettre en veille", empty once over. */
+  readonly heading: string;
   /** What to do for the current step, empty once the tutorial is over. */
   readonly action: string;
 }
@@ -139,6 +141,7 @@ export function tutorialPanel(state: Tutorial): TutorialPanel {
   return {
     shown,
     steps: STEPS.map(({ label }, rank) => ({ label, status: statusOf(rank, state.step) })),
+    heading: shown ? `Étape ${state.step + 1} / ${STEPS.length} · ${STEPS[state.step].label}` : "",
     action: shown ? STEPS[state.step].action : "",
   };
 }
