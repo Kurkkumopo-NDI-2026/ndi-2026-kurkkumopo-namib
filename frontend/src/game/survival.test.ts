@@ -104,10 +104,11 @@ describe("survive", () => {
 
 describe("survival over the raid", () => {
   const DAY = DAY_END - DAY_START;
+  /** Lets the raid go by, every crisis waved away with no effect: what is left is what drinking costs. */
   function raid(start: MissionState): MissionState {
     let state = start;
     for (let minute = 0; minute < RAID_DAYS * DAY && state.outcome === "running"; minute += 1) {
-      state = tick(state, 1);
+      state = tick({ ...state, crises: [] }, 1);
     }
     return state;
   }

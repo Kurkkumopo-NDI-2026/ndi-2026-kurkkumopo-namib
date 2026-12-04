@@ -1,4 +1,6 @@
+import { fixKit, KIT_FIX_MINUTES, KIT_LEFT_PACE, kitTitle } from "./kit";
 import { draw } from "./random";
+import { carryOn, keepAway, SNAKE_DRONE_COST, SNAKE_HARM_CHANCE, SNAKE_MINUTES, trackSnake } from "./snake";
 import {
   type Crisis,
   type CrisisKind,
@@ -22,7 +24,8 @@ export interface Choice extends CrisisOption {
 
 /** What the player is asked when a crisis opens. */
 export interface Dilemma {
-  readonly title: string;
+  /** Named as the mission stands when it opens. */
+  readonly title: (state: MissionState) => string;
   /** Real seconds to choose. */
   readonly seconds: number;
   /** Two or three of them. The last one does nothing and is taken when time runs out on an alert explorer. */
@@ -85,11 +88,12 @@ function startStorm(state: MissionState): MissionState {
   return exposePanels(exposeMachines(groundDrones({ ...state, storm })));
 }
 
+const asIs: Effect = (state) => state;
 const shelterCamp: Effect = (state) => ({ ...state, camp: { ...state.camp, panelsFolded: true, turbinesBraked: true } });
 
 const DILEMMAS: Readonly<Record<CrisisKind, Dilemma>> = {
   sandstorm: {
-    title: "Tempête de sable sur le camp",
+    title: () => "Tempête de sable sur le camp",
     seconds: 30,
     choices: [
       {
@@ -105,10 +109,49 @@ const DILEMMAS: Readonly<Record<CrisisKind, Dilemma>> = {
       {
         label: "Continuer et prendre le risque",
         cost: "Robots exposés, panneaux ensablés, éoliennes cassées par les rafales",
-        apply: (state) => state,
+        apply: asIs,
       },
     ],
     after: startStorm,
+  },
+  kit: {
+    title: kitTitle,
+    seconds: 20,
+    choices: [
+      {
+        label: "REPARER AVANT LE DEPART",
+        cost: `Eau, énergie ou pièce de rechange selon l'objet, et la sortie part ${KIT_FIX_MINUTES} min plus tard`,
+        apply: fixKit,
+      },
+      {
+        label: "PARTIR TEL QUEL",
+        cost: `Le travail du jour avance ${100 - KIT_LEFT_PACE * 100} % moins vite`,
+        apply: asIs,
+      },
+    ],
+    after: asIs,
+  },
+  snake: {
+    title: () => "CH2019 : SERPENT PRES DU CAMP",
+    seconds: 20,
+    choices: [
+      {
+        label: "RAPPELER LA MULE ET L'ECLAIREUR",
+        cost: `Aucun risque, mais les robots restent au camp ${SNAKE_MINUTES} min et leur travail s'arrête`,
+        apply: keepAway,
+      },
+      {
+        label: "FAIRE SUIVRE LE SERPENT PAR UN DRONE",
+        cost: `${SNAKE_DRONE_COST} % de la batterie d'un drone au camp ; sans drone assez chargé, les robots restent exposés`,
+        apply: trackSnake,
+      },
+      {
+        label: "CONTINUER LE TRAVAIL",
+        cost: `Chaque robot dehors a ${SNAKE_HARM_CHANCE * 100} % de risque d'être endommagé`,
+        apply: carryOn,
+      },
+    ],
+    after: asIs,
   },
 };
 
@@ -117,7 +160,7 @@ export function openCrisis(state: MissionState, kind: CrisisKind): MissionState 
   const { title, seconds, choices } = DILEMMAS[kind];
   const id = state.crisesOpened + 1;
   const options = choices.map(({ label, cost }) => ({ label, cost }));
-  const crisis = { id, kind, title, options, secondsLeft: seconds };
+  const crisis = { id, kind, title: title(state), options, secondsLeft: seconds };
   return { ...state, crisesOpened: id, crises: [...state.crises, crisis] };
 }
 

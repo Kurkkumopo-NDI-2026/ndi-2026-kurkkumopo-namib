@@ -79,7 +79,38 @@ export interface Storm {
   readonly until: number;
 }
 
-export type CrisisKind = "sandstorm";
+/**
+ * A snake the scout CH2019 found near the camp, while the robots are kept away from it.
+ * It is gone at `until` or at dusk; the other ways out of the crisis leave no snake in the state.
+ */
+export interface Snake {
+  readonly day: number;
+  /** Minute of that day it moves off. */
+  readonly until: number;
+  /** Robots called back to the camp, sent out again once it is gone. */
+  readonly recalled: readonly MachineId[];
+}
+
+/** What MIRA checks in the kit of the sortie, every morning. */
+export const KIT_ITEMS = ["water", "radio", "phone", "beacon", "connectors"] as const;
+export type KitItem = (typeof KIT_ITEMS)[number];
+
+/** The last check of the kit of the sortie. */
+export interface KitCheck {
+  /** Day of the raid it was done on, 0 before the first one. */
+  readonly day: number;
+  readonly checked: readonly KitItem[];
+  /** The item found faulty, null when the kit is complete. */
+  readonly faulty: KitItem | null;
+  /** Charge or filling of the faulty item, in %: 100 when none is. */
+  readonly level: number;
+  /** The faulty item was fixed before the sortie. */
+  readonly fixed: boolean;
+  /** Minute of that day the sortie leaves at: later when an item is fixed first. */
+  readonly leavesAt: number;
+}
+
+export type CrisisKind = "sandstorm" | "kit" | "snake";
 
 /** One way out of a crisis, with what it costs, in the words shown to the player. */
 export interface CrisisOption {
@@ -178,6 +209,8 @@ export interface MissionState {
   /** Crises opened so far, which numbers the next one. */
   readonly crisesOpened: number;
   readonly storm: Storm | null;
+  readonly snake: Snake | null;
+  readonly kit: KitCheck;
   readonly objectives: readonly Objective[];
   readonly vigilance: VigilanceRecord;
 }
@@ -225,6 +258,8 @@ export function startMission(seed: number): MissionState {
     plannedDay: 0,
     crisesOpened: 0,
     storm: null,
+    snake: null,
+    kit: { day: 0, checked: [], faulty: null, level: 100, fixed: false, leavesAt: DAY_START },
     objectives: OBJECTIVES,
     vigilance: { reactions: [], idleSeconds: 0, takeover: null },
   };

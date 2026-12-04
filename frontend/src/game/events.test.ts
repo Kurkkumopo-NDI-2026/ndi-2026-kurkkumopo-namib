@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { openCrisis } from "./decisions";
 import { events, MAX_CRISES } from "./events";
+import { KIT_CHECK_MINUTE } from "./kit";
 import { type Forecast, type MissionState, startMission } from "./state";
 
 const run = (state: MissionState): MissionState => events(state, 1, state);
@@ -15,7 +16,7 @@ function planned(minute: number, upcoming: readonly Forecast[] = [], forecasts: 
 function plannedStorms(day: number, seeds: number): Forecast[] {
   const storms: Forecast[] = [];
   for (let seed = 0; seed < seeds; seed += 1) {
-    storms.push(...run({ ...startMission(seed), day }).upcoming);
+    storms.push(...run({ ...startMission(seed), day }).upcoming.filter(({ kind }) => kind === "sandstorm"));
   }
   return storms;
 }
@@ -70,6 +71,46 @@ describe("events", () => {
   it("waits for its time", () => {
     const waiting = storm(13 * 60, 1);
     expect(run(planned(13 * 60 - 1, [], [waiting]))).toMatchObject({ forecasts: [waiting], crises: [] });
+  });
+
+  it("plans the check of the kit at six every morning, sure to happen", () => {
+    const kits = run(startMission(2019)).upcoming.filter(({ kind }) => kind === "kit");
+    expect(kits).toEqual([{ kind: "kit", day: 1, minute: KIT_CHECK_MINUTE, probability: 1 }]);
+  });
+
+  it("checks the kit at once, and opens a crisis only on a faulty item", () => {
+    const check: Forecast = { kind: "kit", day: 1, minute: KIT_CHECK_MINUTE, probability: 1 };
+    const mornings = Array.from({ length: 20 }, (_, seed) =>
+      run({ ...planned(KIT_CHECK_MINUTE, [check]), seed }),
+    );
+    for (const morning of mornings) {
+      expect(morning.kit.day).toBe(1);
+      expect(morning.crises.map(({ kind }) => kind)).toEqual(morning.kit.faulty ? ["kit"] : []);
+    }
+    expect(new Set(mornings.map(({ crises }) => crises.length))).toEqual(new Set([0, 1]));
+  });
+
+  it("brings a snake on some mornings, found at once rather than forecast", () => {
+    const snakes = Array.from({ length: 200 }, (_, seed) => run({ ...startMission(seed), day: 2 }).upcoming)
+      .flat()
+      .filter(({ kind }) => kind === "snake");
+    expect(snakes.length).toBeGreaterThan(50);
+    expect(snakes.length).toBeLessThan(110);
+    expect(snakes.every(({ minute, probability }) => minute >= 7 * 60 && minute < 12 * 60 && probability === 1)).toBe(true);
+    const coming: Forecast = { kind: "snake", day: 1, minute: 8 * 60, probability: 1 };
+    expect(run(planned(8 * 60, [coming])).crises.map(({ kind }) => kind)).toEqual(["snake"]);
+  });
+
+  it("lets a snake go by unseen while the scout is docked", () => {
+    const coming: Forecast = { kind: "snake", day: 1, minute: 8 * 60, probability: 1 };
+    const docked = planned(8 * 60, [coming]);
+    const state = run({ ...docked, machines: { ...docked.machines, scout: { ...docked.machines.scout, deployed: false } } });
+    expect(state).toMatchObject({ crises: [], forecasts: [], upcoming: [] });
+  });
+
+  it("keeps the robots docked while a snake is near", () => {
+    const near = { ...planned(8 * 60), snake: { day: 1, until: 9 * 60, recalled: [] } };
+    expect(run(near).machines.scout.deployed).toBe(false);
   });
 
   it("never opens more than two crises at once", () => {

@@ -1,3 +1,4 @@
+import { kitReport } from "../game/kit";
 import { DRONE_RETURN_BATTERY, HEAT_LIMIT, NIGHT_DRAIN } from "../game/machines";
 import { NIGHT_HOURS, nightShedding, powerBalance } from "../game/power";
 import {
@@ -38,7 +39,7 @@ export interface Answer {
 
 /** Above this many alerts, the last ones are only counted. */
 const MAX_ALERTS = 4;
-const KIND_TEXT: Readonly<Record<CrisisKind, string>> = { sandstorm: "TEMPETE" };
+const KIND_TEXT: Readonly<Record<CrisisKind, string>> = { sandstorm: "TEMPETE", kit: "PAQUETAGE", snake: "SERPENT" };
 
 function reliable(probability: number): string {
   return `FIABLE A ${Math.round(probability * 100)} %`;
@@ -130,6 +131,7 @@ function checklist(mission: MissionState): Answer {
       `${today.label}.`,
       today.done ? `${progress}, ATTEINT.` : `${progress}, IL FAUT ${need.what}.`,
       tally,
+      `${kitReport(mission).text}.`,
     ],
     advice: objectiveAdvice(mission),
   };
@@ -141,6 +143,8 @@ function alertLines(mission: MissionState): string[] {
   const flag = (on: boolean, text: string): string[] => (on ? [text] : []);
   return [
     ...mission.crises.map((crisis) => `${crisis.title} : ${Math.ceil(crisis.secondsLeft)} S.`),
+    ...flag(mission.snake !== null, "SERPENT PRES DU CAMP, ROBOTS A L'ABRI."),
+    ...flag(kitReport(mission).faulty, `${kitReport(mission).text}.`),
     ...flag(mission.shed.length > 0, `J'AI COUPE : ${deviceLabels(mission, mission.shed)}.`),
     ...machines.filter((machine) => machine.status !== "ok").map((m) => `${m.label} ${STATUS_TEXT[m.status]}.`),
     ...machines
