@@ -1,4 +1,4 @@
-import type { MissionState } from "../game/state";
+import { DAY_SECONDS, type MissionState } from "../game/state";
 import { isFreeQuestion, type MiraReply, minitelText, reply, type Topic } from "./reply";
 
 /** Widest line the tube shows. */
@@ -15,9 +15,9 @@ const MIRA = "MIRA> ";
 export const WAITING = "...";
 const MAX_DRAFT = COLUMNS - PROMPT.length - CURSOR.length;
 
-/** Seconds before the first vigilance check, then between two checks. */
+/** Seconds before the first vigilance check, then between two checks: two thirds of a day of the game. */
 const FIRST_CHECK = 45;
-const CHECK_EVERY = 180;
+export const CHECK_EVERY = (DAY_SECONDS * 2) / 3;
 /** Seconds after which an answer to the vigilance check is slow. */
 const SLOW_ANSWER = 20;
 const CHECK_QUESTION = ["CONTROLE DE VIGILANCE.", "TOUJOURS LA ? REPONDS-MOI."];

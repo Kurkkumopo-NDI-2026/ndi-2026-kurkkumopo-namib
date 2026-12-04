@@ -11,8 +11,8 @@ import type { System } from "./tick";
 import { weatherAt } from "./weather";
 
 /**
- * Metres the mule drives per mission minute on an expedition, on its own along an itinerary: about 5 m per real
- * second, faster than on its rounds of the camp, so that the farthest site is a morning out and back.
+ * Metres the mule drives per mission minute on an expedition, on its own along an itinerary: about 2 m per real
+ * second, so that the farthest site is a morning out and back.
  */
 export const MULE_SPEED = 1.5;
 /** Battery points the mule must have left on its return, in case. */

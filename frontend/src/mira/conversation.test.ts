@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { startMission } from "../game/state";
 import {
+  CHECK_EVERY,
   COLUMNS,
   type Conversation,
   handOver,
@@ -194,8 +195,8 @@ describe("the vigilance check", () => {
     expect(text).toMatch(/PRESENCE CONFIRMEE EN 4 S\./);
     expect(text).toContain("VIGILANCE OK.");
     expect(answered.check).toBeNull();
-    expect(tick(answered, 229).lines).toHaveLength(answered.lines.length);
-    expect(tick(answered, 230).check).not.toBeNull();
+    expect(tick(answered, 49 + CHECK_EVERY).lines).toHaveLength(answered.lines.length);
+    expect(tick(answered, 50 + CHECK_EVERY).check).not.toBeNull();
   });
 
   it("worries about a slow answer", () => {
@@ -236,7 +237,7 @@ describe("speak", () => {
     expect(tick(spoken, 45).check).toBeNull();
     expect(tick(spoken, 86).check).not.toBeNull();
     const answered = sendText(tick(startConversation([]), 45), "oui", 50);
-    expect(speak(answered, ["OK."], 60).nextCheck).toBe(230);
+    expect(speak(answered, ["OK."], 60).nextCheck).toBe(50 + CHECK_EVERY);
   });
 });
 

@@ -11,7 +11,7 @@ import type { System } from "./tick";
  */
 export type CartographyStage = "photos" | "analysis" | "rover" | "done";
 
-/** Mission minutes the QG takes to read the photos, while the antenna carries them: about twenty real seconds. */
+/** Mission minutes the QG takes to read the photos, while the antenna carries them: about forty real seconds. */
 export const ANALYSIS_MINUTES = 60;
 
 /** The sites of the canyon: the mule only drives there once the QG has sent its map. */

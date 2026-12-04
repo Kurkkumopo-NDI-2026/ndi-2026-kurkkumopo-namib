@@ -27,8 +27,8 @@ const SEVERITY: Readonly<Record<MachineStatus, number>> = { ok: 0, degraded: 1, 
 /** How a kind of machine uses and takes its charge. */
 interface Profile {
   /**
-   * Battery points used per mission minute while out: a drone flies about two real minutes before it turns home,
-   * long enough to map Dune 7 in one flight with some margin; a robot works most of a day.
+   * Battery points used per mission minute while out: a drone flies about four and a half real minutes before it
+   * turns home, long enough to map Dune 7 in one flight with some margin; a robot works most of a day.
    */
   readonly drain: number;
   /** Battery points taken per mission minute on its running charger. */

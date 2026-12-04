@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { type MissionState, startMission } from "./game/state";
+import { KIT_CHECK_MINUTE } from "./game/kit";
+import { DAY_SECONDS, DAY_START, MISSION_MINUTES_PER_SECOND, type MissionState, startMission } from "./game/state";
 import type { Suggestion } from "./mira/suggestions";
 import { MODEL_NAMES } from "./scene/assets";
 import { HELD_BACK, NUDGE, openingLines } from "./view/tutorial";
@@ -10,6 +11,7 @@ const OPENING = openingLines(startMission(2019));
 interface FakeEvent {
   movementX: number;
   movementY: number;
+  deltaY: number;
   pointerType: string;
   clientX: number;
   clientY: number;
@@ -27,6 +29,7 @@ const seatedFrame = { glitch: 0, focused: null as string | null, aim: "" };
 const viewer = {
   render: vi.fn((_seconds: number, _mission: { day: number; minute: number }) => seatedFrame),
   look: vi.fn(),
+  zoom: vi.fn((_deltaY: number) => false),
   sight: vi.fn(() => null),
   resize: vi.fn(),
   click: vi.fn(),
@@ -123,6 +126,7 @@ function fakePage() {
   const event = (movementX: number, movementY: number, pointerType: string, code: string, key: string): FakeEvent => ({
     movementX,
     movementY,
+    deltaY: movementY,
     pointerType,
     clientX: movementX,
     clientY: movementY,
@@ -569,7 +573,7 @@ describe("the pause menu", () => {
     frames[2](102000);
     // The title of the day does not hold the clock: one second of it went by.
     expect(shown()).toMatchObject({ day: 1, devices: { lab: { standby: false } } });
-    expect(shown().minute).toBeCloseTo(300 + 900 / 270);
+    expect(shown().minute).toBeCloseTo(300 + MISSION_MINUTES_PER_SECOND);
     expect(viewer.focusOn).toHaveBeenCalledOnce();
     expect(readouts.get("#nightfall")).toMatchObject({ hidden: false });
     expect(readouts.get('[data-nightfall="title"]')?.textContent).toBe(
@@ -668,6 +672,23 @@ it("shows the glitch, the focused state and what is aimed at on each frame", asy
   expect(readouts.get('[data-hud="aim"]')?.textContent).toBe("");
 });
 
+it("hands the wheel to the viewer, and keeps the page still when the map took it", async () => {
+  const { fire, start, pause, preventDefault } = fakePage();
+  await import("./main");
+  start();
+
+  fire("wheel", 0, -120);
+  expect(viewer.zoom).toHaveBeenLastCalledWith(-120);
+  expect(preventDefault).not.toHaveBeenCalled();
+  viewer.zoom.mockReturnValueOnce(true);
+  fire("wheel", 0, 120);
+  expect(preventDefault).toHaveBeenCalledTimes(1);
+  pause();
+  viewer.zoom.mockClear();
+  fire("wheel", 0, 120);
+  expect(viewer.zoom).not.toHaveBeenCalled();
+});
+
 it("turns the head only while the pointer is taken, or by touch", async () => {
   const { canvas, page, fire, start } = fakePage();
   await import("./main");
@@ -690,21 +711,22 @@ it("draws every frame and keeps the visor readouts up to date", async () => {
 
   expect(frames).toHaveLength(1);
   frames[0](60000);
-  expect(viewer.render).toHaveBeenCalledWith(60, expect.objectContaining({ day: 1, minute: 500 }));
+  const minute = DAY_START + 60 * MISSION_MINUTES_PER_SECOND;
+  expect(viewer.render).toHaveBeenCalledWith(60, expect.objectContaining({ day: 1, minute }));
   expect(readouts.get('[data-hud="day"]')?.textContent).toBe("Jour 1 / 4 · Désert du Namib");
-  expect(readouts.get('[data-hud="clock"]')?.textContent).toBe("08:20");
+  expect(readouts.get('[data-hud="clock"]')?.textContent).toBe("06:30");
   expect(readouts.get('[data-hud="air"]')?.textContent).toMatch(/^\d+ °C$/);
   expect(frames).toHaveLength(2);
 });
 
-it("runs the mission clock: a day of watch in four and a half minutes, then stops at dusk", async () => {
+it("runs the mission clock: a day of watch in ten minutes, then stops at dusk", async () => {
   const { frames, readouts, skipTutorial } = fakePage();
   await import("./main");
   skipTutorial();
 
-  frames[0](135000);
+  frames[0]((DAY_SECONDS / 2) * 1000);
   expect(readouts.get('[data-hud="clock"]')?.textContent).toBe("12:30");
-  expect(viewer.render).toHaveBeenLastCalledWith(135, expect.objectContaining({ day: 1, minute: 750 }));
+  expect(viewer.render).toHaveBeenLastCalledWith(DAY_SECONDS / 2, expect.objectContaining({ day: 1, minute: 750 }));
 });
 
 describe("the end of a day", () => {
@@ -719,7 +741,7 @@ describe("the end of a day", () => {
     await import("./main");
     page.skipTutorial();
     // The countdowns of the crises hold the clock some seconds more than the day lasts.
-    expect(page.playUntil(() => shown()?.minute === 1200, 400)).toBe(true);
+    expect(page.playUntil(() => shown()?.minute === 1200, DAY_SECONDS + 130)).toBe(true);
     return page;
   }
 
@@ -871,7 +893,7 @@ describe("the end of the raid", () => {
     pause();
     press("Digit3", "3");
     for (let evening = 0; evening < 4 && !over(); evening += 1) {
-      playUntil(() => prompt() !== "" || over());
+      playUntil(() => prompt() !== "" || over(), 2 * DAY_SECONDS);
       press("Space", " ");
       step(0);
     }
@@ -931,6 +953,9 @@ it("reports the errors of the page to the backend", async () => {
   });
 });
 
+/** Real time, in milliseconds, of a frame just after the kit check of the morning, for a mission started at `from`. */
+const kitChecked = (from = 1000) => from + 1000 * ((KIT_CHECK_MINUTE - DAY_START) / MISSION_MINUTES_PER_SECOND + 1);
+
 it("stops the clock on the kit check of the first morning, and lets its countdown run out in real time", async () => {
   const { frames, skipTutorial } = fakePage();
   await import("./main");
@@ -938,14 +963,14 @@ it("stops the clock on the kit check of the first morning, and lets its countdow
   const shown = () => viewer.render.mock.lastCall?.[1] as MissionState;
 
   frames[0](1000);
-  frames[1](20000);
+  frames[1](kitChecked());
   expect(shown()).toMatchObject({ day: 1, crises: [{ kind: "kit", secondsLeft: 30 }] });
   const stopped = shown().minute;
 
-  frames[2](30000);
+  frames[2](kitChecked() + 10000);
   expect(shown()).toMatchObject({ minute: stopped, crises: [{ secondsLeft: 20 }] });
 
-  frames[3](55000);
+  frames[3](kitChecked() + 35000);
   expect(shown().crises).toEqual([]);
   expect(shown().kit).toMatchObject({ day: 1, fixed: false });
   expect(shown().minute).toBeGreaterThan(stopped);
@@ -958,11 +983,11 @@ it("answers the crisis open with the number of an option typed on the Minitel", 
   const shown = () => viewer.render.mock.lastCall?.[1] as MissionState;
   const hear = createViewer.mock.calls[0][4] as (text: string, claimed: boolean) => void;
   frames[0](1000);
-  frames[1](20000);
+  frames[1](kitChecked());
   expect(shown().crises).toHaveLength(1);
   hear("3", false);
   hear("1", false);
-  frames[2](20100);
+  frames[2](kitChecked() + 100);
   expect(shown().crises).toEqual([]);
   expect(shown().decisions.at(-1)).toMatchObject({ option: 0, by: "explorer" });
 });
@@ -974,25 +999,25 @@ it("marks a crisis waiting on the HUD, blinking until Stéphane looks at it on t
   const mark = () => readouts.get("#alert") as unknown as { hidden: boolean; textContent: string; className: string };
   frames[0](1000);
   expect(mark()).toMatchObject({ hidden: true, textContent: "", className: "hud-alert" });
-  frames[1](20000);
+  frames[1](kitChecked());
   expect(mark()).toMatchObject({
     hidden: false,
     textContent: "ALERTE · CONSULTE MIRA · 30 s",
     className: "hud-alert waiting",
   });
   viewer.render.mockReturnValueOnce({ ...seatedFrame, focused: "Screen_Alerts" });
-  frames[2](21000);
+  frames[2](kitChecked() + 1000);
   expect(mark()).toMatchObject({ textContent: "Décide au Minitel ou aux Alertes · 29 s", className: "hud-alert" });
-  frames[3](22000);
+  frames[3](kitChecked() + 2000);
   expect(mark().className).toBe("hud-alert");
   // A mission started again opens its own crises, not looked at yet.
   pause();
   press("Digit4", "4");
   pause();
   press("Digit2", "2");
-  frames[4](23000);
+  frames[4](kitChecked() + 3000);
   expect(mark().hidden).toBe(true);
-  frames[5](42000);
+  frames[5](kitChecked(kitChecked() + 3000));
   expect(mark().className).toBe("hud-alert waiting");
 });
 

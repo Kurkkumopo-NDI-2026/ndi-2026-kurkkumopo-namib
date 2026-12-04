@@ -3,7 +3,7 @@ import { CANYON_SITES } from "../game/cartography";
 import { applyCommand } from "../game/commands";
 import { openCrisis } from "../game/decisions";
 import type { Outlook } from "../game/projection";
-import { type DeviceId, type MachineId, type Machine, type MissionState, startMission } from "../game/state";
+import { DAY_SECONDS, type DeviceId, type MachineId, type Machine, type MissionState, startMission } from "../game/state";
 import { crisisReason, recommendedOption, type Suggestion, suggest } from "./suggestions";
 
 const START = startMission(2019);
@@ -97,7 +97,7 @@ describe("an open crisis", () => {
   });
 
   it("says when its advice is what happens without an answer anyway", () => {
-    const tired = { ...storm, vigilance: { ...storm.vigilance, idleSeconds: 400 } };
+    const tired = { ...storm, vigilance: { ...storm.vigilance, idleSeconds: 1.2 * DAY_SECONDS } };
     expect(find(tired, "crisis-1")!.text).toMatch(/C'est aussi ce qui arrive sans réponse\.$/);
   });
 
