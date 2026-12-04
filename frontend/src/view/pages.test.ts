@@ -91,7 +91,7 @@ describe("checklistPage", () => {
       "",
       "OBJECTIF DU JOUR  0 %  [..............]",
       "ETAPE 2 / 4 : PHOTOGRAPHIER LE CANYON 0 / 3",
-      "ECRAN DRONE : SUIS LE REPERE PHOTO, TOUCHE P",
+      "DRONE : VA A LA BALISE ORANGE, TOUCHE P",
     ]);
   });
 

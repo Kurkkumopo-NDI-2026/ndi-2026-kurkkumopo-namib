@@ -131,7 +131,7 @@ describe("advance", () => {
     expect(tutorial).toMatchObject({ skipped: false });
     expect(lines).toEqual([
       "LA VISITE EST FINIE. JOUR 1 : A TOI DE JOUER.",
-      "L'OBJECTIF ET SON ETAPE SONT EN HAUT A GAUCHE.",
+      "OBJECTIF ET ETAPES : ECRAN CHECK-LIST.",
       "QUAND JE PROPOSE UN ORDRE : O POUR OUI, N POUR NON.",
     ]);
   });
@@ -143,7 +143,7 @@ describe("advance", () => {
     expect(lines).toEqual([
       "VISITE PASSEE. JOUR 1 :",
       "OBJECTIF : CARTOGRAPHIER LE CANYON.",
-      "L'OBJECTIF ET SON ETAPE SONT EN HAUT A GAUCHE.",
+      "OBJECTIF ET ETAPES : ECRAN CHECK-LIST.",
       "QUAND JE PROPOSE UN ORDRE : O POUR OUI, N POUR NON.",
     ]);
     const noObjective = { ...DAWN, objectives: [] };

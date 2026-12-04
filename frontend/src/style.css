@@ -368,45 +368,7 @@ body {
   display: none;
 }
 
-/*
- * The objective of the day and its steps, under the robots: always in sight, on every monitor too, so that what to
- * do next is never a question.
- */
-.hud-guide {
-  position: absolute;
-  top: calc(var(--hud-margin) + var(--slot) + 56px);
-  left: var(--hud-margin);
-  margin: 0;
-  padding: 10px 14px;
-  border: 1px solid var(--holo-dim);
-  background: var(--holo-backing);
-  color: #eafcff;
-  font: inherit;
-  letter-spacing: 0.06em;
-  line-height: 1.5;
-  text-transform: none;
-  white-space: pre;
-}
-
-.hud-guide::first-line {
-  color: var(--holo);
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-}
-
-.hud-guide:empty {
-  display: none;
-}
-
-/* A monitor fills the view: the guide moves to its corner, clear of the title of the tube. */
-.focused .hud-guide {
-  top: auto;
-  bottom: 6px;
-  left: 6px;
-  font-size: 11px;
-}
-
-/* MIRA waits at the Minitel: one quiet line, in sight on every monitor too, clear of the alert and the proposal. */
+/* MIRA waits at the Minitel: one quiet line, in sight on every monitor too, clear of the alert. */
 .hud-nudge {
   position: absolute;
   bottom: var(--hud-margin);
@@ -448,69 +410,6 @@ body {
     color: #fff;
     background: rgb(200 30 0 / 85%);
   }
-}
-
-.hud-proposal {
-  position: absolute;
-  right: var(--hud-margin);
-  bottom: var(--hud-margin);
-  grid-template-columns: 1fr 1fr;
-  gap: 6px 10px;
-  width: 360px;
-  box-sizing: border-box;
-  padding: 12px 18px 14px;
-  border: 1px solid var(--holo);
-  background: var(--holo-backing);
-  box-shadow: inset 0 0 24px rgb(111 233 255 / 10%);
-  clip-path: polygon(12px 0, 100% 0, 100% calc(100% - 12px), calc(100% - 12px) 100%, 0 100%, 0 12px);
-  pointer-events: auto;
-}
-
-#proposal:not([hidden]) {
-  display: grid;
-}
-
-.hud-proposal small,
-.hud-proposal p {
-  grid-column: 1 / -1;
-}
-
-.hud-proposal p {
-  margin: 2px 0;
-  color: #eafcff;
-  font-size: 16px;
-}
-
-/* Why MIRA brings it up, or what to do when there is nothing to accept. */
-.hud-proposal .hud-proposal-reason {
-  color: var(--holo);
-  font-size: 13px;
-  line-height: 1.35;
-}
-
-/* What the order would change by tonight, projected by MIRA: one line, sometimes two. */
-.hud-proposal-effect {
-  color: var(--holo);
-  white-space: pre-line;
-}
-
-.hud-proposal button {
-  padding: 6px 10px;
-  border: 1px solid var(--holo-dim);
-  background: var(--holo-glass);
-  color: inherit;
-  font: inherit;
-  letter-spacing: inherit;
-  text-shadow: inherit;
-  text-transform: inherit;
-  cursor: pointer;
-}
-
-.hud-proposal button:hover,
-.hud-proposal button:focus-visible {
-  border-color: var(--holo);
-  background: rgb(111 233 255 / 22%);
-  outline: none;
 }
 
 .hud-pause-link {

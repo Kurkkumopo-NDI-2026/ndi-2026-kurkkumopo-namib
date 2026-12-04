@@ -9,8 +9,6 @@ export interface Advice {
   /** The situation it answers: the proposal goes once the situation is over. */
   readonly id: string;
   readonly priority: Priority;
-  /** Why, in a sentence or two. */
-  readonly reason: string;
   /** The crisis it answers: it stays shown as long as the crisis waits. */
   readonly crisis: number | null;
 }
@@ -115,39 +113,4 @@ export function withdraw(state: Proposals, live: ReadonlySet<string>): Proposals
 /** Stéphane answers the proposal shown: gives it with the proposals left, or `null` when none is shown. */
 export function answerProposal(state: Proposals): { state: Proposals; answered: Proposal | null } {
   return { state: { ...state, shown: null }, answered: state.shown && bare(state.shown) };
-}
-
-/** What the panel of the visor shows. */
-export interface ProposalPanel {
-  readonly shown: boolean;
-  readonly source: string;
-  readonly order: string;
-  /** Why MIRA proposes it unasked, empty otherwise. */
-  readonly reason: string;
-  /** Whole seconds left to answer, or `null` while it waits on a crisis. */
-  readonly seconds: number | null;
-}
-
-const SOURCE_NAMES: Readonly<Record<ProposalSource, string>> = { mira: "MIRA propose", qg: "Le QG propose" };
-/** How MIRA heads what she proposes unasked, by how pressing it is. */
-export const ADVICE_NAMES: Readonly<Record<Priority, string>> = {
-  vital: "MIRA · vital",
-  urgent: "MIRA · urgent",
-  useful: "MIRA conseille",
-};
-
-/** The panel at a time, in seconds of play. */
-export function proposalPanel(state: Proposals, now: number): ProposalPanel {
-  const { shown } = state;
-  if (!shown) {
-    return { shown: false, source: "", order: "", reason: "", seconds: 0 };
-  }
-  const { advice } = shown;
-  return {
-    shown: true,
-    source: advice ? ADVICE_NAMES[advice.priority] : SOURCE_NAMES[shown.source],
-    order: shown.label,
-    reason: advice?.reason ?? "",
-    seconds: Number.isFinite(shown.until) ? Math.ceil(shown.until - now) : null,
-  };
 }

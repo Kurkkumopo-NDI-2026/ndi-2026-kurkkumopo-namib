@@ -84,12 +84,10 @@ function fakePage() {
     };
   };
   const buttons = ["resume", "skip", "day", "raid"].map((choice) => button({ pause: choice }));
-  const answers = ["yes", "no"].map((answer) => button({ proposalAnswer: answer }));
   const knobs = ["softer", "louder", "mute"].map((knob) => button({ sound: knob }));
   const endings = ["day", "raid"].map((choice) => button({ endingChoice: choice }));
   const lists: Record<string, unknown[]> = {
     "[data-pause]": buttons,
-    "[data-proposal-answer]": answers,
     "[data-sound]": knobs,
     "[data-ending-choice]": endings,
   };
@@ -182,7 +180,6 @@ function fakePage() {
     release,
     preventDefault,
     buttons,
-    answers,
     knobs,
     endings,
     step,
@@ -700,24 +697,6 @@ it("draws every frame and keeps the visor readouts up to date", async () => {
   expect(frames).toHaveLength(2);
 });
 
-it("shows the objective of the day on the visor once the visit is over, with the step to do now", async () => {
-  const { frames, readouts, skipTutorial } = fakePage();
-  await import("./main");
-  skipTutorial();
-
-  frames[0](1000);
-  expect(readouts.get("#guide")?.textContent).toBe(
-    [
-      "Jour 1 · Cartographier le canyon",
-      "[X] 1. Lancer un drone",
-      " >  2. Photographier le canyon 0 / 3",
-      "       Écran drone : suis le repère PHOTO, touche P",
-      "[ ] 3. Le QG analyse les photos 0 %",
-      "[ ] 4. Envoyer la mule explorer le canyon",
-    ].join("\n"),
-  );
-});
-
 it("runs the mission clock: a day of watch in four and a half minutes, then stops at dusk", async () => {
   const { frames, readouts, skipTutorial } = fakePage();
   await import("./main");
@@ -840,7 +819,6 @@ describe("the end of the raid", () => {
 
     expect(playUntil(() => readouts.get("#ending")?.hidden === false)).toBe(true);
     expect(shown()).toMatchObject({ day: 1, outcome: "lost", lossReason: "heat" });
-    expect(readouts.get("#guide")?.textContent).toBe("");
     expect(readouts.get('[data-ending="title"]')?.textContent).toBe("Stéphane n'a pas tenu");
     expect(readouts.get('[data-ending="reason"]')?.textContent).toContain("Coup de chaleur");
     expect(readouts.get('[data-ending="recap"]')?.textContent).toBe("");
@@ -1119,7 +1097,6 @@ describe("the tutorial", () => {
     frames[2](27000);
     expect(line()).toMatchObject({ hidden: true, textContent: "" });
     expect(readouts.has("#tutorial")).toBe(false);
-    expect(readouts.get("#guide")?.textContent).toBe("");
   });
 
   it("holds back an order the step does not ask for, and says so on the visor for 3 played seconds", async () => {
@@ -1185,7 +1162,7 @@ describe("the tutorial", () => {
 });
 
 describe("without a backend", () => {
-  it("keeps MIRA scripted and shows neither the link nor a proposal", async () => {
+  it("keeps MIRA scripted and shows no link", async () => {
     const { frames, readouts, skipTutorial, press } = fakePage();
     await import("./main");
     skipTutorial();
@@ -1199,7 +1176,6 @@ describe("without a backend", () => {
     frames[0](1000);
     expect(viewer.say).not.toHaveBeenCalled();
     expect(readouts.get("[data-link]")).toMatchObject({ hidden: true, textContent: "" });
-    expect(readouts.get("#proposal")).toMatchObject({ hidden: true });
   });
 });
 
@@ -1221,52 +1197,29 @@ describe("MIRA's suggestions", () => {
     command: null,
     hint: "Ouvre la vue drone.",
   };
-  const text = (readouts: Map<string, { textContent: string }>, field: string) =>
-    readouts.get(`[data-proposal="${field}"]`)?.textContent;
 
-  it("stay silent during the visit, then come on the panel and the Minitel, accepted with O on any screen", async () => {
+  it("stay silent during the visit, then come on the Minitel, accepted with O on any screen", async () => {
     suggest.mockReturnValue([LAB]);
-    const { frames, readouts, start, pause, press, answers } = fakePage();
+    const { frames, start, pause, press } = fakePage();
     await import("./main");
     const shown = () => viewer.render.mock.lastCall?.[1] as MissionState;
     start();
     frames[0](1000);
-    expect(readouts.get("#proposal")).toMatchObject({ hidden: true });
     expect(viewer.say).not.toHaveBeenCalledWith(["LE LABO BOIT POUR RIEN : METS-LE EN VEILLE."]);
 
     pause();
     press("Digit2", "2");
     frames[1](2000);
     expect(viewer.say).toHaveBeenCalledWith(["LE LABO BOIT POUR RIEN : METS-LE EN VEILLE."]);
-    // A proposal shows from the next frame on.
-    expect(readouts.get("#proposal")).toMatchObject({ hidden: true });
+    // A proposal comes up from the next frame on.
     frames[2](2100);
-    expect(readouts.get("#proposal")).toMatchObject({ hidden: false });
-    expect(text(readouts, "source")).toBe("MIRA · urgent");
-    expect(text(readouts, "order")).toBe("Mettre le labo en veille");
-    expect(text(readouts, "reason")).toBe("Le labo boit pour rien : mets-le en veille.");
-    expect(readouts.get('[data-proposal="keys"]')).toMatchObject({ hidden: false });
-    expect(answers.map(({ hidden }) => hidden)).toEqual([false, false]);
+    expect(viewer.say).toHaveBeenCalledWith(["JE PROPOSE : METTRE LE LABO EN VEILLE.", "O : OUI. N : NON. (20 S)"]);
 
     viewer.render.mockReturnValueOnce({ ...seatedFrame, focused: "Screen_Alerts" });
     frames[3](2500);
     press("KeyO", "o");
     frames[4](3000);
     expect(shown().devices.lab.standby).toBe(true);
-  });
-
-  it("show what to do without an order as a hint, with nothing to accept", async () => {
-    suggest.mockReturnValue([DRONE]);
-    const { frames, readouts, skipTutorial, answers } = fakePage();
-    await import("./main");
-    skipTutorial();
-    frames[0](1000);
-    expect(readouts.get("#proposal")).toMatchObject({ hidden: false });
-    expect(text(readouts, "source")).toBe("MIRA conseille");
-    expect(text(readouts, "order")).toBe("La dune 7 attend.");
-    expect(text(readouts, "reason")).toBe("Ouvre la vue drone.");
-    expect(readouts.get('[data-proposal="keys"]')).toMatchObject({ hidden: true, textContent: "" });
-    expect(answers.map(({ hidden }) => hidden)).toEqual([true, true]);
   });
 
   it("say what to do now on coming back to the Minitel once the visit is over", async () => {
@@ -1317,10 +1270,10 @@ describe("with a backend", () => {
     expect(readouts.get("[data-link]")?.textContent).toBe("Liaison QG : code K7QX2M");
   });
 
-  it("puts the orders of the QG to Stéphane, who answers at the seat or with the buttons", async () => {
+  it("puts the orders of the QG to Stéphane on the Minitel, who answers at the seat or with N", async () => {
     vi.stubEnv("VITE_BACKEND_URL", "http://backend:8080");
     const sockets = fakeSockets();
-    const { frames, readouts, skipTutorial, press, answers, pause, buttons } = fakePage();
+    const { frames, skipTutorial, press, pause, buttons } = fakePage();
     await import("./main");
     skipTutorial();
     const shown = () => viewer.render.mock.lastCall?.[1] as MissionState;
@@ -1331,13 +1284,9 @@ describe("with a backend", () => {
     request("1", { appareil: "lab", veille: true });
     expect(JSON.parse(sockets[0].sent[0])).toMatchObject({ id: "1", ok: true, data: { status: "pending" } });
     frames[1](2000);
-    expect(readouts.get("#proposal")).toMatchObject({ hidden: true });
+    expect(viewer.say).not.toHaveBeenCalledWith(expect.arrayContaining(["LE QG PROPOSE : METTRE LE LABO EN VEILLE."]));
     frames[2](4000);
-    expect(readouts.get("#proposal")).toMatchObject({ hidden: false });
-    expect(readouts.get('[data-proposal="source"]')?.textContent).toBe("Le QG propose");
-    expect(readouts.get('[data-proposal="order"]')?.textContent).toBe("Mettre le labo en veille");
-    expect(readouts.get('[data-proposal="effect"]')?.textContent).toMatch(/^ENERGIE CE SOIR [+-]\d\.\d KWH · DELESTAGE/);
-    expect(readouts.get('[data-proposal="time"]')?.textContent).toBe("20 s pour répondre");
+    expect(viewer.say).toHaveBeenCalledWith(["LE QG PROPOSE : METTRE LE LABO EN VEILLE.", "O : OUI. N : NON. (20 S)"]);
 
     viewer.render.mockReturnValueOnce({ ...seatedFrame, focused: "Screen_Alerts" });
     frames[3](4500);
@@ -1347,18 +1296,16 @@ describe("with a backend", () => {
     press("Digit1", "1");
     frames[5](5500);
     expect(shown().devices.lab.standby).toBe(true);
-    expect(readouts.get("#proposal")).toMatchObject({ hidden: true });
 
     request("2", { appareil: "climate", veille: true });
     frames[6](9000);
-    answers[1].click();
+    press("KeyN", "n");
     frames[7](9500);
     expect(shown().devices.climate.standby).toBe(false);
     request("3", { appareil: "climate", veille: true });
     pause();
     press("Digit3", "3");
     frames[8](20000);
-    expect(readouts.get("#proposal")).toMatchObject({ hidden: true });
     expect(buttons).toHaveLength(4);
   });
 

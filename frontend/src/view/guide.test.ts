@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { launchExpedition } from "../game/expedition";
 import { type MachineId, type MissionState, startMission } from "../game/state";
 import { CANYON_VIEWS } from "../game/survey";
-import { currentStep, type Guide, guideLines, objectiveGuide } from "./guide";
+import { currentStep, type Guide, objectiveGuide } from "./guide";
 
 /** The first morning: drone 1 out for the photos of the canyon. */
 const dawn = startMission(1);
@@ -43,7 +43,7 @@ describe("objectiveGuide", () => {
     expect(states(guide)).toEqual(["done", "now", "todo", "todo"]);
     expect(currentStep(guide)).toMatchObject({
       label: "Photographier le canyon 1 / 3",
-      how: "Écran drone : suis le repère PHOTO, touche P",
+      how: "Drone : va à la balise orange, touche P",
     });
   });
 
@@ -96,24 +96,5 @@ describe("objectiveGuide", () => {
     expect(objectiveGuide({ ...dawn, objectives: [] })).toEqual({ title: "Jour 1 · Tiens jusqu'au soir", steps: [] });
     const unknown = { id: "fogNets", label: "Filets à brouillard", day: 1, done: false, progress: 0 };
     expect(objectiveGuide({ ...dawn, objectives: [unknown] })).toEqual({ title: "Jour 1 · Filets à brouillard", steps: [] });
-  });
-});
-
-describe("guideLines", () => {
-  it("numbers the steps with their marks, and the gesture under the one to do now", () => {
-    expect(guideLines(objectiveGuide(withSurvey(dawn, [0, 2], 0)))).toEqual([
-      "Jour 1 · Cartographier le canyon",
-      "[X] 1. Lancer un drone",
-      " >  2. Photographier le canyon 2 / 3",
-      "       Écran drone : suis le repère PHOTO, touche P",
-      "[ ] 3. Le QG analyse les photos 0 %",
-      "[ ] 4. Envoyer la mule explorer le canyon",
-    ]);
-  });
-
-  it("says the objective is reached once every step is done, and nothing more on a day without one", () => {
-    const objectives = dawn.objectives.map((objective) => ({ ...objective, done: true }));
-    expect(guideLines(objectiveGuide({ ...dawn, objectives })).at(-1)).toBe("Objectif atteint : tiens jusqu'au soir");
-    expect(guideLines(objectiveGuide({ ...dawn, objectives: [] }))).toEqual(["Jour 1 · Tiens jusqu'au soir"]);
   });
 });

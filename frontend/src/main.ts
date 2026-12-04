@@ -29,7 +29,6 @@ import {
   endingTexts,
 } from "./view/ending";
 import type { FocusTarget } from "./view/focus";
-import { guideLines, objectiveGuide } from "./view/guide";
 import { HUD_FIELDS, hudReadouts } from "./view/hud";
 import {
   DAYLIGHT,
@@ -355,7 +354,6 @@ const readouts = HUD_FIELDS.map((field) => [field, document.querySelector(`[data
 const aim = document.querySelector('[data-hud="aim"]')!;
 const ending = document.querySelector<HTMLElement>("#ending")!;
 const nudgeLine = document.querySelector<HTMLElement>("#nudge")!;
-const guideBox = document.querySelector<HTMLElement>("#guide")!;
 const pauseBox = document.querySelector<HTMLElement>("#pause")!;
 const startBox = document.querySelector<HTMLElement>("#start")!;
 const pauseTitle = document.querySelector("[data-pause-title]")!;
@@ -400,37 +398,11 @@ const showAlert = (alert: Alert | null): void => {
   put(alertMark, "textContent", alert ? `${what} · ${Math.ceil(alert.secondsLeft)} s` : "");
   put(alertMark, "className", alert?.acknowledged === false ? "hud-alert waiting" : "hud-alert");
 };
-const proposalBox = document.querySelector<HTMLElement>("#proposal")!;
-const proposalTexts = (["source", "order", "reason", "effect", "time", "keys"] as const).map(
-  (field) => [field, document.querySelector<HTMLElement>(`[data-proposal="${field}"]`)!] as const,
-);
-const answerButtons = [...document.querySelectorAll<HTMLButtonElement>("[data-proposal-answer]")];
-for (const button of answerButtons) {
-  button.addEventListener("click", () => remote.answer(button.dataset.proposalAnswer === "yes"));
-}
-/** What MIRA suggests unasked, remembered while the mission barely moves: the panel and the Minitel speak of it. */
+/** What MIRA suggests unasked, remembered while the mission barely moves: the Minitel speaks of it. */
 const suggestions = remembered(suggest);
-const KEYS_HINT = "O et N sur tout écran sauf le Minitel · 1 et 2 au poste";
 const linkLine = document.querySelector<HTMLElement>("[data-link]")!;
-/** Paints the order proposed to Stéphane or MIRA's hint, if any, and the state of the link of the QG in the menu. */
+/** Paints the state of the link of the QG in the menu. */
 const showRemote = (): void => {
-  const panel = remote.panel();
-  const texts = {
-    source: panel.source,
-    order: panel.order,
-    reason: panel.reason,
-    effect: panel.effect.join("\n"),
-    time: panel.time,
-    keys: panel.answerable ? KEYS_HINT : "",
-  };
-  put(proposalBox, "hidden", !panel.shown);
-  for (const [field, element] of proposalTexts) {
-    put(element, "textContent", texts[field]);
-    put(element, "hidden", texts[field] === "");
-  }
-  for (const button of answerButtons) {
-    put(button, "hidden", !panel.answerable);
-  }
   const link = remote.linkStatus();
   put(linkLine, "hidden", link === null);
   put(linkLine, "textContent", link ?? "");
@@ -502,7 +474,7 @@ const frame = (milliseconds: number): void => {
   const night = nightfallView(evening);
   sound.hear(playSeconds, mission, view, {
     paused: isPaused(pause),
-    proposal: remote.panel().shown,
+    proposal: remote.proposing(),
     alert,
     // The title that opens the raid or a day played again is no evening: no dusk, no dawn, no hush.
     evening: evening.evening ? evening.phase : "day",
@@ -524,9 +496,6 @@ const frame = (milliseconds: number): void => {
   for (const [field, element] of readouts) {
     put(element, "textContent", texts[field]);
   }
-  // The objective of the day and its step to do now, kept quiet while MIRA leads the visit and once it is all over.
-  const guided = isRunning(tutorial) || isOver() ? "" : guideLines(objectiveGuide(mission)).join("\n");
-  put(guideBox, "textContent", guided);
   const waiting = playSeconds < heldBackUntil && isRunning(tutorial) ? HELD_BACK : nudge(tutorial);
   put(nudgeLine, "textContent", waiting);
   put(nudgeLine, "hidden", waiting === "");

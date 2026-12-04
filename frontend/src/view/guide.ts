@@ -14,7 +14,7 @@ export interface GuideStep {
   readonly how: string;
 }
 
-/** The objective of the day cut in steps, for the visor and the check-list. */
+/** The objective of the day cut in steps, for the check-list. */
 export interface Guide {
   readonly title: string;
   readonly steps: readonly GuideStep[];
@@ -33,7 +33,7 @@ function ranked(drafts: readonly Draft[], current: number): GuideStep[] {
 const percent = (share: number): string => `${Math.floor(share * 100)} %`;
 
 const LAUNCH_HOW = "Au pupitre : clique le levier d'un drone";
-const SHOOT_HOW = "Écran drone : suis le repère PHOTO, touche P";
+const SHOOT_HOW = "Drone : va à la balise orange, touche P";
 const ROVER_HOW = "Carte à gauche : T, chiffre du site, Entrée";
 
 /** The rank of the step the map of the canyon stands at, from 0; past the last one once done. */
@@ -94,19 +94,4 @@ export function objectiveGuide(state: MissionState): Guide {
 /** The step to do now, or null once the objective is done. */
 export function currentStep(guide: Guide): GuideStep | null {
   return guide.steps.find(({ state }) => state === "now") ?? null;
-}
-
-const MARKS: Readonly<Record<StepState, string>> = { done: "[X]", now: " > ", todo: "[ ]" };
-
-/**
- * The guide as lines for the visor: its title, each step with its mark and its number, the gesture under the one to
- * do now, and a last line once the objective is done.
- */
-export function guideLines(guide: Guide): string[] {
-  const steps = guide.steps.flatMap(({ label, state, how }, rank) => {
-    const line = `${MARKS[state]} ${rank + 1}. ${label}`;
-    return state === "now" ? [line, `       ${how}`] : [line];
-  });
-  const over = guide.steps.length > 0 && currentStep(guide) === null;
-  return [guide.title, ...steps, ...(over ? ["Objectif atteint : tiens jusqu'au soir"] : [])];
 }

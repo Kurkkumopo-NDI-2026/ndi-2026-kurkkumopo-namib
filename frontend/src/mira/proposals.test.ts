@@ -8,7 +8,6 @@ import {
   type Proposal,
   PROPOSAL_SECONDS,
   type Proposals,
-  proposalPanel,
   propose,
   runProposals,
   withdraw,
@@ -30,7 +29,7 @@ const at = (state: Proposals, now: number) => runProposals(state, now).state;
 function advised(proposal: Proposal, advice: Partial<Advice> = {}): Proposal {
   return {
     ...proposal,
-    advice: { id: proposal.label, priority: "urgent", reason: "Parce que.", crisis: null, ...advice },
+    advice: { id: proposal.label, priority: "urgent", crisis: null, ...advice },
   };
 }
 
@@ -77,36 +76,6 @@ describe("proposals", () => {
     expect(answerProposal(propose(NO_PROPOSALS, RECALL, 5))).toEqual({
       state: propose(NO_PROPOSALS, RECALL, 5),
       answered: null,
-    });
-  });
-});
-
-describe("proposalPanel", () => {
-  it("names who proposes, the order and the whole seconds left", () => {
-    expect(proposalPanel(NO_PROPOSALS, 0)).toEqual({ shown: false, source: "", order: "", reason: "", seconds: 0 });
-    const shown = at(propose(NO_PROPOSALS, SLEEP, 0), 0);
-    expect(proposalPanel(shown, 0.5)).toEqual({
-      shown: true,
-      source: "Le QG propose",
-      order: "Mettre le labo en veille",
-      reason: "",
-      seconds: 20,
-    });
-    expect(proposalPanel(at(propose(NO_PROPOSALS, RECALL, 0), 0), 19.2).source).toBe("MIRA propose");
-  });
-
-  it("heads MIRA's own advice by how pressing it is, with why, and no seconds while it waits on a crisis", () => {
-    expect(proposalPanel(at(propose(NO_PROPOSALS, advised(SLEEP), 0), 0), 0)).toMatchObject({
-      source: "MIRA · urgent",
-      reason: "Parce que.",
-      seconds: 20,
-    });
-    expect(proposalPanel(at(propose(NO_PROPOSALS, advised(SLEEP, { priority: "useful" }), 0), 0), 0).source).toBe(
-      "MIRA conseille",
-    );
-    expect(proposalPanel(at(propose(NO_PROPOSALS, CHOOSE, 0), 0), 500)).toMatchObject({
-      source: "MIRA · vital",
-      seconds: null,
     });
   });
 });
