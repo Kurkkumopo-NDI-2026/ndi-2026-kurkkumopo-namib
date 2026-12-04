@@ -13,10 +13,7 @@ export interface Zone {
 export const ZONE_IDS = ["camp", "helisurface", "solarField", "dune7", "sampling"] as const;
 export type ZoneId = (typeof ZONE_IDS)[number];
 
-/**
- * The places of the raid, in the frame of the outdoor scene. The sand there spans 420 m a side
- * and the fog of the drone feed starts 90 m from the camera: everything stays well inside both.
- */
+/** The places of the raid, in the frame of the outdoor scene, all within a short flight of the camp. */
 export const ZONES: Readonly<Record<ZoneId, Zone>> = {
   camp: { id: "camp", label: "Camp", x: 0, z: 0, radius: 22 },
   helisurface: { id: "helisurface", label: "Hélisurface", x: 14, z: 5, radius: 4 },
@@ -25,8 +22,12 @@ export const ZONES: Readonly<Record<ZoneId, Zone>> = {
   sampling: { id: "sampling", label: "Site de prélèvement", x: -40, z: 30, radius: 10 },
 };
 
-/** Where the machines may go, in metres along x and z: 90 m short of the edge of the sand. */
-export const PLAY_AREA = { minX: -120, maxX: 120, minZ: -120, maxZ: 120 } as const;
+/**
+ * The territory the machines may go over, in metres along x and z: 400 m a side around the camp. A drone flies
+ * about 420 m on a battery, so that the places worth a visit, all within 200 m, are out and back in one flight.
+ * The ground goes on 100 m past it under the haze, up to the ridges that close the horizon.
+ */
+export const PLAY_AREA = { minX: -200, maxX: 200, minZ: -200, maxZ: 200 } as const;
 
 /** True when a point of the ground lies in a zone, its edge included. */
 export function inZone(zone: Zone, x: number, z: number): boolean {
