@@ -1,0 +1,289 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { applyCommand, type Command } from "../game/commands";
+import { type MissionState, startMission } from "../game/state";
+import type { Fetcher } from "./gateway";
+import type { Connect, SocketHandlers } from "./link";
+import { PROPOSAL_SECONDS } from "./proposals";
+import { BROWSER_WIRES, createRemote, isLinkQuestion, QG_LATENCY, type RemoteGame } from "./remote";
+import { missionSnapshot } from "./snapshot";
+
+const UNKNOWN = ["JE N'AI PAS COMPRIS.", "ESSAIE : METEO, ETAT, ALERTES, ROBOTS."];
+
+/** Lets the promises of the fake network settle. */
+const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+/** A game whose mission follows the orders dispatched, and which keeps what MIRA said. */
+function fakeGame() {
+  const said: string[][] = [];
+  const dispatched: Command[] = [];
+  const game = { state: startMission(2019), tutorial: false, said, dispatched };
+  const remote: RemoteGame = {
+    mission: () => game.state,
+    dispatch: (command) => {
+      dispatched.push(command);
+      game.state = applyCommand(game.state, command);
+    },
+    say: (lines) => said.push([...lines]),
+    tutorialRunning: () => game.tutorial,
+  };
+  return Object.assign(game, { remote });
+}
+
+/** A backend whose gateway answers each question with the next reply, and whose link is opened on demand. */
+function fakeWires(...replies: unknown[]) {
+  const bodies: unknown[] = [];
+  const sockets: { url: string; handlers: SocketHandlers; sent: unknown[] }[] = [];
+  const timers: (() => void)[] = [];
+  const fetch: Fetcher = async (url, init) => {
+    if (url.endsWith("/session")) {
+      return { status: 200, json: async () => ({ token: "t" }) };
+    }
+    bodies.push(JSON.parse(init.body ?? ""));
+    const next = replies.shift();
+    return { status: 200, json: async () => next };
+  };
+  const connect: Connect = (url, handlers) => {
+    const sent: unknown[] = [];
+    sockets.push({ url, handlers, sent });
+    return { send: (text) => sent.push(JSON.parse(text)) };
+  };
+  const wires = { fetch, connect, delay: (_milliseconds: number, run: () => void) => timers.push(run) };
+  /** Opens the link and pairs it under a code; gives the requests the QG sends over it. */
+  const pair = (code = "K7QX2M") => {
+    sockets.at(-1)?.handlers.message(JSON.stringify({ type: "paired", code }));
+    let id = 0;
+    return (tool: string, args: unknown = {}) => {
+      id += 1;
+      const socket = sockets.at(-1)!;
+      socket.handlers.message(JSON.stringify({ type: "request", id: String(id), tool, args }));
+      return socket.sent.at(-1) as { ok: boolean; data?: { status: string; message: string }; error?: string };
+    };
+  };
+  return { wires, bodies, sockets, timers, pair };
+}
+
+function online(...replies: unknown[]) {
+  const game = fakeGame();
+  const network = fakeWires(...replies);
+  const remote = createRemote("http://backend:8080", network.wires, game.remote);
+  return { game, remote, ...network };
+}
+
+const sleeping = (state: MissionState): MissionState => ({
+  ...state,
+  devices: { ...state.devices, antenna: { ...state.devices.antenna, standby: true } },
+});
+
+describe("isLinkQuestion", () => {
+  it("knows the words of the link of the QG", () => {
+    expect(isLinkQuestion("le code ?")).toBe(true);
+    expect(isLinkQuestion("Liaison")).toBe(true);
+    expect(isLinkQuestion("que faire")).toBe(false);
+  });
+});
+
+describe("createRemote without a backend", () => {
+  it("claims nothing, opens nothing and shows no link", () => {
+    const game = fakeGame();
+    const network = fakeWires();
+    const remote = createRemote(undefined, network.wires, game.remote);
+    remote.start();
+    remote.hear("que faire", true);
+    remote.run(10);
+    expect(network.sockets).toEqual([]);
+    expect(remote.claims("que faire")).toBe(false);
+    expect(remote.claims("code")).toBe(false);
+    expect(remote.linkStatus()).toBeNull();
+    expect(remote.panel().shown).toBe(false);
+    expect(remote.press("Digit1")).toBe(false);
+    expect(game.said).toEqual([]);
+  });
+});
+
+describe("the link of the QG", () => {
+  it("opens once started, and tells the pairing code on the Minitel and in the menu", () => {
+    const { remote, sockets, pair, game } = online();
+    expect(remote.linkStatus()).toBe("Liaison QG : hors ligne");
+    remote.start();
+    remote.start();
+    expect(sockets.map(({ url }) => url)).toEqual(["ws://backend:8080/api/link"]);
+    pair();
+    expect(game.said).toEqual([["LIAISON QG : CODE K7QX2M", "DONNE CE CODE AU QG."]]);
+    expect(remote.linkStatus()).toBe("Liaison QG : code K7QX2M");
+    sockets[0].handlers.close();
+    expect(remote.linkStatus()).toBe("Liaison QG : hors ligne");
+    expect(game.said).toHaveLength(1);
+  });
+
+  it("answers a question on the link at once, even during the tutorial", () => {
+    const { remote, pair, game } = online();
+    game.tutorial = true;
+    expect(remote.claims("CODE")).toBe(true);
+    remote.hear("CODE", true);
+    remote.start();
+    pair();
+    game.state = sleeping(game.state);
+    remote.hear("QG", true);
+    expect(game.said).toEqual([
+      ["LIAISON QG : HORS LIGNE."],
+      ["LIAISON QG : CODE K7QX2M", "DONNE CE CODE AU QG."],
+      ["LIAISON QG : CODE K7QX2M", "DONNE CE CODE AU QG.", "LIAISON SATELLITE COUPEE : ANTENNE EN VEILLE."],
+    ]);
+  });
+
+  it("reads the live mission for the QG, while the satellite link works", () => {
+    const { remote, pair, game } = online();
+    remote.start();
+    const call = pair();
+    game.remote.dispatch({ type: "deploy", machine: "mule", deployed: true });
+    const robots = call("etat_robots");
+    expect(robots.ok).toBe(true);
+    expect(robots.data).toMatchObject({ machines: [{ id: "mule", deployed: true }, {}, {}, {}] });
+    expect(call("ouvrir_porte")).toMatchObject({ ok: false, error: "Outil inconnu." });
+    game.state = sleeping(game.state);
+    expect(call("etat_robots")).toMatchObject({ ok: false, error: "Liaison satellite coupée : antenne en veille." });
+  });
+
+  it("proposes the orders of the QG after the delay of the link, for Stéphane to accept or refuse", () => {
+    const { remote, pair, game } = online();
+    remote.start();
+    const call = pair();
+    remote.run(100);
+    const pending = call("basculer_veille", { appareil: "lab", veille: true });
+    expect(pending).toMatchObject({ ok: true, data: { status: "pending" } });
+    expect(pending.data?.message).toContain("« Mettre le labo en veille »");
+    call("envoyer_ordre", { ordre: "deployer", machine: "mule" });
+    remote.run(100 + QG_LATENCY - 0.5);
+    expect(remote.panel().shown).toBe(false);
+    remote.run(100 + QG_LATENCY);
+    expect(remote.panel()).toEqual({
+      shown: true,
+      source: "Le QG propose",
+      order: "Mettre le labo en veille",
+      seconds: PROPOSAL_SECONDS,
+    });
+    expect(remote.press("KeyO")).toBe(false);
+    expect(remote.press("Digit1")).toBe(true);
+    expect(game.state.devices.lab.standby).toBe(true);
+    remote.run(104);
+    expect(remote.panel().order).toBe("Déployer la mule");
+    expect(remote.press("Numpad2")).toBe(true);
+    expect(game.dispatched).toEqual([{ type: "standby", device: "lab", standby: true }]);
+    expect(remote.press("Digit2")).toBe(false);
+    expect(game.said).toHaveLength(1);
+  });
+
+  it("refuses orders beyond a short queue", () => {
+    const { remote, pair } = online();
+    remote.start();
+    const call = pair();
+    const orders = [
+      { ordre: "replier_panneaux" },
+      { ordre: "freiner_eoliennes" },
+      { ordre: "demarrer_groupe" },
+      { ordre: "deployer", machine: "mule" },
+      { ordre: "rappeler", machine: "drone1" },
+    ];
+    const answers = orders.map((args) => call("envoyer_ordre", args));
+    expect(answers.map(({ ok }) => ok)).toEqual([true, true, true, true, false]);
+    expect(answers[4].error).toBe("Stéphane a déjà trop d'ordres à valider : réessayez plus tard.");
+  });
+});
+
+describe("MIRA through the gateway", () => {
+  it("claims the open questions once the tutorial is over", () => {
+    const { remote, game } = online();
+    game.tutorial = true;
+    expect(remote.claims("que faire")).toBe(false);
+    game.tutorial = false;
+    expect(remote.claims("que faire")).toBe(true);
+  });
+
+  it("thinks, then writes the answer of the model in a few lines of the tube", async () => {
+    const { remote, game, bodies } = online({ kind: "answer", text: `Bois de l'eau, Stéphane. ${"Encore ".repeat(40)}` });
+    remote.hear("que faire", false);
+    remote.hear("que faire", true);
+    expect(game.said).toEqual([["..."]]);
+    await settle();
+    expect(bodies).toEqual([{ question: "que faire", snapshot: missionSnapshot(game.state) }]);
+    const answer = game.said[1];
+    expect(answer).toHaveLength(1);
+    expect(answer[0].startsWith("BOIS DE L'EAU, STEPHANE. ENCORE")).toBe(true);
+    expect(answer[0].length).toBeLessThanOrEqual(160);
+  });
+
+  it("falls back to the scripted reply", async () => {
+    const { remote, game } = online({ kind: "fallback", reason: "disabled" });
+    remote.hear("que faire", true);
+    await settle();
+    expect(game.said).toEqual([["..."], UNKNOWN]);
+  });
+
+  it("drops an answer to a mission started over", async () => {
+    const { remote, game } = online({ kind: "answer", text: "Trop tard." });
+    remote.hear("que faire", true);
+    remote.restart();
+    await settle();
+    expect(game.said).toEqual([["..."]]);
+  });
+
+  it("proposes the order the model chose, and tells when it is refused or left unanswered", async () => {
+    const recall = { kind: "tool", tool: "envoyer_ordre", args: { ordre: "rappeler", machine: "drone1" } };
+    const { remote, game } = online(recall, recall);
+    remote.run(10);
+    remote.hear("rentre le drone", true);
+    await settle();
+    expect(game.said[1]).toEqual(["JE PROPOSE : RAPPELER LE DRONE 1.", "AU POSTE : 1 OUI, 2 NON."]);
+    remote.run(10);
+    expect(remote.panel()).toMatchObject({ shown: true, source: "MIRA propose", order: "Rappeler le drone 1" });
+    expect(remote.answer(false)).toBe(true);
+    expect(game.said[2]).toEqual(["ENTENDU, JE N'Y TOUCHE PAS."]);
+    remote.hear("rentre le drone", true);
+    await settle();
+    remote.run(11);
+    remote.run(11 + PROPOSAL_SECONDS);
+    expect(game.said.at(-1)).toEqual(["PAS DE REPONSE : J'ABANDONNE L'ORDRE."]);
+    expect(game.dispatched).toEqual([]);
+  });
+
+  it("carries out an accepted order, unless it became impossible", async () => {
+    const recall = { kind: "tool", tool: "envoyer_ordre", args: { ordre: "rappeler", machine: "drone1" } };
+    const { remote, game } = online(recall, recall);
+    remote.hear("rentre le drone", true);
+    remote.hear("rentre le drone", true);
+    await settle();
+    remote.run(1);
+    expect(remote.answer(true)).toBe(true);
+    expect(game.dispatched).toEqual([{ type: "deploy", machine: "drone1", deployed: false }]);
+    remote.run(2);
+    expect(remote.answer(true)).toBe(true);
+    expect(game.said.at(-1)).toEqual(["ORDRE IMPOSSIBLE : LE DRONE 1 EST DEJA AU CAMP."]);
+    expect(game.dispatched).toHaveLength(1);
+  });
+
+  it("answers by script an order it cannot propose", async () => {
+    const { remote, game } = online({ kind: "tool", tool: "envoyer_ordre", args: { ordre: "deplier_panneaux" } });
+    remote.hear("deplie", true);
+    await settle();
+    expect(game.said).toEqual([["..."], UNKNOWN]);
+  });
+});
+
+describe("BROWSER_WIRES", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("uses the fetch and the timers of the browser", async () => {
+    const fetch = vi.fn(async () => ({ status: 200, json: async () => ({}) }));
+    const setTimeout = vi.fn();
+    vi.stubGlobal("fetch", fetch);
+    vi.stubGlobal("setTimeout", setTimeout);
+    const signal = new AbortController().signal;
+    await BROWSER_WIRES.fetch("http://b/api/session", { method: "POST", signal });
+    const run = () => undefined;
+    BROWSER_WIRES.delay(8000, run);
+    expect(fetch).toHaveBeenCalledWith("http://b/api/session", { method: "POST", signal });
+    expect(setTimeout).toHaveBeenCalledWith(run, 8000);
+  });
+});
