@@ -8,8 +8,8 @@ export type Pause = "start" | "open" | "closed";
 
 export const PAUSE_START: Pause = "start";
 
-/** What an entry of the menu does. */
-export type PauseChoice = "resume" | "skip" | "restart";
+/** What an entry of the menu does: play the day under way again from its dawn, or the whole raid from the start. */
+export type PauseChoice = "resume" | "skip" | "day" | "raid";
 
 export interface PauseEntry {
   readonly choice: PauseChoice;
@@ -45,13 +45,14 @@ export function pauseMenu(pause: Pause, tutorialRunning: boolean): PauseMenu {
     entries: [
       { choice: "resume", key: "1", label: started ? "Reprendre" : "Commencer", shown: true },
       { choice: "skip", key: "2", label: "Passer la visite", shown: started && tutorialRunning },
-      { choice: "restart", key: "3", label: "Recommencer", shown: started },
+      { choice: "day", key: "3", label: "Recommencer le jour", shown: started },
+      { choice: "raid", key: "4", label: "Recommencer le raid", shown: started },
     ],
   };
 }
 
 /** The digit of a key by its `KeyboardEvent.code`, on the top row or the keypad, whatever the layout types. */
-function digitOf(code: string): string {
+export function digitOf(code: string): string {
   return code.startsWith("Digit") || code.startsWith("Numpad") ? code.slice(-1) : "";
 }
 

@@ -1,8 +1,8 @@
 import { NIGHT_DRAIN } from "../game/machines";
 import { nightShedding } from "../game/power";
 import {
-  type Closer,
-  type Incident,
+  type DecidedBy,
+  type Decision,
   MACHINE_IDS,
   type MachineId,
   type MissionState,
@@ -24,7 +24,7 @@ const NBSP = "\u00a0";
 /** How MIRA starts what she types, as on the Minitel. */
 export const MIRA_PROMPT = "MIRA> ";
 
-const CLOSERS: Readonly<Record<Closer, string>> = {
+const CLOSERS: Readonly<Record<DecidedBy, string>> = {
   explorer: "TON CHOIX",
   mira: "MON CHOIX A TA PLACE",
   timeout: "FAUTE DE REPONSE",
@@ -60,8 +60,9 @@ function machineNames(state: MissionState, ids: readonly MachineId[]): string {
   return ids.map((id) => machineName(state, id)).join(", ");
 }
 
-function todayIncidents(state: MissionState): Incident[] {
-  return state.incidents.filter(({ day }) => day === state.day);
+/** The crises closed today, from the last ones the mission keeps. */
+function todayDecisions(state: MissionState): Decision[] {
+  return state.decisions.filter(({ day }) => day === state.day);
 }
 
 /** Every sentence typed by MIRA: her prompt first, the next lines of a sentence under its text. */
@@ -102,17 +103,17 @@ function machineLines(dawn: MissionState, dusk: MissionState): string[] {
   return lines.length > 0 ? lines : ["MACHINES ET CAMP : RIEN DE CASSE."];
 }
 
-function incidentLine({ kind, option, by }: Incident): string {
-  return `${KIND_TEXT[kind]} : ${minitelText(option)}, ${CLOSERS[by]}.`;
+function decisionLine({ kind, label, by }: Decision): string {
+  return `${KIND_TEXT[kind]} : ${minitelText(label)}, ${CLOSERS[by]}.`;
 }
 
-function takeovers(incidents: readonly Incident[]): number {
-  return incidents.filter(({ by }) => by === "mira").length;
+function takeovers(decisions: readonly Decision[]): number {
+  return decisions.filter(({ by }) => by === "mira").length;
 }
 
-function incidentLines(dusk: MissionState): string[] {
-  const today = todayIncidents(dusk);
-  return today.length > 0 ? today.map((incident) => incidentLine(incident)) : ["AUCUNE CRISE AUJOURD'HUI."];
+function decisionLines(dusk: MissionState): string[] {
+  const today = todayDecisions(dusk);
+  return today.length > 0 ? today.map((decision) => decisionLine(decision)) : ["AUCUNE CRISE AUJOURD'HUI."];
 }
 
 function takeoverLine(count: number): string {
@@ -124,7 +125,7 @@ function bodyLines(dusk: MissionState): string[] {
   const level = minitelText(VIGILANCE_LABELS[vigilanceLevel(dusk)]);
   return [
     `TOI : ${tenths(temperature)}${NBSP}C, HYDRATATION ${Math.round(hydration)}${NBSP}%.`,
-    `VIGILANCE : ${level}. ${takeoverLine(takeovers(todayIncidents(dusk)))}`,
+    `VIGILANCE : ${level}. ${takeoverLine(takeovers(todayDecisions(dusk)))}`,
   ];
 }
 
@@ -174,7 +175,7 @@ export function dayRecap(dawn: MissionState, dusk: MissionState): string[] {
     ...objectiveOf(dusk, dusk.day),
     ...storeLines(dawn, dusk),
     ...machineLines(dawn, dusk),
-    ...incidentLines(dusk),
+    ...decisionLines(dusk),
     ...bodyLines(dusk),
     ...nightLines(dusk),
     ...tomorrowLines(dusk),
@@ -210,7 +211,7 @@ export function raidRecap(end: MissionState, restarts: number): string[] {
     ),
     ...lossLines(end),
     restarts > 0 ? `JOURS RECOMMENCES : ${restarts}.` : "AUCUN JOUR RECOMMENCE.",
-    takeoverLine(takeovers(end.incidents)),
+    takeoverLine(end.takeovers),
     "BIEN JOUE, STEPHANE. FIN DE TRANSMISSION.",
   ]);
 }

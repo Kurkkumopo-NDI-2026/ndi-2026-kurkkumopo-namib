@@ -28,11 +28,16 @@ describe("pauseMenu", () => {
   it("offers to skip the visit while it runs", () => {
     const menu = pauseMenu("open", true);
     expect(menu).toMatchObject({ shown: true, title: "Pause" });
-    expect(shownLabels(menu)).toEqual(["1 Reprendre", "2 Passer la visite", "3 Recommencer"]);
+    expect(shownLabels(menu)).toEqual([
+      "1 Reprendre",
+      "2 Passer la visite",
+      "3 Recommencer le jour",
+      "4 Recommencer le raid",
+    ]);
   });
 
   it("drops the skip once the visit is over", () => {
-    expect(shownLabels(pauseMenu("open", false))).toEqual(["1 Reprendre", "3 Recommencer"]);
+    expect(shownLabels(pauseMenu("open", false))).toEqual(["1 Reprendre", "3 Recommencer le jour", "4 Recommencer le raid"]);
   });
 
   it("hides itself once closed", () => {
@@ -44,14 +49,15 @@ describe("choiceOf", () => {
   it("picks the entry of a digit, on the top row or the keypad", () => {
     expect(choiceOf("open", true, "Digit1")).toBe("resume");
     expect(choiceOf("open", true, "Numpad2")).toBe("skip");
-    expect(choiceOf("open", false, "Digit3")).toBe("restart");
+    expect(choiceOf("open", false, "Digit3")).toBe("day");
+    expect(choiceOf("open", false, "Numpad4")).toBe("raid");
     expect(choiceOf(PAUSE_START, true, "Digit1")).toBe("resume");
   });
 
   it("ignores the entries not shown, the other keys, and every key once closed", () => {
     expect(choiceOf("open", false, "Digit2")).toBeNull();
     expect(choiceOf(PAUSE_START, true, "Digit3")).toBeNull();
-    expect(choiceOf("open", true, "Digit4")).toBeNull();
+    expect(choiceOf("open", true, "Digit5")).toBeNull();
     expect(choiceOf("open", true, "KeyA")).toBeNull();
     expect(choiceOf("open", true, "NumpadEnter")).toBeNull();
     expect(choiceOf("closed", true, "Digit1")).toBeNull();

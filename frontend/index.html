@@ -36,11 +36,14 @@
       <div class="hud-reticle"></div>
       <output class="hud-aim" data-hud="aim"></output>
       <section id="ending" class="hud-panel hud-ending" aria-label="Fin de mission" aria-live="polite" hidden>
-        <small>Fin de mission · Raid Dune 7</small>
+        <small>Raid Dune 7 · 4 jours à tenir</small>
         <strong data-ending="title"></strong>
         <p data-ending="reason"></p>
-        <p data-ending="objectives"></p>
         <p data-ending="exploration"></p>
+        <p data-ending="hint"></p>
+        <pre data-ending="recap"></pre>
+        <button type="button" data-ending-choice="day">1 · Recommencer le jour</button>
+        <button type="button" data-ending-choice="raid">2 · Recommencer le raid</button>
         <p data-run-record></p>
       </section>
       <p id="alert" class="hud-alert" role="alert" hidden></p>
@@ -58,7 +61,8 @@
         <h2 data-pause-title>Raid Dune 7</h2>
         <button type="button" data-pause="resume">1 · Commencer</button>
         <button type="button" data-pause="skip" hidden>2 · Passer la visite</button>
-        <button type="button" data-pause="restart" hidden>3 · Recommencer</button>
+        <button type="button" data-pause="day" hidden>3 · Recommencer le jour</button>
+        <button type="button" data-pause="raid" hidden>4 · Recommencer le raid</button>
         <div class="hud-pause-sound" role="group" aria-label="Son">
           <span data-sound-level>Son : 60 %</span>
           <button type="button" data-sound="softer" aria-label="Baisser le son">−</button>
@@ -75,6 +79,11 @@
         <p class="hud-pause-link" data-link hidden></p>
       </section>
     </div>
+    <section id="nightfall" class="nightfall" aria-label="Fin du jour" hidden>
+      <p class="nightfall-title" data-nightfall="title"></p>
+      <pre class="nightfall-lines" data-nightfall="lines" aria-live="polite"></pre>
+      <p class="nightfall-prompt" data-nightfall="prompt"></p>
+    </section>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

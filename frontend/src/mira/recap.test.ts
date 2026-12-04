@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { applyCommand } from "../game/commands";
-import { DAY_END, type Incident, type MissionState, startMission } from "../game/state";
+import { DAY_END, type Decision, type MissionState, startMission } from "../game/state";
 import { COLUMNS } from "./conversation";
 import { dayRecap, MIRA_PROMPT, raidRecap } from "./recap";
 
@@ -16,10 +16,15 @@ const said = (lines: readonly string[]): string =>
     .join(" ");
 
 const dawn = startMission(2019);
-const incident = (by: Incident["by"], day = 1): Incident => ({
-  day,
+const decision = (by: Decision["by"], day = 1): Decision => ({
+  crisis: 1,
   kind: "snake",
-  option: "CONTINUER LE TRAVAIL",
+  title: "Serpent",
+  day,
+  minute: 600,
+  option: 1,
+  label: "Continuer le travail",
+  cost: "",
   by,
 });
 
@@ -66,8 +71,8 @@ describe("dayRecap", () => {
   });
 
   it("tells the crises of the day and who answered them, and how many times MIRA took over", () => {
-    const incidents = [incident("explorer", 0), incident("explorer"), incident("mira"), incident("timeout")];
-    const text = said(dayRecap(dawn, duskOf({ incidents })));
+    const decisions = [decision("explorer", 0), decision("explorer"), decision("mira"), decision("timeout")];
+    const text = said(dayRecap(dawn, duskOf({ decisions })));
     expect(text).toContain("SERPENT : CONTINUER LE TRAVAIL, TON CHOIX.");
     expect(text).toContain("SERPENT : CONTINUER LE TRAVAIL, MON CHOIX A TA PLACE.");
     expect(text).toContain("SERPENT : CONTINUER LE TRAVAIL, FAUTE DE REPONSE.");
@@ -125,7 +130,7 @@ describe("dayRecap", () => {
   });
 
   it("types every sentence after MIRA's prompt, uppercase without accents, within the width of the tube", () => {
-    const lines = dayRecap(dawn, duskOf({ incidents: [incident("mira")] }));
+    const lines = dayRecap(dawn, duskOf({ decisions: [decision("mira")] }));
     for (const line of lines) {
       expect(line.length).toBeLessThanOrEqual(COLUMNS);
       expect(line.startsWith(MIRA_PROMPT) || line.startsWith(" ".repeat(MIRA_PROMPT.length))).toBe(true);
@@ -157,7 +162,7 @@ describe("raidRecap", () => {
   });
 
   it("tells how many days were played again and how many times MIRA took over", () => {
-    const text = said(raidRecap({ ...end, incidents: [incident("mira", 1), incident("mira", 3)] }, 2));
+    const text = said(raidRecap({ ...end, takeovers: 2 }, 2));
     expect(text).toContain("JOURS RECOMMENCES : 2.");
     expect(text).toContain("J'AI PRIS LA MAIN 2 FOIS.");
     const clean = said(raidRecap(end, 0));

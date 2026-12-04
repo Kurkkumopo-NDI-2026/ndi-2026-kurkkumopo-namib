@@ -185,6 +185,115 @@ body {
   text-transform: none;
 }
 
+.hud-ending pre {
+  margin: 0;
+  font: inherit;
+  text-align: left;
+  white-space: pre;
+}
+
+.hud-ending pre:empty {
+  display: none;
+}
+
+/* Its entries take the cursor, freed once the mission is over. */
+.hud-ending button {
+  padding: 8px 14px;
+  border: 1px solid var(--holo-dim);
+  background: var(--holo-glass);
+  color: inherit;
+  font: inherit;
+  font-size: 15px;
+  letter-spacing: inherit;
+  text-shadow: inherit;
+  text-transform: inherit;
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+.hud-ending button:hover,
+.hud-ending button:focus-visible {
+  border-color: var(--holo);
+  background: rgb(111 233 255 / 22%);
+  outline: none;
+}
+
+/* The raid held to its end: MIRA's last recap on black, over the whole view. */
+.hud-ending.won {
+  width: 100%;
+  height: 100%;
+  align-content: center;
+  justify-items: center;
+  background: #000;
+  clip-path: none;
+  animation: fade-in 1.5s ease-out;
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+/*
+ * The black screen between two days, over the scene and the visor. Its opacity follows the sequence frame by frame;
+ * clicks go through it to the scene, which hands them to the sequence.
+ */
+.nightfall {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 18px;
+  background: #000;
+  color: #9fe8b0;
+  font-family: ui-monospace, "DejaVu Sans Mono", Menlo, Consolas, monospace;
+  font-size: 17px;
+  letter-spacing: 0.06em;
+  opacity: var(--black, 0);
+  pointer-events: none;
+}
+
+.nightfall[hidden] {
+  display: none;
+}
+
+.nightfall-title {
+  margin: 0;
+  font-size: 30px;
+  text-align: center;
+  white-space: pre-line;
+}
+
+.nightfall-title:empty,
+.nightfall-prompt:empty {
+  display: none;
+}
+
+.nightfall-lines {
+  min-width: 44ch;
+  margin: 0;
+  font: inherit;
+  white-space: pre;
+}
+
+.nightfall-lines:empty {
+  display: none;
+}
+
+.nightfall-prompt {
+  margin: 0;
+  animation: blink 1s steps(2, start) infinite;
+}
+
+@keyframes blink {
+  to {
+    visibility: hidden;
+  }
+}
+
 /* The menu takes the cursor, freed while it is open. */
 .hud-pause {
   top: 50%;

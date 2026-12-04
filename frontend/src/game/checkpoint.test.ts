@@ -39,7 +39,7 @@ describe("checkpoint", () => {
     const first = playDay(dawn, 2);
     const replayed = playDay(restart(dawnOf(raidStart(2019), dawn)).mission, 2);
     expect(replayed).toEqual(first);
-    expect(first.incidents.filter(({ day }) => day === 2)).not.toEqual([]);
+    expect(first.decisions.filter(({ day }) => day === 2)).not.toEqual([]);
     expect(playDay(dawn, 0)).not.toEqual(first);
   });
 });
