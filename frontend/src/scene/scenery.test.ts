@@ -29,7 +29,7 @@ describe("groundTint", () => {
     const salt = groundTint("salt", -4, 1);
     expect(salt[2]).toBeGreaterThan(1);
     const rock = groundTint("massif", 40, 1);
-    expect(Math.max(...rock)).toBeLessThan(0.6);
+    expect(Math.max(...rock)).toBeLessThan(1);
     expect(groundTint("massif", 40, 0)[0]).toBeCloseTo(rock[0] * 0.72);
   });
 });

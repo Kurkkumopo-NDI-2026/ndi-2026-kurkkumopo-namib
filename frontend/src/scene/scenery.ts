@@ -62,8 +62,8 @@ export function sandTint(height: number, up: number): [number, number, number] {
  */
 const GROUND_TINTS: Partial<Readonly<Record<Ground, readonly [number, number, number]>>> = {
   rock: [0.31, 0.37, 0.85],
-  canyonWall: [0.17, 0.21, 0.52],
-  massif: [0.17, 0.21, 0.52],
+  canyonWall: [0.42, 0.42, 0.78],
+  massif: [0.42, 0.42, 0.78],
   crevasses: [0.25, 0.38, 1],
   canyonBed: [0.82, 1.1, 2],
   salt: [1.23, 2.36, 7.1],
