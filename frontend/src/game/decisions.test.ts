@@ -1,0 +1,128 @@
+import { describe, expect, it } from "vitest";
+import { decide, openCrisis, runCountdown, STORM_MINUTES } from "./decisions";
+import { DAY_END, type MachineStatus, type MissionState, startMission } from "./state";
+
+const SAFE = 0;
+const SHELTER = 1;
+const CARRY_ON = 2;
+
+/** The demo mission at 13:00, the storm on its doorstep. */
+function stormAt(seed: number, minute = 13 * 60): MissionState {
+  return openCrisis({ ...startMission(seed), minute }, "sandstorm");
+}
+
+function statusesOver(seeds: number, option: number): Set<MachineStatus> {
+  const statuses = new Set<MachineStatus>();
+  for (let seed = 0; seed < seeds; seed += 1) {
+    statuses.add(decide(stormAt(seed), 1, option).machines.scout.status);
+  }
+  return statuses;
+}
+
+describe("openCrisis", () => {
+  it("opens a sandstorm with three options, each with a cost, and its countdown full", () => {
+    const state = stormAt(1);
+    expect(state.crisesOpened).toBe(1);
+    expect(state.crises).toHaveLength(1);
+    const [crisis] = state.crises;
+    expect(crisis).toMatchObject({ id: 1, kind: "sandstorm", title: "Tempête de sable sur le camp", secondsLeft: 30 });
+    expect(crisis.options).toHaveLength(3);
+    for (const option of crisis.options) {
+      expect(Object.keys(option)).toEqual(["label", "cost"]);
+      expect(option.cost.length).toBeGreaterThan(0);
+    }
+  });
+
+  it("numbers each crisis after the ones before it", () => {
+    const twice = openCrisis(stormAt(1), "sandstorm");
+    expect(twice.crises.map(({ id }) => id)).toEqual([1, 2]);
+  });
+});
+
+describe("decide", () => {
+  it("calls everyone back and shelters the camp on the safe option, so nothing breaks", () => {
+    const state = decide(stormAt(2019), 1, SAFE);
+    expect(state.crises).toEqual([]);
+    expect(Object.values(state.machines).every(({ deployed, status }) => !deployed && status === "ok")).toBe(true);
+    expect(state.camp).toMatchObject({ panelsFolded: true, turbinesBraked: true, panelsSanded: false });
+    expect(state.seed).toBe(2019);
+  });
+
+  it("starts the storm whatever the choice, for a while but never past dusk", () => {
+    expect(decide(stormAt(1), 1, CARRY_ON).storm).toEqual({ day: 1, until: 13 * 60 + STORM_MINUTES });
+    expect(decide(stormAt(1, DAY_END - 30), 1, SAFE).storm).toEqual({ day: 1, until: DAY_END });
+  });
+
+  it("lands the drones out, whatever the choice", () => {
+    expect(stormAt(1).machines.drone1.deployed).toBe(true);
+    expect(decide(stormAt(1), 1, CARRY_ON).machines.drone1).toMatchObject({ deployed: false, status: "ok" });
+  });
+
+  it("leaves the robots out on the shelter option, with the camp safe", () => {
+    const state = decide(stormAt(5), 1, SHELTER);
+    expect(state.machines.scout.deployed).toBe(true);
+    expect(state.camp).toMatchObject({ panelsFolded: true, turbinesBraked: true, panelsSanded: false });
+  });
+
+  it("damages a robot left out, breaks it down or spares it, as the draw goes", () => {
+    expect(statusesOver(60, SHELTER)).toEqual(new Set(["ok", "degraded", "down"]));
+    expect(statusesOver(60, SAFE)).toEqual(new Set(["ok"]));
+  });
+
+  it("does not mend a damaged robot by luck", () => {
+    for (let seed = 0; seed < 30; seed += 1) {
+      const state = stormAt(seed);
+      const worn = { ...state, machines: { ...state.machines, scout: { ...state.machines.scout, status: "degraded" as const } } };
+      expect(decide(worn, 1, CARRY_ON).machines.scout.status).not.toBe("ok");
+    }
+  });
+
+  it("covers the panels left unfolded with sand, most of the time", () => {
+    let sanded = 0;
+    for (let seed = 0; seed < 100; seed += 1) {
+      sanded += Number(decide(stormAt(seed), 1, CARRY_ON).camp.panelsSanded);
+    }
+    expect(sanded).toBeGreaterThan(50);
+    expect(sanded).toBeLessThan(90);
+  });
+
+  it("draws the same outcome from the same seed", () => {
+    expect(decide(stormAt(2019), 1, CARRY_ON)).toEqual(decide(stormAt(2019), 1, CARRY_ON));
+    expect(decide(stormAt(2019), 1, CARRY_ON).seed).not.toBe(2019);
+  });
+
+  it("changes nothing for an unknown crisis or option", () => {
+    const state = stormAt(1);
+    expect(decide(state, 9, SAFE)).toBe(state);
+    expect(decide(state, 1, 3)).toBe(state);
+  });
+});
+
+describe("runCountdown", () => {
+  it("counts down the open crises in real seconds", () => {
+    const state = runCountdown(openCrisis(stormAt(1), "sandstorm"), 12.5);
+    expect(state.crises.map(({ secondsLeft }) => secondsLeft)).toEqual([17.5, 17.5]);
+    expect(state.storm).toBeNull();
+  });
+
+  it("takes the last option, the one that does nothing, when time is up", () => {
+    const state = runCountdown(stormAt(2019), 31);
+    expect(state.crises).toEqual([]);
+    expect(state).toEqual(decide(stormAt(2019), 1, CARRY_ON));
+  });
+
+  it("only closes the crises whose time is up", () => {
+    const later = runCountdown(stormAt(1), 20);
+    const state = runCountdown(openCrisis(later, "sandstorm"), 10);
+    expect(state.crises.map(({ id, secondsLeft }) => [id, secondsLeft])).toEqual([[2, 20]]);
+  });
+
+  it("changes nothing without a crisis, without time, or once the mission is over", () => {
+    const calm = startMission(1);
+    expect(runCountdown(calm, 5)).toBe(calm);
+    const waiting = stormAt(1);
+    expect(runCountdown(waiting, 0)).toBe(waiting);
+    const lost: MissionState = { ...waiting, outcome: "lost" };
+    expect(runCountdown(lost, 60)).toBe(lost);
+  });
+});

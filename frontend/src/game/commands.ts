@@ -1,3 +1,4 @@
+import { decide } from "./decisions";
 import { repairMachine } from "./machines";
 import type { DeviceId, MachineId, MissionState } from "./state";
 
@@ -39,6 +40,6 @@ export function applyCommand(state: MissionState, command: Command): MissionStat
     case "repair":
       return repairMachine(state, command.machine);
     case "choose":
-      return { ...state, crises: state.crises.filter((crisis) => crisis.id !== command.crisis) };
+      return decide(state, command.crisis, command.option);
   }
 }
