@@ -24,7 +24,7 @@ const BLOCK_TOP = INSET + BAND + STATUS_BAND + BLOCK_PAD;
 const NOTE_WIDTH = 430;
 const KEY_LINE = 24;
 /** The list of the autopilot sits in the middle of the picture. */
-const MENU = { left: 200, top: 190, width: 285, line: 28 } as const;
+const MENU = { left: 220, top: 190, width: 272, line: 28 } as const;
 /** Size of the arrow or of the diamond of the pointer, in pixels. */
 const MARK = 14;
 /** Distance of the overlay in front of the camera, past its near plane. */
