@@ -2,6 +2,8 @@
   --holo: #6fe9ff;
   --holo-dim: rgb(111 233 255 / 45%);
   --holo-glass: rgb(40 120 160 / 12%);
+  /* Behind text that must read over anything bright in the cockpit. */
+  --holo-backing: rgb(4 10 14 / 88%);
   --hud-margin: 24px;
   --slot: 116px;
 }
@@ -115,17 +117,20 @@ body {
   margin: 0;
   padding: 8px 18px;
   border: 1px solid var(--holo-dim);
-  background: var(--holo-glass);
+  background: var(--holo-backing);
   transform: translateX(-50%);
 }
 
 .hud-aim {
   position: absolute;
-  top: calc(50% + 24px);
+  top: calc(50% + 44px);
   left: 50%;
-  padding: 3px 10px;
-  border: 1px solid var(--holo-dim);
-  background: var(--holo-glass);
+  padding: 6px 14px;
+  border: 1px solid var(--holo);
+  background: var(--holo-backing);
+  color: #eafcff;
+  font-size: 15px;
+  white-space: nowrap;
   transform: translateX(-50%);
 }
 
