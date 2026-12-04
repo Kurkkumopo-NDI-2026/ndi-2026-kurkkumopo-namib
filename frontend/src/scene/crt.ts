@@ -29,6 +29,14 @@ export function interferenceBurst(seconds: number): number {
   return Math.sin((phase / BURST_LENGTH) * Math.PI);
 }
 
+/** Real seconds of static a switch of camera shows, as a real video switch would. */
+const SWITCH_SECONDS = 0.35;
+
+/** The static over the picture some real seconds after a switch of camera: full at once, gone after a moment. */
+export function switchStatic(since: number): number {
+  return since >= 0 && since < SWITCH_SECONDS ? 1 - since / SWITCH_SECONDS : 0;
+}
+
 const VERTEX = /* glsl */ `
   varying vec2 vUv;
   void main() {
@@ -45,6 +53,7 @@ const FRAGMENT = /* glsl */ `
   uniform float uOverlay;
   uniform float uBurst;
   uniform float uTime;
+  uniform float uStatic;
   varying vec2 vUv;
 
   float hash(vec2 p) {
@@ -88,6 +97,9 @@ const FRAGMENT = /* glsl */ `
     colour += 0.05 * smoothstep(0.07, 0.0, abs(fract(vUv.y + uTime * 0.11) - 0.5));
     colour += (hash(vUv * vec2(640.0, 360.0) + uTime) - 0.5) * (0.05 + uInterference * (0.06 + uBurst * 0.5));
 
+    float snow = hash(floor(vUv * vec2(320.0, 240.0)) + fract(uTime * 7.0));
+    colour = mix(colour, vec3(snow), uStatic);
+
     vec2 centre = vUv - 0.5;
     colour *= 1.0 - dot(centre, centre) * 1.1;
     colour *= 0.97 + 0.03 * sin(uTime * 42.0);
@@ -111,6 +123,7 @@ export function createCrtMaterial(picture: Texture, look: CrtLook): ShaderMateri
       uOverlay: { value: look.overlay ? 1 : 0 },
       uBurst: { value: 0 },
       uTime: { value: 0 },
+      uStatic: { value: 0 },
     },
   });
 }
@@ -118,4 +131,9 @@ export function createCrtMaterial(picture: Texture, look: CrtLook): ShaderMateri
 export function updateCrt(material: ShaderMaterial, seconds: number): void {
   material.uniforms.uTime.value = seconds;
   material.uniforms.uBurst.value = interferenceBurst(seconds);
+}
+
+/** Covers the picture with static, from 0 (none) to 1 (nothing but static). */
+export function showStatic(material: ShaderMaterial, amount: number): void {
+  material.uniforms.uStatic.value = amount;
 }

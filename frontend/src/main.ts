@@ -141,7 +141,7 @@ document.addEventListener("keydown", (event) => {
   stir();
   // AltGr reports Ctrl and Alt together: it types characters, it is no shortcut.
   const shortcut = event.metaKey || (event.ctrlKey && !event.altKey);
-  if (!shortcut && viewer.type(event.key)) {
+  if (!shortcut && viewer.type(event.key, event.code)) {
     event.preventDefault();
   } else if (event.code === "Escape") {
     // Often kept by the browser to release the pointer: the menu then opens on that release.
@@ -152,6 +152,8 @@ document.addEventListener("keydown", (event) => {
     viewer.leave();
   }
 });
+/** Letting go of a key puts the stick of the survey drone back on that axis. */
+document.addEventListener("keyup", (event) => viewer.release(event.code));
 document.addEventListener("pointermove", (event) => {
   if (!isPaused(pause) && (isLooking() || event.pointerType === "touch")) {
     viewer.look(event.movementX, event.movementY);

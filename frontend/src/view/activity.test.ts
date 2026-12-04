@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { type Machine, type MachineId, type MissionState, startMission } from "../game/state";
-import { feedCaption, machineActivity, shownDrone } from "./activity";
+import { machineActivity, shownDrone } from "./activity";
 
 const start = startMission(1);
 
@@ -65,18 +65,6 @@ describe("machineActivity", () => {
       short: "Dégradé",
       long: "RONDE AUTOUR DU CAMP, MODE DEGRADE",
     });
-  });
-});
-
-describe("feedCaption", () => {
-  it("names the followed machine and what it does", () => {
-    expect(feedCaption(withMachine("mule", { status: "down", deployed: true }), "mule")).toBe("MULE QRX16 : EN PANNE");
-    expect(feedCaption(start, "drone2")).toBe("DRONE 2 : AU SOL, EN ATTENTE");
-  });
-
-  it("counts the machines out when the camp is filmed", () => {
-    expect(feedCaption(start, null)).toBe("CAMP : 2 MACHINES DEHORS SUR 4");
-    expect(feedCaption(withMachine("drone1", { deployed: false }), null)).toBe("CAMP : 1 MACHINE DEHORS SUR 4");
   });
 });
 

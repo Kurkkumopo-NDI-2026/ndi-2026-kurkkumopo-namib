@@ -1,4 +1,4 @@
-import { MACHINE_IDS, type MachineId, type MissionState } from "../game/state";
+import type { MachineId, MissionState } from "../game/state";
 import { FLYERS, muleLeg, muleTrip, type TripName } from "../scene/routes";
 
 /** Names of the machines as the screens write them. */
@@ -63,18 +63,6 @@ export function machineActivity(mission: MissionState, id: MachineId): Activity 
   }
   const activity = deployed ? atWork(mission, id) : docked(mission, id);
   return status === "degraded" ? { short: "Dégradé", long: `${activity.long}, MODE DEGRADE` } : activity;
-}
-
-/** The machine followed by the drone feed, or `null` for the whole camp. */
-export type Subject = MachineId | null;
-
-/** What the drone feed shows: "MULE QRX16 : EN ROUTE VERS LES PANNEAUX", or the camp and how many machines are out. */
-export function feedCaption(mission: MissionState, subject: Subject): string {
-  if (subject === null) {
-    const out = MACHINE_IDS.filter((id) => mission.machines[id].deployed).length;
-    return `CAMP : ${out} MACHINE${out > 1 ? "S" : ""} DEHORS SUR ${MACHINE_IDS.length}`;
-  }
-  return `${MACHINE_NAMES[subject]} : ${machineActivity(mission, subject).long}`;
 }
 
 /** The drone shown on the visor: the first one out, or the first one when both are docked. */

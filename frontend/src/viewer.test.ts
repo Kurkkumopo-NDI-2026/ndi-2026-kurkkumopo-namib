@@ -13,7 +13,8 @@ import { fakeModels } from "./scene/testModels";
 import { LOOK_LIMITS } from "./view/look";
 import { createViewer, type Renderer } from "./viewer";
 import type { Command } from "./game/commands";
-import { startMission } from "./game/state";
+import { type MissionState, startMission } from "./game/state";
+import { MAST_EYE } from "./scene/drone";
 
 interface Pass {
   readonly scene: Scene;
@@ -501,65 +502,168 @@ describe("choosing on the Alerts screen", () => {
   });
 });
 
-describe("following a machine on the drone screen", () => {
+describe("the cameras of the drone screen", () => {
   function setupDrone() {
     const texts: string[] = [];
     const canvas = () => fakeCanvas(texts);
     const fake = fakeRenderer();
-    const viewer = createViewer(wall(), fake.renderer, canvas, () => undefined, () => undefined);
+    const orders: Command[] = [];
+    const viewer = createViewer(wall(), fake.renderer, canvas, (command) => orders.push(command), () => undefined);
     viewer.resize(1600, 900);
     viewer.render(0, mission);
     viewer.click(0, 0);
     viewer.render(5, mission);
-    return { viewer, texts, passes: fake.passes };
+    const feedCamera = () => fake.passes.filter((pass) => pass.target === "target 768x576").at(-1)?.camera as PerspectiveCamera;
+    const staticOf = () => {
+      const room = fake.passes[1].scene;
+      return ((room.getObjectByName("Screen_Drone") as Mesh).material as ShaderMaterial).uniforms.uStatic.value;
+    };
+    const title = () => texts.filter((text) => text.startsWith("CAMERA")).at(-1);
+    return { viewer, texts, orders, feedCamera, staticOf, title };
   }
 
-  it("films the camp at first, and shows the keys to follow a machine", () => {
-    const { texts } = setupDrone();
-    expect(texts).toContain("CAMP : 2 MACHINES DEHORS SUR 4");
-    expect(texts).toContain("[1 CAMP]  2 MULE  3 CH2019  4 DRONE 1  5 DRONE 2");
+  const docked = (state: MissionState, id: "drone1" | "drone2", deployed: boolean): MissionState => ({
+    ...state,
+    machines: { ...state.machines, [id]: { ...state.machines[id], deployed } },
   });
 
-  it("follows the machine picked by its key, from behind and above it", () => {
-    const { viewer, texts, passes } = setupDrone();
-    expect(viewer.type("2")).toBe(true);
-    for (let seconds = 5.5; seconds <= 15; seconds += 0.5) {
+  it("shows the camera of drone 1 at first, as it flies the survey, and the keys that work", () => {
+    const { texts, feedCamera } = setupDrone();
+    expect(texts).toContain("CAMERA DRONE 1 · EN VOL VERS LA DUNE 7");
+    expect(texts).toContain("1 MAT  [2 DRONE 1]  3 DRONE 2 · ZQSD PILOTER");
+    expect(texts).toContain("BATT 100 %");
+    expect(feedCamera().near).toBeLessThan(0.5);
+  });
+
+  it("is carried by the drone, under its body", () => {
+    const { viewer, feedCamera } = setupDrone();
+    for (let seconds = 5.5; seconds <= 12; seconds += 0.5) {
       viewer.render(seconds, mission);
     }
-    expect(texts).toContain("MULE QRX16 : AU CAMP, EN ATTENTE");
-    expect(texts).toContain("1 CAMP  [2 MULE]  3 CH2019  4 DRONE 1  5 DRONE 2");
-    const camera = passes.at(-2)?.camera as PerspectiveCamera;
-    expect(camera.position.x).toBeCloseTo(3.5 - Math.sin(0.5) * 9, 1);
-    expect(camera.position.y).toBeCloseTo(6, 1);
-    expect(camera.position.z).toBeCloseTo(7 - Math.cos(0.5) * 9, 1);
+    const drone = new Vector3(14, 12, 5);
+    expect(feedCamera().position.distanceTo(drone)).toBeLessThan(1.5);
   });
 
-  it("goes back to the camp on 1, and leaves the other keys alone", () => {
-    const { viewer, texts } = setupDrone();
-    viewer.type("3");
+  it("cuts to the mast camera on 1, through a burst of static, and back to the drone on 2", () => {
+    const { viewer, texts, feedCamera, staticOf } = setupDrone();
+    expect(viewer.type("&", "Digit1")).toBe(true);
+    viewer.render(5, mission);
+    expect(staticOf()).toBe(1);
+    expect(feedCamera().position.toArray()).toEqual([...MAST_EYE]);
+    expect(texts).toContain("CAMERA DU MAT · CAMP");
+    expect(texts).toContain("[1 MAT]  2 DRONE 1  3 DRONE 2");
+    expect(texts).toContain("ALIM CAMP");
     viewer.render(6, mission);
-    expect(texts).toContain("CH2019 : RONDE AUTOUR DU CAMP");
-    expect(viewer.type("1")).toBe(true);
-    expect(viewer.type("6")).toBe(false);
+    expect(staticOf()).toBe(0);
+    expect(viewer.type("1", "Digit1")).toBe(true);
     viewer.render(7, mission);
-    expect(texts.at(-1)).toBe("[1 CAMP]  2 MULE  3 CH2019  4 DRONE 1  5 DRONE 2");
+    expect(staticOf()).toBe(0);
+    expect(viewer.type("2", "Digit2")).toBe(true);
+    viewer.render(7, mission);
+    expect(feedCamera().position.distanceTo(new Vector3(...MAST_EYE))).toBeGreaterThan(5);
+    expect(viewer.type("4", "Digit4")).toBe(false);
   });
 
-  it("shows for a while what just changed: a machine sent out, then the panels folded", () => {
-    const { viewer, texts, passes } = setupDrone();
+  it("shows a docked drone from the ground, and says so", () => {
+    const { viewer, texts, feedCamera } = setupDrone();
+    viewer.type("3", "Digit3");
+    viewer.render(6, mission);
+    expect(texts).toContain("CAMERA DRONE 2 · AU SOL, EN ATTENTE");
+    expect(texts).toContain("1 MAT  2 DRONE 1  [3 DRONE 2]");
+    expect(feedCamera().position.y).toBeLessThan(0.5);
+  });
+
+  it("switches by itself, once, to the camera of a drone that takes over the survey", () => {
+    const { viewer, title } = setupDrone();
+    viewer.type("1", "Digit1");
+    viewer.render(6, mission);
+    const second = docked(docked(mission, "drone2", true), "drone1", false);
+    viewer.render(7, second);
+    expect(title()).toBe("CAMERA DRONE 2 · EN VOL VERS LA DUNE 7");
+    viewer.type("1", "Digit1");
+    viewer.render(8, second);
+    viewer.render(9, second);
+    expect(title()).toMatch(/^CAMERA DU MAT/);
+  });
+
+  it("follows a machine sent out with the mast camera, turning at a limited rate, then sweeps the camp again", () => {
+    const { viewer, feedCamera, title } = setupDrone();
+    viewer.type("1", "Digit1");
+    viewer.render(6, mission);
     const out = { ...mission, machines: { ...mission.machines, mule: { ...mission.machines.mule, deployed: true } } };
-    viewer.render(6, out);
-    expect(texts).toContain("MULE QRX16 : RONDE DANS LES DUNES");
-    const folded = { ...out, camp: { ...out.camp, panelsFolded: true } };
-    for (let seconds = 7; seconds <= 14; seconds += 0.5) {
+    let look = feedCamera().getWorldDirection(new Vector3());
+    for (let seconds = 6.1; seconds <= 14; seconds += 0.1) {
+      viewer.render(seconds, out);
+      const next = feedCamera().getWorldDirection(new Vector3());
+      expect(next.angleTo(look)).toBeLessThan(0.06);
+      look = next;
+    }
+    viewer.render(14.05, out);
+    expect(title()).toBe("CAMERA DU MAT · MULE QRX16");
+    viewer.render(20, out);
+    expect(title()).toBe("CAMERA DU MAT · CAMP");
+  });
+
+  it("turns the mast camera towards a spot of the camp that just changed, and names it", () => {
+    const { viewer, feedCamera, title } = setupDrone();
+    viewer.type("1", "Digit1");
+    viewer.render(6, mission);
+    const folded = { ...mission, camp: { ...mission.camp, panelsFolded: true } };
+    for (let seconds = 6.1; seconds <= 13; seconds += 0.1) {
       viewer.render(seconds, folded);
     }
-    const camera = passes.at(-2)?.camera as PerspectiveCamera;
-    expect(camera.position.distanceTo(new Vector3(-3, 11, 4))).toBeLessThan(1);
-    expect(texts).toContain("CAMP : 3 MACHINES DEHORS SUR 4");
-    for (let seconds = 14.5; seconds <= 30; seconds += 0.5) {
-      viewer.render(seconds, folded);
-    }
-    expect(Math.hypot(camera.position.x, camera.position.z)).toBeCloseTo(36, 0);
+    expect(title()).toBe("CAMERA DU MAT · PANNEAUX SOLAIRES");
+    const panels = new Vector3(-10, 1, -7).sub(new Vector3(...MAST_EYE)).normalize();
+    expect(feedCamera().getWorldDirection(new Vector3()).angleTo(panels)).toBeLessThan(0.01);
+  });
+});
+describe("steering the survey drone from its camera", () => {
+  function setupSteer() {
+    const fake = setup();
+    fake.viewer.render(0, mission);
+    fake.viewer.click(0, 0);
+    fake.viewer.render(5, mission);
+    return fake;
+  }
+
+  it("sets the stick from the held keys, by their place on the keyboard, and sends it only when it changes", () => {
+    const { viewer, orders } = setupSteer();
+    expect(viewer.type("z", "KeyW")).toBe(true);
+    expect(viewer.type("z", "KeyW")).toBe(true);
+    expect(viewer.type("q", "KeyA")).toBe(true);
+    viewer.release("KeyW");
+    viewer.release("KeyA");
+    expect(orders).toEqual([
+      { type: "steer", turn: 0, thrust: 1 },
+      { type: "steer", turn: -1, thrust: 1 },
+      { type: "steer", turn: -1, thrust: 0 },
+      { type: "steer", turn: 0, thrust: 0 },
+    ]);
+  });
+
+  it("puts the stick back to neutral on leaving the screen", () => {
+    const { viewer, orders } = setupSteer();
+    viewer.type("ArrowRight", "ArrowRight");
+    viewer.leave();
+    expect(orders.at(-1)).toEqual({ type: "steer", turn: 0, thrust: 0 });
+    expect(viewer.type("ArrowUp", "ArrowUp")).toBe(false);
+    viewer.release("ArrowRight");
+    expect(orders).toHaveLength(2);
+  });
+
+  it("puts the stick back to neutral on switching camera, and takes no stick key on another camera", () => {
+    const { viewer, orders } = setupSteer();
+    viewer.type("s", "KeyS");
+    viewer.type("1", "Digit1");
+    expect(orders.at(-1)).toEqual({ type: "steer", turn: 0, thrust: 0 });
+    expect(viewer.type("s", "KeyS")).toBe(false);
+    expect(orders).toHaveLength(2);
+  });
+
+  it("puts the stick back to neutral once the drone no longer flies the survey", () => {
+    const { viewer, orders } = setupSteer();
+    viewer.type("d", "KeyD");
+    viewer.render(6, { ...mission, machines: { ...mission.machines, drone1: { ...mission.machines.drone1, deployed: false } } });
+    expect(orders.at(-1)).toEqual({ type: "steer", turn: 0, thrust: 0 });
   });
 });

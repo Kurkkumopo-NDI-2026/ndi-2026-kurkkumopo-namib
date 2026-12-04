@@ -1,6 +1,6 @@
 import { Texture } from "three";
 import { describe, expect, it } from "vitest";
-import { createCrtMaterial, DRONE_FEED, interferenceBurst, TOOL_SCREEN, updateCrt } from "./crt";
+import { createCrtMaterial, DRONE_FEED, interferenceBurst, showStatic, switchStatic, TOOL_SCREEN, updateCrt } from "./crt";
 
 describe("interferenceBurst", () => {
   it("is clean most of the time", () => {
@@ -50,5 +50,22 @@ describe("updateCrt", () => {
     updateCrt(material, 0.225);
     expect(material.uniforms.uTime.value).toBe(0.225);
     expect(material.uniforms.uBurst.value).toBeCloseTo(1);
+  });
+});
+
+describe("switchStatic", () => {
+  it("fills the picture with static at a switch of camera, then fades it out within a moment", () => {
+    expect(switchStatic(0)).toBe(1);
+    expect(switchStatic(0.175)).toBeCloseTo(0.5);
+    expect(switchStatic(0.35)).toBe(0);
+    expect(switchStatic(Infinity)).toBe(0);
+    expect(switchStatic(-1)).toBe(0);
+  });
+
+  it("is shown on the screen", () => {
+    const material = createCrtMaterial(new Texture(), DRONE_FEED);
+    expect(material.uniforms.uStatic.value).toBe(0);
+    showStatic(material, 0.4);
+    expect(material.uniforms.uStatic.value).toBe(0.4);
   });
 });
