@@ -1230,7 +1230,7 @@ describe("with a backend", () => {
 
     sockets[0].onmessage?.({ data: JSON.stringify({ type: "paired", code: "K7QX2M" }) });
     frames[1](1000);
-    expect(viewer.say).toHaveBeenLastCalledWith(["LIAISON QG : CODE K7QX2M", "DONNE CE CODE AU QG."]);
+    expect(viewer.say).not.toHaveBeenCalledWith(expect.arrayContaining(["DONNE CE CODE AU QG."]));
     expect(readouts.get("[data-link]")?.textContent).toBe("Liaison QG : code K7QX2M");
   });
 

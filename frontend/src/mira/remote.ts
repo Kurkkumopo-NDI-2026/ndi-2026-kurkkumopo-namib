@@ -254,11 +254,9 @@ export function createRemote(backend: string | undefined, wires: Wires, game: Re
 
   const link = backend
     ? createLink(linkUrl(backend), wires.connect, wires.delay, {
+        // Told in the menu and when asked only: the code is the QG's business, not a step of the game.
         paired: (paired) => {
           code = paired;
-          if (paired) {
-            game.say(linkLines());
-          }
         },
         request,
       })
