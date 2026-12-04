@@ -50,11 +50,11 @@ export function lookOf(minute: number, dust: number): Look {
   const sunlight = height * mix(1, STORM_SUNLIGHT, dust);
   const course = Math.min(1, Math.max(0, (minute - SUNRISE) / (SUNSET - SUNRISE)));
   return {
-    sun: 0.3 + 2.7 * sunlight,
-    sky: 0.6 + 0.8 * sunlight,
+    sun: 1.2 + 1.8 * sunlight,
+    sky: 1 + 0.4 * sunlight,
     whiteness: height,
     sunPosition: [Math.cos(course * Math.PI) * 90, 15 + height * 85, 40],
-    haze: 0.45 + 0.55 * sunlight,
+    haze: 0.65 + 0.35 * sunlight,
     fogNear: mix(CLEAR_FOG[0], STORM_FOG[0], dust),
     fogFar: mix(CLEAR_FOG[1], STORM_FOG[1], dust),
   };

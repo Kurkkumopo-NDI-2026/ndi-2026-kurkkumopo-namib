@@ -45,7 +45,7 @@ describe("lookOf", () => {
     const dawn = lookOf(6 * 60 + 20, 0);
     expect(noon.sun).toBeCloseTo(3);
     expect(noon.whiteness).toBe(1);
-    expect(dawn.sun).toBeLessThan(1);
+    expect(dawn.sun).toBeLessThan(2);
     expect(dawn.whiteness).toBeLessThan(0.2);
     expect(dawn.sunPosition[1]).toBeLessThan(noon.sunPosition[1]);
   });
@@ -58,7 +58,7 @@ describe("lookOf", () => {
   it("dims the light and closes the fog in with the sand of a storm", () => {
     const clear = lookOf(12 * 60, 0);
     const storm = lookOf(12 * 60, 1);
-    expect(storm.sun).toBeLessThan(clear.sun / 3);
+    expect(storm.sun).toBeLessThan(clear.sun / 2);
     expect(storm.haze).toBeLessThan(clear.haze);
     expect([clear.fogNear, clear.fogFar]).toEqual([90, 260]);
     expect([storm.fogNear, storm.fogFar]).toEqual([12, 80]);
