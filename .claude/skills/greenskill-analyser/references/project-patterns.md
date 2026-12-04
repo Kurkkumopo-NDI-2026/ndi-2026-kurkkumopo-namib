@@ -25,3 +25,15 @@ Format:
 - Sign: `curl -D -` on the image shows no `Content-Encoding` and no `Cache-Control`; `/etc/nginx/nginx.conf` has `#gzip on;`
 - Fix: gzip for JS/CSS/JSON/SVG/.glb, `immutable` cache on `/assets/`, `no-cache` + ETag elsewhere
 - Measured gain: first visit 3.87 MB → 2.01 MB (24 files); repeat visit: bundle from cache, unchanged models answer 304
+
+### Frame loop rewrote unchanged text into the DOM — 2026-12-04
+- Where: `frontend/src/main.ts` `frame()` and the `show*` painters it calls; any new per-frame DOM write must go through `put()`
+- Sign: MutationObserver in the running page counts ~50 mutations per frame with the HUD standing still (`textContent`, `hidden`, `className` set to the same value)
+- Fix: `put(target, key, value)` writes only when the value differs
+- Measured gain: 50 → 0.07 DOM mutations per frame during a running mission (7 800 → 19 over 5 s); MutationObserver protocol in `patterns.md` › Front
+
+### Best runs sorted the whole table — 2026-12-04
+- Where: `backend/src/adapters/runs.ts` (`BEST`: `ORDER BY score DESC, id ASC LIMIT ?`); check any new query on `runs` with `EXPLAIN QUERY PLAN`
+- Sign: `database.js` `all()` at 32 % of the API scenario CPU, growing with the number of runs
+- Fix: `CREATE INDEX IF NOT EXISTS runs_best ON runs (score DESC, id ASC)` in `SCHEMA`; a test checks the query plan
+- Measured gain: 2 000 reads of the record on 50 000 runs, CPU 5.27 s → 0.43 s (`bench.sh -n 5 -- node best.mjs`)

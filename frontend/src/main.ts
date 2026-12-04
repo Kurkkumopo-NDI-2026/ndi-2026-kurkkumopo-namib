@@ -225,6 +225,12 @@ document.addEventListener("pointermove", (event) => {
   }
 });
 
+/** Writes a property of the page only when it changes: an equal write still costs the browser a DOM mutation. */
+const put = <T, K extends keyof T>(target: T, key: K, value: T[K]): void => {
+  if (target[key] !== value) {
+    target[key] = value;
+  }
+};
 const readouts = HUD_FIELDS.map((field) => [field, document.querySelector(`[data-hud="${field}"]`)!] as const);
 const aim = document.querySelector('[data-hud="aim"]')!;
 const ending = document.querySelector<HTMLElement>("#ending")!;
@@ -243,14 +249,14 @@ document.querySelector('[data-guide="skip"]')!.textContent = SKIP_HINT;
  */
 const showTutorial = (): void => {
   const panel = tutorialPanel(tutorial);
-  tutorialBox.hidden = !panel.shown;
-  guideBox.hidden = !panel.shown;
-  guideHeading.textContent = panel.heading;
-  guideAction.textContent = panel.action;
+  put(tutorialBox, "hidden", !panel.shown);
+  put(guideBox, "hidden", !panel.shown);
+  put(guideHeading, "textContent", panel.heading);
+  put(guideAction, "textContent", panel.action);
   panel.steps.forEach(({ label, status }, rank) => {
-    tutorialSteps[rank].textContent = label;
-    tutorialSteps[rank].className = status;
-    guideMarks[rank].className = status;
+    put(tutorialSteps[rank], "textContent", label);
+    put(tutorialSteps[rank], "className", status);
+    put(guideMarks[rank], "className", status);
   });
 };
 const pauseBox = document.querySelector<HTMLElement>("#pause")!;
@@ -263,15 +269,15 @@ for (const button of document.querySelectorAll<HTMLButtonElement>("[data-sound]"
 /** Paints the menu as it stands, with only the entries it offers, and the level of the sound. */
 const showPause = (): void => {
   const menu = pauseMenu(pause, isRunning(tutorial));
-  pauseBox.hidden = !menu.shown;
-  pauseTitle.textContent = menu.title;
+  put(pauseBox, "hidden", !menu.shown);
+  put(pauseTitle, "textContent", menu.title);
   const row = soundRow(sound.settings());
-  soundLevel.textContent = row.level;
-  muteButton.textContent = row.mute;
+  put(soundLevel, "textContent", row.level);
+  put(muteButton, "textContent", row.mute);
   for (const { choice, key, label, shown } of menu.entries) {
     const button = pauseButtons.get(choice)!;
-    button.hidden = !shown;
-    button.textContent = `${key} · ${label}`;
+    put(button, "hidden", !shown);
+    put(button, "textContent", `${key} · ${label}`);
   }
 };
 /** The mark of a crisis waiting, for whoever plays without sound. */
@@ -290,10 +296,10 @@ const alertOf = (seen: string | null): Alert | null => {
   return { crisis: id, kind, acknowledged: looked >= id, secondsLeft };
 };
 const showAlert = (alert: Alert | null): void => {
-  alertMark.hidden = alert === null;
+  put(alertMark, "hidden", alert === null);
   const what = alert?.acknowledged ? "Décide au Minitel ou aux Alertes" : "ALERTE · CONSULTE MIRA";
-  alertMark.textContent = alert ? `${what} · ${Math.ceil(alert.secondsLeft)} s` : "";
-  alertMark.className = alert?.acknowledged === false ? "hud-alert waiting" : "hud-alert";
+  put(alertMark, "textContent", alert ? `${what} · ${Math.ceil(alert.secondsLeft)} s` : "");
+  put(alertMark, "className", alert?.acknowledged === false ? "hud-alert waiting" : "hud-alert");
 };
 const proposalBox = document.querySelector<HTMLElement>("#proposal")!;
 const proposalTexts = (["source", "order", "reason", "effect", "time", "keys"] as const).map(
@@ -318,17 +324,17 @@ const showRemote = (): void => {
     time: panel.time,
     keys: panel.answerable ? KEYS_HINT : "",
   };
-  proposalBox.hidden = !panel.shown;
+  put(proposalBox, "hidden", !panel.shown);
   for (const [field, element] of proposalTexts) {
-    element.textContent = texts[field];
-    element.hidden = texts[field] === "";
+    put(element, "textContent", texts[field]);
+    put(element, "hidden", texts[field] === "");
   }
   for (const button of answerButtons) {
-    button.hidden = !panel.answerable;
+    put(button, "hidden", !panel.answerable);
   }
   const link = remote.linkStatus();
-  linkLine.hidden = link === null;
-  linkLine.textContent = link ?? "";
+  put(linkLine, "hidden", link === null);
+  put(linkLine, "textContent", link ?? "");
 };
 const runs = createRunRecorder(apiUrl(backend, "/api/runs"), browserPost, browserGet);
 const recordLine = document.querySelector<HTMLElement>("[data-run-record]")!;
@@ -362,22 +368,22 @@ const frame = (milliseconds: number): void => {
   }
   document.body.style.setProperty("--glitch", view.glitch.toFixed(3));
   document.body.classList.toggle("focused", view.focused !== null);
-  aim.textContent = view.aim;
+  put(aim, "textContent", view.aim);
   const texts = hudReadouts(mission);
   for (const [field, element] of readouts) {
-    element.textContent = texts[field];
+    put(element, "textContent", texts[field]);
   }
   showTutorial();
   showPause();
   showRemote();
   // The menu takes the middle of the visor: the end screen comes back once it is closed.
-  ending.hidden = mission.outcome === "running" || isPaused(pause);
+  put(ending, "hidden", mission.outcome === "running" || isPaused(pause));
   const endTexts = endingTexts(mission);
   for (const [field, element] of endingLines) {
-    element.textContent = endTexts[field];
+    put(element, "textContent", endTexts[field]);
   }
   runs.observe(mission);
-  recordLine.textContent = runs.best();
+  put(recordLine, "textContent", runs.best());
   requestAnimationFrame(frame);
 };
 requestAnimationFrame(frame);

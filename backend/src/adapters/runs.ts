@@ -11,12 +11,13 @@ const SCHEMA = `CREATE TABLE IF NOT EXISTS runs (
   objectives_done INTEGER NOT NULL,
   objectives_total INTEGER NOT NULL,
   loss_reason TEXT
-)`;
+);
+CREATE INDEX IF NOT EXISTS runs_best ON runs (score DESC, id ASC)`;
 
 const INSERT = `INSERT INTO runs (finished_at, outcome, score, day, objectives_done, objectives_total, loss_reason)
 VALUES (?, ?, ?, ?, ?, ?, ?)`;
 
-const BEST = `SELECT id, finished_at, outcome, score, day, objectives_done, objectives_total, loss_reason
+export const BEST = `SELECT id, finished_at, outcome, score, day, objectives_done, objectives_total, loss_reason
 FROM runs ORDER BY score DESC, id ASC LIMIT ?`;
 
 function toRun(row: Record<string, SQLInputValue>): StoredRun {
