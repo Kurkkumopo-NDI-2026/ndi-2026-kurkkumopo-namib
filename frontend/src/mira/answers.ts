@@ -86,7 +86,7 @@ function weatherAdvice(mission: MissionState): Advice {
       text: `PREPARE LE CAMP AVANT ${at}.`,
       why: [
         `${KIND_TEXT[forecast.kind]} A ${at}, ${reliable(forecast.probability)}.`,
-        "REPLIE LES PANNEAUX, FREINE LES EOLIENNES,",
+        "TIRE LE LEVIER ABRI : PANNEAUX ET EOLIENNES,",
         "RENTRE LES ROBOTS : LE SABLE LES ABIME.",
       ],
     };
@@ -219,7 +219,7 @@ function nightAdvice(mission: MissionState, shed: readonly DeviceId[], out: stri
   if (shed.length > 0) {
     const { consumption } = powerBalance(mission);
     return {
-      text: `COUPE TOI-MEME AVANT ${formatClock(DAY_END)}.`,
+      text: `TIRE LE LEVIER ECO AVANT ${formatClock(DAY_END)}.`,
       why: [
         `${NIGHT_HOURS} H SANS SOLEIL A ${consumption} W DEMANDENT`,
         `PLUS QUE LES ${mission.resources.energy.toFixed(1)} KWH EN STOCK.`,
