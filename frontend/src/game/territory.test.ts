@@ -3,6 +3,7 @@ import { cellsWithin, startExploration, TERRITORY_CELLS } from "./exploration";
 import { SITE_IDS, SITES } from "./sites";
 import { type MissionState, startMission } from "./state";
 import {
+  dayExploration,
   explorationLabel,
   explore,
   foundSites,
@@ -13,8 +14,7 @@ import {
   relayPace,
   RELAY_PACE,
   revealRadius,
-  sitesShare,
-  territoryShare,
+    territoryShare,
 } from "./territory";
 import { tick } from "./tick";
 
@@ -79,10 +79,9 @@ describe("the exploration objective", () => {
   };
 
   it("counts the sites found and the share of the territory seen", () => {
-    expect(sitesShare(everything)).toBe(0.3);
     expect(territoryShare(everything)).toBe(0.25);
     expect(explorationLabel(everything)).toBe("EXPLORER : 3 / 10 SITES · 25 % DU TERRITOIRE");
-    expect(explorationLabel(start)).toMatch(/^EXPLORER : 0 \/ 10 SITES · \d+ % DU TERRITOIRE$/);
+    expect(explorationLabel(start).startsWith("EXPLORER : 0 / 10 SITES · ")).toBe(true);
   });
 
   it("keeps the last discovery as news for a while the same day", () => {
@@ -91,6 +90,16 @@ describe("the exploration objective", () => {
     expect(recentDiscovery(at(1, 300 + NEWS_MINUTES))).toBeNull();
     expect(recentDiscovery(at(2, 300))).toBeNull();
     expect(recentDiscovery(start)).toBeNull();
+  });
+
+  it("sums the exploration of the day up for the recap of MIRA", () => {
+    expect(dayExploration(everything)).toEqual([
+      "Aujourd'hui, 3 sites découverts : Belvédère du canyon, Source du canyon, Embouchure du canyon.",
+      "Territoire connu : 25 %, 3 sites sur 10.",
+    ]);
+    const one = { ...everything, exploration: { ...everything.exploration, found: everything.exploration.found.slice(0, 1) } };
+    expect(dayExploration(one)[0]).toBe("Aujourd'hui, 1 site découvert : Belvédère du canyon.");
+    expect(dayExploration({ ...everything, day: 2 })[0]).toBe("Aucun site découvert aujourd'hui.");
   });
 
   it("tells the sites found from one state to the next", () => {

@@ -55,11 +55,6 @@ export function foundSites(state: MissionState): readonly Site[] {
   return state.exploration.found.map(({ site }) => SITES[site]);
 }
 
-/** Share of the sites discovered, from 0 to 1. */
-export function sitesShare(state: MissionState): number {
-  return state.exploration.found.length / SITE_IDS.length;
-}
-
 /** Share of the territory explored, from 0 to 1. */
 export function territoryShare(state: MissionState): number {
   return state.exploration.explored.length / TERRITORY_CELLS.length;
@@ -69,6 +64,21 @@ export function territoryShare(state: MissionState): number {
 export function explorationLabel(state: MissionState): string {
   const percent = Math.floor(territoryShare(state) * 100);
   return `EXPLORER : ${state.exploration.found.length} / ${SITE_IDS.length} SITES · ${percent} % DU TERRITOIRE`;
+}
+
+/**
+ * The exploration of the day in two French lines, for MIRA's recap at the end of a day: the sites discovered that
+ * day, then how much of the territory is known.
+ */
+export function dayExploration(state: MissionState): readonly string[] {
+  const today = state.exploration.found.filter((discovery) => discovery.day === state.day).map(({ site }) => SITES[site].name);
+  const percent = Math.floor(territoryShare(state) * 100);
+  const known = `Territoire connu : ${percent} %, ${state.exploration.found.length} sites sur ${SITE_IDS.length}.`;
+  if (today.length === 0) {
+    return ["Aucun site découvert aujourd'hui.", known];
+  }
+  const sites = today.length === 1 ? "1 site découvert" : `${today.length} sites découverts`;
+  return [`Aujourd'hui, ${sites} : ${today.join(", ")}.`, known];
 }
 
 /** The site discovered last, while it is still news: the same day, less than NEWS_MINUTES ago. */
