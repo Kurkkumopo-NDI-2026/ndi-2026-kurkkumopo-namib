@@ -323,12 +323,30 @@ describe("the objective of the day", () => {
     );
   });
 
-  it("has the mule sent to the nearest site of the canyon once the map is in, out of the heat", () => {
-    expect(find(charted(QUIET), "objective-rover-belvedere")).toMatchObject({
+  it("asks where to send the mule once the map is in: the sites of the canyon it can reach, the nearest first", () => {
+    const asked = suggest(charted(QUIET)).find(({ id }) => id.startsWith("objective-rover-"));
+    expect(asked).toMatchObject({
       priority: "urgent",
       command: { type: "expedition", site: "belvedere" },
-      text: "Le QG a envoyé la carte du canyon : envoie la mule l'explorer, belvédère du canyon.",
+      text: "Carte du canyon reçue : où envoyer la mule ?",
     });
+    expect(asked?.choices?.map(({ label }) => label)).toEqual([
+      "Belvédère : 24 min",
+      "Embouchure : 57 min",
+      "Source : 76 min, +6 L eau",
+    ]);
+    expect(asked?.choices?.[2].command).toEqual({ type: "expedition", site: "seep" });
+  });
+
+  it("marks the trips the heat harms and puts them last, with what the mule brings back", () => {
+    const asked = suggest(charted(at(1, 13 * 60, QUIET))).find(({ id }) => id.startsWith("objective-rover-"));
+    expect(asked?.text).toBe("Carte du canyon reçue : où envoyer la mule ? Chaud : elle rentre abîmée.");
+    expect(asked?.choices?.map(({ label }) => label)).toEqual([
+      "Belvédère : 24 min",
+      "Embouchure : 57 min",
+      "Source : 76 min, +6 L eau, chaud",
+    ]);
+    expect(asked?.command).toEqual(asked?.choices?.[0].command);
   });
 
   it("tells the mule out on its way to the canyon, then nothing to do", () => {
@@ -340,11 +358,7 @@ describe("the objective of the day", () => {
     });
   });
 
-  it("holds the mule back from the heat, or tells why it cannot leave", () => {
-    expect(find(charted(at(1, 13 * 60, QUIET)), "step-survey-rover-heat")).toMatchObject({
-      text: "Carte du canyon reçue, mais il fait trop chaud pour la mule : elle s'abîmerait.",
-      hint: "Je te dirai quand l'envoyer.",
-    });
+  it("tells why the mule cannot leave", () => {
     const broken = withMachine(charted(QUIET), "mule", { status: "down" });
     expect(find(broken, "step-survey-rover-wait")?.text).toBe(
       "Carte du canyon reçue, mais la mule ne peut pas partir : mule en panne.",

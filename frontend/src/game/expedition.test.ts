@@ -49,7 +49,10 @@ describe("planExpedition", () => {
     expect(planExpedition(known, "crevasses").hazards).toContain("PASSAGE DIFFICILE : CREVASSES");
     expect(planExpedition(known, "seep").hazards).toContain("PASSAGE ETROIT : LIT DU CANYON");
     const noon = { ...known, minute: 11 * 60 };
-    expect(planExpedition(noon, "arch").hazards).toEqual(["CHALEUR : MULE EN SURCHAUFFE"]);
+    expect(planExpedition(noon, "seep").hazards).toContain("CHALEUR : MULE EN SURCHAUFFE");
+    // A near site is a trip short enough for the motors to bear the heat of noon.
+    expect(planExpedition(noon, "belvedere").hazards).toEqual([]);
+    expect(planExpedition(noon, "belvedere").minutes).toBeLessThan(60);
   });
 
   it("is slower and dearer for a degraded mule", () => {
@@ -68,7 +71,7 @@ describe("planExpedition", () => {
     expect(refusal({ ...known, day: 2 })).toBe("MULE RESERVEE A L'OBJECTIF");
     expect(refusal(known, "summit")).toBe("AUCUN PASSAGE POUR LA MULE");
     const need = Math.ceil(planExpedition(known, "acacia").battery + BATTERY_RESERVE);
-    expect(refusal(withMule(known, { battery: 30 }), "acacia")).toBe(`BATTERIE INSUFFISANTE : ${need} % REQUIS`);
+    expect(refusal(withMule(known, { battery: need - 1 }), "acacia")).toBe(`BATTERIE INSUFFISANTE : ${need} % REQUIS`);
     expect(refusal({ ...known, minute: 19 * 60 + 50 })).toBe("RETOUR APRES LA NUIT");
   });
 

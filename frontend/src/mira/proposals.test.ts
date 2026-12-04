@@ -155,4 +155,10 @@ describe("suspend", () => {
     expect(shown.shown?.reason).toBe(reasoned.reason);
     expect(at(suspend(shown, 1), 1).shown?.reason).toBe(reasoned.reason);
   });
+
+  it("keeps the orders to pick from of a proposal with several answers", () => {
+    const choices = [RECALL, SLEEP].map(({ command, label }) => ({ command, label }));
+    const shown = at(propose(NO_PROPOSALS, { ...RECALL, choices }, 0), 0);
+    expect(at(suspend(shown, 1), 1).shown?.choices).toEqual(choices);
+  });
 });

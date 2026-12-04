@@ -26,7 +26,7 @@ import {
   suspend,
   withdraw,
 } from "./proposals";
-import { briefLines, outcomeLines } from "./crisisBrief";
+import { briefLines, outcomeLines, ROW_CHARS } from "./crisisBrief";
 import { optionCosts } from "./projectionText";
 import { minitelText, reply } from "./reply";
 import { missionSnapshot } from "./snapshot";
@@ -99,22 +99,29 @@ export const QG_LATENCY = 3;
 const ANSWER_CHARS = 160;
 /** Words of a question about the link of the QG, answered here even during the tutorial. */
 const LINK_WORDS = new Set(["CODE", "QG", "LIAISON", "APPAIRAGE"]);
+/** An answer to the proposal shown: the rank of the order taken, 0 for the only one, or `null` for a refusal. */
+type Pick = number | null;
 /** Keys that answer a proposal anywhere, and the ones that do at the seat only. */
-const ANSWER_KEYS: Readonly<Record<string, boolean>> = { KeyO: true, KeyN: false };
-const SEAT_KEYS: Readonly<Record<string, boolean>> = {
-  ...ANSWER_KEYS,
-  Digit1: true,
-  Numpad1: true,
-  Digit2: false,
-  Numpad2: false,
-};
+const ANSWER_KEYS: Readonly<Record<string, Pick>> = { KeyO: 0, KeyN: null };
+const SEAT_KEYS: Readonly<Record<string, Pick>> = { ...ANSWER_KEYS, Digit1: 0, Numpad1: 0, Digit2: null, Numpad2: null };
+/** The digit keys, which pick an order by its number at the seat when the proposal has several. */
+const DIGIT_KEY = /^(?:Digit|Numpad)([1-9])$/;
 
 /** Words typed on the Minitel that answer the proposal shown, as its keys do elsewhere. */
-const ANSWER_WORDS: Readonly<Record<string, boolean>> = { O: true, OUI: true, N: false, NON: false };
+const ANSWER_WORDS: Readonly<Record<string, Pick>> = { O: 0, OUI: 0, N: null, NON: null };
 
 const THINKING = [WAITING];
 /** The keys that answer a proposal, with the seconds left to answer it. */
 const answerLine = (seconds: number): string => `O : OUI. N : NON. (${Math.ceil(seconds)} S)`;
+/** The orders of a proposal that has several, each on a row under its number, then the keys that answer. */
+function choiceLines(choices: readonly Order[], seconds: number): string[] {
+  const digits = choices.map((_, rank) => `${rank + 1}`);
+  const keys = `${digits.slice(0, -1).join(", ")} OU ${digits.at(-1)}`;
+  return [
+    ...choices.map(({ label }, rank) => clip(`${rank + 1} : ${shout(label)}`, ROW_CHARS)),
+    `TAPE ${keys}. N : NON. (${Math.ceil(seconds)} S)`,
+  ];
+}
 const PROPOSERS: Readonly<Record<ProposalSource, string>> = { mira: "JE PROPOSE", qg: "LE QG PROPOSE" };
 const REFUSED = ["ENTENDU, JE N'Y TOUCHE PAS."];
 const EXPIRED = ["PAS DE REPONSE : J'ABANDONNE L'ORDRE."];
@@ -196,11 +203,15 @@ export function createRemote(backend: string | undefined, wires: Wires, game: Re
    * is the last thing on the tube: why, the order, and the keys that answer it with the seconds to do it. The choice
    * of a crisis is already in her alert.
    */
-  const announce = ({ source, command, label, reason }: Proposal): void => {
-    if (command.type !== "choose") {
-      const why = reason === undefined ? [] : [reason];
-      game.say([...why, `${PROPOSERS[source]} : ${shout(label)}.`, answerLine(PROPOSAL_SECONDS)], "question");
+  const announce = ({ source, command, label, reason, choices }: Proposal): void => {
+    if (command.type === "choose") {
+      return;
     }
+    const why = reason === undefined ? [] : [reason];
+    const asked = choices
+      ? choiceLines(choices, PROPOSAL_SECONDS)
+      : [`${PROPOSERS[source]} : ${shout(label)}.`, answerLine(PROPOSAL_SECONDS)];
+    game.say([...why, ...asked], "question");
   };
 
   /**
@@ -209,9 +220,14 @@ export function createRemote(backend: string | undefined, wires: Wires, game: Re
    */
   const remind = (): void => {
     const shown = proposals.shown;
-    if (shown && shown.command.type !== "choose") {
-      game.say([`J'ATTENDS TA REPONSE : ${shout(shown.label)} ?`, answerLine(shown.until - now)], "question");
+    if (!shown || shown.command.type === "choose") {
+      return;
     }
+    const left = shown.until - now;
+    const asked = shown.choices
+      ? ["J'ATTENDS TON CHOIX :", ...choiceLines(shown.choices, left)]
+      : [`J'ATTENDS TA REPONSE : ${shout(shown.label)} ?`, answerLine(left)];
+    game.say(asked, "question");
   };
 
   /**
@@ -226,7 +242,8 @@ export function createRemote(backend: string | undefined, wires: Wires, game: Re
       game.say([shout(text), ...(suggestion.hint ? [shout(suggestion.hint)] : [])]);
     }
     if (command) {
-      const order = { command, label: orderLabel(command, game.mission()), reason: shout(text) };
+      const several = (suggestion.choices?.length ?? 0) > 1 ? { choices: suggestion.choices } : {};
+      const order = { command, label: orderLabel(command, game.mission()), reason: shout(text), ...several };
       offer(order, "mira", now, { id, priority, crisis });
     }
   };
@@ -336,37 +353,63 @@ export function createRemote(backend: string | undefined, wires: Wires, game: Re
     }
   };
 
-  /** The answer a message gives to the proposal shown: yes, no, or null when it is no answer or nothing is proposed. */
-  const typedAnswer = (text: string): boolean | null =>
-    proposals.shown === null ? null : (ANSWER_WORDS[minitelText(text).trim()] ?? null);
+  /** The order a number picks among the ones of the proposal shown, or undefined when it has no such number. */
+  const numbered = (digit: string): Pick | undefined => {
+    const rank = Number(digit) - 1;
+    return proposals.shown?.choices?.[rank] ? rank : undefined;
+  };
 
-  const answer = (accepted: boolean): boolean => {
+  /** The answer a message gives to the proposal shown, or undefined when it is none or nothing is proposed. */
+  const typedAnswer = (text: string): Pick | undefined => {
+    const word = minitelText(text).trim();
+    if (proposals.shown === null) {
+      return undefined;
+    }
+    return Object.hasOwn(ANSWER_WORDS, word) ? ANSWER_WORDS[word] : numbered(word);
+  };
+
+  /** The answer a key gives to the proposal shown: a number picks among several orders, at the seat only. */
+  const keyAnswer = (code: string, seated: boolean): Pick | undefined => {
+    const digit = seated && proposals.shown?.choices ? DIGIT_KEY.exec(code)?.[1] : undefined;
+    if (digit !== undefined) {
+      return numbered(digit);
+    }
+    const keys = seated ? SEAT_KEYS : ANSWER_KEYS;
+    return Object.hasOwn(keys, code) ? keys[code] : undefined;
+  };
+
+  const answer = (pick: Pick): boolean => {
     const answered = answerProposal(proposals);
     proposals = answered.state;
     const proposal = answered.answered;
     if (!proposal) {
       return false;
     }
-    const refusal = accepted ? orderRefusal(proposal.command, game.mission()) : null;
+    if (pick === null) {
+      game.say(REFUSED);
+      return true;
+    }
+    const command = proposal.choices?.[pick]?.command ?? proposal.command;
+    const refusal = orderRefusal(command, game.mission());
     if (refusal) {
       game.say([`ORDRE IMPOSSIBLE : ${shout(refusal)}`]);
-    } else if (accepted) {
-      game.dispatch(proposal.command);
-      // The choice of a crisis is told as it closes, with its cost: no need to say it twice.
-      if (proposal.command.type !== "choose") {
-        game.say([`C'EST FAIT : ${shout(proposal.label)}.`]);
-      }
-    } else {
-      game.say(REFUSED);
+      return true;
+    }
+    const label = orderLabel(command, game.mission());
+    game.dispatch(command);
+    // The choice of a crisis is told as it closes, with its cost: no need to say it twice.
+    if (command.type !== "choose") {
+      game.say([`C'EST FAIT : ${shout(label)}.`]);
     }
     return true;
   };
 
   return {
-    claims: (text) => typedAnswer(text) !== null || (gateway !== null && (isLinkQuestion(text) || !game.tutorialRunning())),
+    claims: (text) =>
+      typedAnswer(text) !== undefined || (gateway !== null && (isLinkQuestion(text) || !game.tutorialRunning())),
     hear(text, claimed) {
-      const typed = claimed ? typedAnswer(text) : null;
-      if (typed !== null) {
+      const typed = claimed ? typedAnswer(text) : undefined;
+      if (typed !== undefined) {
         answer(typed);
         return;
       }
@@ -419,8 +462,8 @@ export function createRemote(backend: string | undefined, wires: Wires, game: Re
       }
     },
     press(code, seated) {
-      const keys = seated ? SEAT_KEYS : ANSWER_KEYS;
-      return Object.hasOwn(keys, code) && answer(keys[code]);
+      const pick = keyAnswer(code, seated);
+      return pick !== undefined && answer(pick);
     },
     proposing: () => proposals.shown !== null,
     linkStatus() {

@@ -62,7 +62,7 @@ describe("objectiveGuide", () => {
     const charted = withSurvey(dawn, ALL_SHOTS, 1);
     const guide = objectiveGuide(charted);
     expect(states(guide)).toEqual(["done", "done", "done", "now"]);
-    expect(currentStep(guide)?.how).toBe("Carte à gauche : T, chiffre du site, Entrée");
+    expect(currentStep(guide)?.how).toBe("Minitel : réponds à MIRA par le numéro du site");
     const found = { ...charted, exploration: { ...charted.exploration, found: [{ site: "seep" as const, day: 1, minute: 300 }] } };
     const sent = launchExpedition(found, "seep");
     expect(currentStep(objectiveGuide(sent))?.how).toBe("La mule est en route : rien à faire");

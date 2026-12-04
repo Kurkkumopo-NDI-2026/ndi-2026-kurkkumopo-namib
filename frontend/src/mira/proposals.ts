@@ -20,6 +20,8 @@ export interface Proposal extends Order {
   readonly advice?: Advice;
   /** Why it is proposed, in a sentence written with it: MIRA's own suggestions have one. */
   readonly reason?: string;
+  /** The orders to pick one of by its number, when the question has several answers: the first is its own order. */
+  readonly choices?: readonly Order[];
 }
 
 interface Waiting extends Proposal {
@@ -66,8 +68,15 @@ export function propose(state: Proposals, proposal: Proposal, from: number): Pro
 }
 
 /** Strips the timing off a proposal. */
-function bare({ source, command, label, advice, reason }: Proposal): Proposal {
-  return { source, command, label, ...(advice ? { advice } : {}), ...(reason === undefined ? {} : { reason }) };
+function bare({ source, command, label, advice, reason, choices }: Proposal): Proposal {
+  return {
+    source,
+    command,
+    label,
+    ...(advice ? { advice } : {}),
+    ...(reason === undefined ? {} : { reason }),
+    ...(choices ? { choices } : {}),
+  };
 }
 
 /** Comes before another: the choice of a crisis, then a vital one, then the earliest. */

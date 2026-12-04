@@ -260,6 +260,70 @@ describe("MIRA's suggestions", () => {
     expect(game.dispatched).toHaveLength(1);
   });
 
+  const ROUTES = advice({
+    id: "objective-rover",
+    text: "Où envoyer la mule ?",
+    command: { type: "economy", on: true },
+    choices: [
+      { label: "Belvédère : 24 min", command: { type: "economy", on: true } },
+      { label: "Embouchure : 57 min", command: { type: "deploy", machine: "drone2", deployed: true } },
+      { label: "Source : 76 min, +6 L eau, chaud", command: { type: "standby", device: "lab", standby: true } },
+    ],
+  });
+  const ROUTE_LINES = ["1 : BELVEDERE : 24 MIN", "2 : EMBOUCHURE : 57 MIN", "3 : SOURCE : 76 MIN, +6 L EAU, CHAUD"];
+
+  /** A remote with the question of the routes on the tube. */
+  function asked() {
+    const { game, remote } = offline();
+    remote.advise([ROUTES]);
+    remote.run(5);
+    return { game, remote };
+  }
+
+  it("asks a question with several answers by their numbers, and takes the number typed on the Minitel", () => {
+    const { game, remote } = asked();
+    expect(game.said).toEqual([["OU ENVOYER LA MULE ?", ...ROUTE_LINES, "TAPE 1, 2 OU 3. N : NON. (20 S)"]]);
+    expect(game.tones).toEqual(["question"]);
+    expect(remote.claims("4")).toBe(false);
+    expect(remote.claims(" 2 ")).toBe(true);
+    remote.hear("2", true);
+    expect(game.dispatched).toEqual([{ type: "deploy", machine: "drone2", deployed: true }]);
+    expect(game.said.at(-1)).toEqual(["C'EST FAIT : DEPLOYER LE DRONE 2."]);
+    expect(remote.proposing()).toBe(false);
+  });
+
+  it("takes the number keys at the seat only, O for the first answer and N for none", () => {
+    const seated = asked();
+    expect(seated.remote.press("Digit3", false)).toBe(false);
+    expect(seated.remote.press("Numpad4", true)).toBe(false);
+    expect(seated.remote.press("Numpad3", true)).toBe(true);
+    expect(seated.game.dispatched).toEqual([{ type: "standby", device: "lab", standby: true }]);
+    const first = asked();
+    expect(first.remote.press("KeyO", false)).toBe(true);
+    expect(first.game.dispatched).toEqual([{ type: "economy", on: true }]);
+    const none = asked();
+    none.remote.hear("non", true);
+    expect(none.game.dispatched).toEqual([]);
+    expect(none.game.said.at(-1)).toEqual(["ENTENDU, JE N'Y TOUCHE PAS."]);
+  });
+
+  it("asks the question with several answers again after something else was typed", () => {
+    const { game, remote } = asked();
+    remote.run(9);
+    remote.hear("météo", false);
+    expect(game.said.at(-1)).toEqual(["J'ATTENDS TON CHOIX :", ...ROUTE_LINES, "TAPE 1, 2 OU 3. N : NON. (16 S)"]);
+  });
+
+  it("keeps to O and N for a question with one answer: a number typed is no answer to it", () => {
+    const { game, remote } = offline();
+    remote.advise([{ ...ROUTES, choices: ROUTES.choices?.slice(0, 1) }]);
+    remote.run(5);
+    expect(game.said).toEqual([["OU ENVOYER LA MULE ?", "JE PROPOSE : PASSER LE CAMP EN MODE ECONOMIE.", ANSWER]]);
+    expect(remote.claims("1")).toBe(false);
+    expect(remote.press("Digit2", true)).toBe(true);
+    expect(game.dispatched).toEqual([]);
+  });
+
   it("takes back what is no longer true", () => {
     const { remote } = offline();
     remote.advise([REPAIR]);
