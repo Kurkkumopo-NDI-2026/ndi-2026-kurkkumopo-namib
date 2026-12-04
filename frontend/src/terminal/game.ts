@@ -1,0 +1,190 @@
+import { type Checkpoint, dawnOf, raidStart, restart } from "../game/checkpoint";
+import { applyCommand, type Command } from "../game/commands";
+import { runCountdown } from "../game/decisions";
+import { remembered } from "../game/projection";
+import { MACHINE_IDS, type MachineId, MISSION_MINUTES_PER_SECOND, type MissionState } from "../game/state";
+import { flySurvey } from "../game/survey";
+import { atDusk, nextDay, tick } from "../game/tick";
+import { heedOrder, runVigilance } from "../game/vigilance";
+import { type Conversation, hush, pressKey, speak, startConversation, tick as tickConversation } from "../mira/conversation";
+import { crisisAnswer, nowLines } from "../mira/reply";
+import { suggest } from "../mira/suggestions";
+import { bindControl, CONTROLS, type ControlSpec } from "../scene/controlLayout";
+import { DOCKS, type Motion, stepMotion } from "../scene/routes";
+import { SCREEN_PAGES } from "../scene/screens";
+import type { EndingChoice } from "../view/ending";
+import type { FocusTarget } from "../view/focus";
+import { type Fixes, machineBearings, trackFixes } from "../view/mapFixes";
+import {
+  dawnBreaks,
+  DAYLIGHT,
+  daybreak,
+  holdsGame,
+  type Nightfall,
+  nightfall,
+  pressNightfall,
+  runNightfall,
+} from "../view/nightfall";
+import { advance, isRunning, openingLines, pass, type Tutorial, TUTORIAL_START, type TutorialSignal } from "../view/tutorial";
+
+export const DEMO_SEED = 2019;
+const STEP_SECONDS = 0.25;
+
+export type Result = { readonly ok: true; readonly text: string } | { readonly ok: false; readonly error: string };
+
+export function controlId(plate: string): string {
+  return plate.normalize("NFD").replace(/[̀-ͯ]/g, "").replaceAll(" ", "").toLowerCase();
+}
+
+export function controlOf(id: string): ControlSpec | undefined {
+  return CONTROLS.find((control) => controlId(control.plate) === id);
+}
+
+function docked(): Record<MachineId, Motion> {
+  return Object.fromEntries(MACHINE_IDS.map((id) => [id, { ...DOCKS[id], travelled: 0 }])) as Record<MachineId, Motion>;
+}
+
+export class Game {
+  mission: MissionState;
+  tutorial: Tutorial = TUTORIAL_START;
+  conversation: Conversation = startConversation(SCREEN_PAGES.Screen_Minitel.lines);
+  focused: FocusTarget = "Screen_Minitel";
+  evening: Nightfall = DAYLIGHT;
+  paused = false;
+  seconds = 0;
+  fixes: Fixes;
+  private checkpoint: Checkpoint;
+  private motions = docked();
+  private readonly suggestions = remembered(suggest);
+
+  constructor(private readonly seed = DEMO_SEED) {
+    this.checkpoint = raidStart(seed);
+    this.mission = this.checkpoint.dawn;
+    this.fixes = this.track(null);
+    this.say(openingLines(this.mission));
+  }
+
+  run(seconds: number): void {
+    while (this.seconds < seconds) {
+      const played = Math.min(STEP_SECONDS, seconds - this.seconds);
+      this.seconds += played;
+      if (!this.paused) {
+        this.play(played);
+      }
+    }
+  }
+
+  view(target: FocusTarget): void {
+    this.focused = target;
+    this.learn({ kind: "view", view: target });
+    if (target === "Screen_Minitel" && !isRunning(this.tutorial)) {
+      this.say(nowLines(this.suggestions(this.mission)));
+    }
+  }
+
+  work(id: string): Result {
+    const control = controlOf(id);
+    if (!control) {
+      return { ok: false, error: `Pas de commande « ${id} »` };
+    }
+    const binding = bindControl(control.target, this.mission);
+    this.stir();
+    this.dispatch(binding.order);
+    return { ok: true, text: `${binding.name} : ${binding.action}` };
+  }
+
+  choose(option: number): Result {
+    const answer = crisisAnswer(String(option), this.mission);
+    if (!answer) {
+      return { ok: false, error: "Aucune décision à prendre avec ce choix" };
+    }
+    this.stir();
+    this.dispatch({ type: "choose", ...answer });
+    return { ok: true, text: `Choix ${option} retenu` };
+  }
+
+  send(text: string): void {
+    this.stir();
+    for (const key of [...text]) {
+      this.conversation = pressKey(this.conversation, key, this.seconds, this.mission);
+    }
+    this.conversation = pressKey(this.conversation, "Enter", this.seconds, this.mission);
+    this.learn({ kind: "message", text });
+    const answer = crisisAnswer(text, this.mission);
+    if (answer) {
+      this.dispatch({ type: "choose", ...answer });
+    }
+  }
+
+  skip(): void {
+    this.conversation = hush(this.conversation, this.seconds);
+    this.learn({ kind: "skip" });
+  }
+
+  moveOn(): void {
+    const next = pressNightfall(this.evening);
+    if (dawnBreaks(this.evening, next)) {
+      this.mission = nextDay(this.mission);
+      this.checkpoint = dawnOf(this.checkpoint, this.mission);
+    }
+    this.evening = next;
+  }
+
+  startAgain(choice: EndingChoice): void {
+    if (choice === "day") {
+      ({ checkpoint: this.checkpoint, mission: this.mission } = restart(this.checkpoint));
+    } else {
+      this.checkpoint = raidStart(this.seed);
+      this.mission = this.checkpoint.dawn;
+      this.tutorial = TUTORIAL_START;
+      this.focused = "Screen_Minitel";
+      this.say(openingLines(this.mission));
+    }
+    this.motions = docked();
+    this.evening = daybreak(this.mission);
+  }
+
+  private play(played: number): void {
+    this.evening = runNightfall(this.evening, played);
+    const held = holdsGame(this.evening);
+    const elapsed = isRunning(this.tutorial) || held ? 0 : played;
+    this.mission = runVigilance(this.mission, elapsed);
+    this.mission = runCountdown(this.mission, elapsed);
+    this.mission = flySurvey(this.mission, this.focused === "Screen_Drone" ? played : elapsed);
+    this.mission = tick(this.mission, elapsed * MISSION_MINUTES_PER_SECOND);
+    if (!held && atDusk(this.mission) && this.mission.crises.length === 0) {
+      this.evening = nightfall(this.checkpoint.dawn, this.mission);
+    }
+    this.tutorial = pass(this.tutorial, played, this.focused);
+    this.conversation = tickConversation(this.conversation, this.seconds);
+    this.motions = Object.fromEntries(
+      MACHINE_IDS.map((id) => [id, stepMotion(this.motions[id], id, this.mission, elapsed)]),
+    ) as Record<MachineId, Motion>;
+    this.fixes = this.track(this.fixes);
+  }
+
+  private track(previous: Fixes | null): Fixes {
+    return trackFixes(previous, this.mission, machineBearings(this.mission, (id) => this.motions[id]));
+  }
+
+  private stir(): void {
+    this.mission = heedOrder(this.mission);
+  }
+
+  private dispatch(command: Command): void {
+    this.mission = applyCommand(this.mission, command);
+    this.learn({ kind: "order", command });
+  }
+
+  private learn(signal: TutorialSignal): void {
+    const { tutorial, lines } = advance(this.tutorial, signal, this.mission);
+    this.tutorial = tutorial;
+    if (lines.length > 0) {
+      this.say(lines);
+    }
+  }
+
+  private say(lines: readonly string[]): void {
+    this.conversation = speak(this.conversation, lines, this.seconds);
+  }
+}
