@@ -132,8 +132,8 @@ export function reply(input: string, context: MiraContext): MiraReply {
     return { lines: NO_CRISIS, topic: context.topic };
   }
   if (answer) {
-    const { label } = context.mission.crises[0].options[answer.option];
-    return { lines: [minitelText(`Entendu : ${answer.option + 1}, ${label}.`)], topic: context.topic };
+    // The choice and its cost are told as the crisis closes: no need to say them twice.
+    return { lines: ["ENTENDU."], topic: context.topic };
   }
   const whatIf = whatIfLines(input, context.mission);
   if (whatIf) {

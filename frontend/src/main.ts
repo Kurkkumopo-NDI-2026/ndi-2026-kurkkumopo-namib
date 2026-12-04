@@ -98,6 +98,7 @@ const remote = createRemote(backend, BROWSER_WIRES, {
   mission: () => mission,
   dispatch,
   say,
+  hush: () => viewer.hush(),
   tutorialRunning: () => isRunning(tutorial),
 });
 const hear = (text: string, claimed: boolean): void => {

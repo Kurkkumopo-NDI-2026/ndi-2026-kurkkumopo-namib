@@ -19,7 +19,7 @@ const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
 function fakeGame() {
   const said: string[][] = [];
   const dispatched: Command[] = [];
-  const game = { state: startMission(2019), tutorial: false, said, dispatched };
+  const game = { state: startMission(2019), tutorial: false, said, dispatched, hushed: 0 };
   const remote: RemoteGame = {
     mission: () => game.state,
     dispatch: (command) => {
@@ -27,6 +27,9 @@ function fakeGame() {
       game.state = applyCommand(game.state, command);
     },
     say: (lines) => said.push([...lines]),
+    hush: () => {
+      game.hushed += 1;
+    },
     tutorialRunning: () => game.tutorial,
   };
   return Object.assign(game, { remote });
@@ -263,6 +266,22 @@ describe("MIRA's suggestions", () => {
     expect(remote.press("KeyO", false)).toBe(false);
     remote.advise([HINT]);
     expect(game.said).toHaveLength(1);
+  });
+
+  it("speaks of the crisis alone while one is open: she cuts herself short, and the rest comes up once it is closed", () => {
+    const { game, remote } = offline();
+    game.state = openCrisis(game.state, "sandstorm");
+    const choose = advice({ id: "crisis-1", priority: "vital", crisis: 1, command: { type: "choose", crisis: 1, option: 0 } });
+    remote.advise([HINT, choose]);
+    expect(game.hushed).toBe(1);
+    expect(game.said).toHaveLength(1);
+    expect(game.said[0][0]).toBe("!! TEMPETE DE SABLE SUR LE CAMP");
+    remote.advise([HINT, choose]);
+    expect(game.said).toHaveLength(1);
+    game.state = applyCommand(game.state, { type: "choose", crisis: 1, option: 0 });
+    remote.advise([HINT]);
+    expect(game.said.at(-1)).toEqual(["TEMPETE PREVUE.", "ATTENDS L'ALERTE."]);
+    expect(game.hushed).toBe(1);
   });
 
   it("presents a crisis on the Minitel as it opens, then tells how it closed, whoever closed it", () => {

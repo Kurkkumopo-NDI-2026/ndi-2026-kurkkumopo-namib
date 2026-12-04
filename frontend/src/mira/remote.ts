@@ -49,6 +49,8 @@ export interface RemoteGame {
   dispatch(command: Command): void;
   /** MIRA writes sentences on the Minitel, uppercase without accents. */
   say(lines: readonly string[]): void;
+  /** Cuts MIRA short: what she has not finished typing is dropped. */
+  hush(): void;
   tutorialRunning(): boolean;
 }
 
@@ -164,6 +166,8 @@ export function createRemote(backend: string | undefined, wires: Wires, game: Re
     const crisis = mission.crises.find(({ id }) => id === crisisId)!;
     const costs = optionCosts(mission, crisis);
     briefed = new Map([...briefed, [crisisId, costs]]);
+    // An alert stands alone on the tube: whatever she was typing is dropped rather than mixed with it.
+    game.hush();
     game.say(briefLines(crisis, costs, advised));
   };
 
@@ -357,7 +361,9 @@ export function createRemote(backend: string | undefined, wires: Wires, game: Re
       tellOutcomes();
       const live = new Set(suggestions.map(({ id }) => id));
       proposals = withdraw(proposals, live);
-      const heard = listen(voice, suggestions, now);
+      // While a crisis is open she speaks of nothing else: the rest waits for it to close, and comes up then.
+      const urgent = game.mission().crises.length > 0;
+      const heard = listen(voice, urgent ? suggestions.filter(({ crisis }) => crisis !== null) : suggestions, now);
       voice = heard.voice;
       for (const suggestion of heard.fresh) {
         bringUp(suggestion);
