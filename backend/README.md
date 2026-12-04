@@ -52,6 +52,7 @@ Voir [`.env.example`](.env.example). Aucune valeur secrète dans le dépôt.
 | `MIRA_SESSIONS_PER_ADDRESS` | `20` | Sessions qu'une adresse IP peut ouvrir par heure. |
 | `DB_PATH` | `:memory:` | Fichier SQLite du journal de mission. Par défaut en mémoire, perdu au redémarrage. |
 | `RUNS_PER_ADDRESS` | `30` | Missions terminées qu'une adresse IP peut enregistrer par heure. |
+| `CLIENT_ERRORS_PER_ADDRESS` | `60` | Erreurs du navigateur qu'une adresse IP peut signaler par heure. |
 
 ## Contrat HTTP
 
@@ -175,6 +176,23 @@ Enregistre une mission terminée dans le journal de mission (SQLite).
 `200 {"runs":[…]}` : les 10 meilleures missions, par score décroissant, chacune avec son `id` et son
 `finishedAt`. `503 {"error":"database unavailable"}` si la base ne répond pas.
 
+### `POST /api/client-errors`
+
+Le jeu signale une erreur JavaScript du navigateur, journalisée en `error` avec `component: "frontend"`.
+
+```json
+{ "kind": "error", "message": "TypeError: …", "page": "/", "source": "https://…/index.js", "line": 12, "column": 34, "stack": "…" }
+```
+
+`kind` vaut `error` ou `unhandledrejection`. `message` (500 caractères) et `page` (200) sont requis ; `source`,
+`line`, `column` et `stack` (2 000 caractères) sont facultatifs. Tout autre champ est refusé.
+
+| Réponse | Statut | Cas |
+| --- | --- | --- |
+| vide | 204 | Erreur journalisée. |
+| `{"error":"invalid report"}` | 400 | Corps invalide, pas du JSON ou plus de 4 Kio. |
+| `{"error":"too many reports"}` | 429 | Quota de l'adresse épuisé. |
+
 ## Journaux
 
 Chaque ligne de log est un objet JSON (`time`, `level`, `component`, `msg`) : `info` et `warn` sur la
@@ -185,6 +203,7 @@ sortie standard, `error` sur la sortie d'erreur.
 | `api` | Une ligne par requête (méthode, chemin sans paramètres, statut, durée) ; les exceptions avec leur pile. |
 | `db` | Base impossible à ouvrir (`path`), requête SQL en échec (`query`, `code`, `errcode`, `errstr`). Jamais les valeurs envoyées. |
 | `inference` | Appel au modèle de MIRA en échec. |
+| `frontend` | Erreur JavaScript signalée par le navigateur (message, page, fichier, ligne, pile, navigateur). |
 | `server` | Démarrage. |
 
 ## Contrat WebSocket `/api/link` (onglet du jeu)

@@ -15,6 +15,7 @@ export interface Config {
   readonly sessionsPerAddress: number;
   readonly dbPath: string;
   readonly runsPerAddress: number;
+  readonly clientErrorsPerAddress: number;
 }
 
 type Env = Readonly<Record<string, string | undefined>>;
@@ -52,5 +53,6 @@ export function readConfig(env: Env): Config {
     sessionsPerAddress: count(env, "MIRA_SESSIONS_PER_ADDRESS", 20),
     dbPath: text(env, "DB_PATH") || ":memory:",
     runsPerAddress: count(env, "RUNS_PER_ADDRESS", 30),
+    clientErrorsPerAddress: count(env, "CLIENT_ERRORS_PER_ADDRESS", 60),
   };
 }
