@@ -45,7 +45,7 @@ export function readConfig(env: Env): Config {
             url,
             model: text(env, "INFERENCE_MODEL"),
             apiKey: text(env, "INFERENCE_API_KEY"),
-            maxTokens: count(env, "INFERENCE_MAX_TOKENS", 120),
+            maxTokens: count(env, "INFERENCE_MAX_TOKENS", 200),
             timeoutMs: count(env, "INFERENCE_TIMEOUT_SECONDS", 15) * 1000,
           },
     questionsPerSession: count(env, "MIRA_QUESTIONS_PER_SESSION", 30),

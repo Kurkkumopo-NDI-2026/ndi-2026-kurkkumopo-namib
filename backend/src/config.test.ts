@@ -49,7 +49,7 @@ describe("readConfig", () => {
   it("keeps the defaults for invalid numbers", () => {
     const config = readConfig({ INFERENCE_URL: "http://inference.test/v1", INFERENCE_MAX_TOKENS: "-1", MIRA_QUESTIONS_PER_SESSION: "1.5" });
 
-    expect(config.inference).toMatchObject({ model: "", apiKey: "", maxTokens: 120, timeoutMs: 15000 });
+    expect(config.inference).toMatchObject({ model: "", apiKey: "", maxTokens: 200, timeoutMs: 15000 });
     expect(config.questionsPerSession).toBe(30);
   });
 });
