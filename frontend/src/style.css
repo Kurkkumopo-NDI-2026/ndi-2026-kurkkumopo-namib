@@ -249,6 +249,23 @@ body {
   padding: 2px 0;
 }
 
+/* The sound: its level, then softer, louder and mute on one row. */
+.hud-pause-sound {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin-top: 6px;
+}
+
+.hud-pause-sound span {
+  flex: 1;
+}
+
+.hud-pause-sound button {
+  min-width: 36px;
+  text-align: center;
+}
+
 .hud-aim:empty,
 .focused .hud-panel,
 .focused .hud-reticle {

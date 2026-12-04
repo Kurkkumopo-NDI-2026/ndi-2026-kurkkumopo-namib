@@ -70,7 +70,12 @@ function fakePage() {
   };
   const buttons = ["resume", "skip", "restart"].map((choice) => button({ pause: choice }));
   const answers = ["yes", "no"].map((answer) => button({ proposalAnswer: answer }));
-  const lists: Record<string, unknown[]> = { "[data-pause]": buttons, "[data-proposal-answer]": answers };
+  const knobs = ["softer", "louder", "mute"].map((knob) => button({ sound: knob }));
+  const lists: Record<string, unknown[]> = {
+    "[data-pause]": buttons,
+    "[data-proposal-answer]": answers,
+    "[data-sound]": knobs,
+  };
   const page = {
     pointerLockElement: null as unknown,
     body: { classList: { toggle }, style: { setProperty } },
@@ -87,6 +92,8 @@ function fakePage() {
     },
   };
   vi.stubGlobal("document", page);
+  // No storage: the settings of the sound last the test only.
+  vi.stubGlobal("localStorage", undefined);
   vi.stubGlobal("window", { devicePixelRatio: 3, innerWidth: 1280, innerHeight: 720, addEventListener: listen });
   vi.stubGlobal("requestAnimationFrame", (frame: (milliseconds: number) => void) => frames.push(frame));
   const preventDefault = vi.fn();
@@ -136,6 +143,7 @@ function fakePage() {
     preventDefault,
     buttons,
     answers,
+    knobs,
     start,
     pause,
     skipTutorial,
@@ -898,5 +906,44 @@ describe("with a backend", () => {
     expect(viewer.say).toHaveBeenLastCalledWith(["..."]);
     await vi.waitFor(() => expect(viewer.say).toHaveBeenLastCalledWith(expect.arrayContaining(["JE N'AI PAS COMPRIS."])));
     expect(fetch).toHaveBeenCalledWith("http://backend:8080/api/session", expect.objectContaining({ method: "POST" }));
+  });
+});
+
+describe("the sound", () => {
+  const level = (readouts: ReturnType<typeof fakePage>["readouts"]) => readouts.get("[data-sound-level]")?.textContent;
+  const mute = (readouts: ReturnType<typeof fakePage>["readouts"]) => readouts.get('[data-sound="mute"]')?.textContent;
+
+  it("shows its level in the menu, turned by the buttons of the row", async () => {
+    const { frames, knobs, readouts, fire } = fakePage();
+    await import("./main");
+    fire("pointerdown");
+
+    frames[0](1000);
+    expect(level(readouts)).toBe("Son : 60 %");
+    expect(mute(readouts)).toBe("M · Couper");
+    knobs[1].click();
+    frames[1](1100);
+    expect(level(readouts)).toBe("Son : 70 %");
+    knobs[2].click();
+    frames[2](1200);
+    expect(level(readouts)).toBe("Son : coupé");
+    expect(mute(readouts)).toBe("M · Remettre");
+  });
+
+  it("mutes on M in the menu and while playing, but not while a screen takes the key", async () => {
+    const { frames, press, readouts, start } = fakePage();
+    await import("./main");
+
+    press("KeyM", "m");
+    frames[0](1000);
+    expect(level(readouts)).toBe("Son : coupé");
+    start();
+    press("KeyM", "m");
+    frames[1](1100);
+    expect(level(readouts)).toBe("Son : 60 %");
+    viewer.type.mockReturnValueOnce(true);
+    press("KeyM", "m");
+    frames[2](1200);
+    expect(level(readouts)).toBe("Son : 60 %");
   });
 });

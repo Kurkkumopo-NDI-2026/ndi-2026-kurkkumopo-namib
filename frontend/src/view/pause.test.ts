@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { choiceOf, isPaused, letGo, PAUSE_START, pauseMenu } from "./pause";
+import { choiceOf, isPaused, letGo, PAUSE_START, pauseMenu, soundRow } from "./pause";
 
 const shownLabels = (menu: ReturnType<typeof pauseMenu>) =>
   menu.entries.filter(({ shown }) => shown).map(({ key, label }) => `${key} ${label}`);
@@ -55,5 +55,12 @@ describe("choiceOf", () => {
     expect(choiceOf("open", true, "KeyA")).toBeNull();
     expect(choiceOf("open", true, "NumpadEnter")).toBeNull();
     expect(choiceOf("closed", true, "Digit1")).toBeNull();
+  });
+});
+
+describe("soundRow", () => {
+  it("shows the volume, or that the sound is cut, and what M does", () => {
+    expect(soundRow({ volume: 0.6, muted: false })).toEqual({ level: "Son : 60 %", mute: "M · Couper" });
+    expect(soundRow({ volume: 0.6, muted: true })).toEqual({ level: "Son : coupé", mute: "M · Remettre" });
   });
 });
