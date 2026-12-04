@@ -239,7 +239,7 @@ function threatShapes(state: MissionState): Shape[] {
   if (state.storm) {
     shapes.push(
       { kind: "hatch", x: FRAME.left, y: FRAME.top, width: FRAME.width, height: FRAME.height, tone: "warning" },
-      text(FRAME.left + FRAME.width / 2, FRAME.top + FRAME.height - 16, "TEMPETE DE SABLE", "warning", 18, "center"),
+      text(FRAME.left + FRAME.width / 2, FRAME.top + FRAME.height - 70, "TEMPETE DE SABLE", "warning", 18, "center"),
     );
   }
   if (snakeAbout(state)) {
@@ -305,10 +305,11 @@ function scaleShapes(live: boolean): Shape[] {
   ];
 }
 
+/** The banner of a lost link lies across the foot of the frame, clear of the zones and of the hints of the visor. */
 function bannerShapes(): Shape[] {
-  const y = FRAME.top + FRAME.height + 42;
+  const y = FRAME.top + FRAME.height - 44;
   return [
-    rect(FRAME.left, y, FRAME.width, 36, "danger", true),
+    rect(FRAME.left + 8, y, FRAME.width - 16, 36, "danger", true),
     text(FRAME.left + FRAME.width / 2, y + 18, "LIAISON PERDUE · DERNIERES POSITIONS CONNUES", "back", 18, "center"),
   ];
 }
