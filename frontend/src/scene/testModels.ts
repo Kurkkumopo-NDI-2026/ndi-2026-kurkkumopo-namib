@@ -5,6 +5,7 @@ import { SCREEN_NAMES } from "./screens";
 /** Node names the viewer relies on, per model, as exported from Blender. */
 const PARTS: Partial<Record<ModelName, readonly string[]>> = {
   "wind-turbine": ["Rotor"],
+  "solar-array": ["Panels"],
   antenna: ["Dish"],
   "weather-mast": ["Anemometer"],
   "scout-ch2019": ["Sensor"],

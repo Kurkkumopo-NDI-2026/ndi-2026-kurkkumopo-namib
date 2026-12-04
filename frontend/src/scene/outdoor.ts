@@ -11,11 +11,18 @@ import {
 } from "three";
 import { MACHINE_IDS, type MachineId, type MissionState } from "../game/state";
 import { CAMP_LAYOUT, groundPosition, type ModelName } from "./assets";
+import { approach, lookOf, rotorSpeed, snakeAbout } from "./campLook";
 import { DOCKS, type Motion, type Pose, stepMotion } from "./routes";
 import { SAND_TILE_METRES, sandTexture } from "./sand";
 import { heightAt } from "./terrain";
 
 const SKY = 0xe9c9a0;
+/** Colour of the sand blown by a storm. */
+const DUST = 0xb8844c;
+const DAWN_SUN = 0xff9a5c;
+const NOON_SUN = 0xfff4e2;
+/** Glow of the sand that covers the panels after a storm, over their dark cells. */
+const SANDED_PANELS = 0x8a6234;
 const SAND = 0xd9a05b;
 const TERRAIN_SIZE = 420;
 const TERRAIN_CELLS = 84;
@@ -29,6 +36,17 @@ const PROP_SPEED = 40;
 const AIRBORNE = 0.3;
 /** Roll of a machine broken down out there, left askew where it stopped. */
 const DOWN_TILT = 0.3;
+/** Tilt of the rotors once a gust broke them. */
+const BROKEN_TILT = 0.35;
+/** Radians per second squared the rotors gain or lose speed at, so that the brake slows them down. */
+const ROTOR_EASE = 1.5;
+/** The panels fold up on their hinge in about a second and a half. */
+const FOLD_ANGLE = -1;
+const FOLD_SECONDS = 1.5;
+/** The sand of a storm closes in, and clears, in about four seconds. */
+const DUST_SECONDS = 4;
+/** The viper the scout finds, close to the camp, scaled up to be seen from the drone. */
+const VIPER = { x: 15, z: -12, turn: 1.1, scale: 2.5 };
 
 const MACHINE_MODELS: Readonly<Record<MachineId, ModelName>> = {
   mule: "mule-qrx16",
@@ -39,7 +57,6 @@ const MACHINE_MODELS: Readonly<Record<MachineId, ModelName>> = {
 
 /** Radians per second for each moving part, keyed by its node name in the models. */
 const SPIN_SPEEDS: Readonly<Record<string, { axis: "y" | "z"; speed: number }>> = {
-  Rotor: { axis: "z", speed: 2.4 },
   Anemometer: { axis: "y", speed: 5 },
   Dish: { axis: "y", speed: 0.25 },
   Sensor: { axis: "y", speed: 1.5 },
@@ -60,6 +77,26 @@ export interface Outdoor {
   poseOf(id: MachineId): Pose;
   /** Moves what moves, to a time since start in seconds, for the mission as it stands. */
   animate(seconds: number, mission: MissionState): void;
+}
+
+/** What changes in the camp with the orders and the weather, eased from frame to frame. */
+interface CampView {
+  fold: number;
+  dust: number;
+  rotorSpeed: number;
+  rotorAngle: number;
+}
+
+/** The parts of the camp that react to the mission. */
+interface CampRig {
+  readonly scene: Scene;
+  readonly fog: Fog;
+  readonly sun: DirectionalLight;
+  readonly sky: HemisphereLight;
+  readonly rotors: readonly Object3D[];
+  readonly panels: readonly Object3D[];
+  readonly panelSkins: readonly MeshStandardMaterial[];
+  readonly viper: Object3D;
 }
 
 /** A machine and its parts that turn as it goes. */
@@ -151,13 +188,56 @@ function placeMachine(rig: Rig, motion: Motion, down: boolean, seconds: number):
   }
 }
 
+/** Gives the panels materials of their own, which a storm can cover with sand. */
+function ownSkins(panels: readonly Object3D[]): MeshStandardMaterial[] {
+  const skins: MeshStandardMaterial[] = [];
+  for (const part of panels) {
+    part.traverse((node) => {
+      if (node instanceof Mesh) {
+        node.material = (node.material as MeshStandardMaterial).clone();
+        skins.push(node.material);
+      }
+    });
+  }
+  return skins;
+}
+
+function showCamp(rig: CampRig, view: CampView, mission: MissionState, seconds: number): void {
+  view.fold = approach(view.fold, mission.camp.panelsFolded ? 1 : 0, seconds / FOLD_SECONDS);
+  view.dust = approach(view.dust, mission.storm ? 1 : 0, seconds / DUST_SECONDS);
+  view.rotorSpeed = approach(view.rotorSpeed, rotorSpeed(mission), ROTOR_EASE * seconds);
+  view.rotorAngle += view.rotorSpeed * seconds;
+  for (const rotor of rig.rotors) {
+    rotor.rotation.set(mission.camp.turbinesBroken ? BROKEN_TILT : 0, 0, view.rotorAngle);
+  }
+  for (const part of rig.panels) {
+    part.rotation.x = view.fold * FOLD_ANGLE;
+  }
+  for (const skin of rig.panelSkins) {
+    skin.emissive.set(mission.camp.panelsSanded ? SANDED_PANELS : 0x000000);
+  }
+  rig.viper.visible = snakeAbout(mission);
+
+  const look = lookOf(mission.minute, view.dust);
+  rig.sun.intensity = look.sun;
+  rig.sun.color.lerpColors(new Color(DAWN_SUN), new Color(NOON_SUN), look.whiteness);
+  rig.sun.position.set(...look.sunPosition);
+  rig.sky.intensity = look.sky;
+  rig.fog.near = look.fogNear;
+  rig.fog.far = look.fogFar;
+  rig.fog.color.lerpColors(new Color(SKY), new Color(DUST), view.dust).multiplyScalar(look.haze);
+  (rig.scene.background as Color).copy(rig.fog.color);
+}
+
 /** Builds the desert camp seen by the drone, its machines docked until the first frame sends them out. */
 export function buildOutdoor(models: Models): Outdoor {
   const scene = new Scene();
+  const fog = new Fog(SKY, 90, 260);
+  const sun = buildSun();
+  const sky = new HemisphereLight(0xfff1dc, 0x9a6a3c, 1.3);
   scene.background = new Color(SKY);
-  scene.fog = new Fog(SKY, 90, 260);
-  scene.add(new HemisphereLight(0xfff1dc, 0x9a6a3c, 1.3));
-  scene.add(buildSun(), buildTerrain());
+  scene.fog = fog;
+  scene.add(sky, sun, buildTerrain());
 
   for (const placement of CAMP_LAYOUT) {
     const model = pickModel(models, placement.model);
@@ -178,6 +258,24 @@ export function buildOutdoor(models: Models): Outdoor {
     rigs[id] = { root, wheels: partsOf(root, "Wheel_"), props: partsOf(root, "Prop_") };
     motions[id] = { ...DOCKS[id], travelled: 0 };
   }
+  const viper = pickModel(models, "viper");
+  viper.position.set(VIPER.x, heightAt(VIPER.x, VIPER.z), VIPER.z);
+  viper.rotation.y = VIPER.turn;
+  viper.scale.setScalar(VIPER.scale);
+  castShadows(viper);
+  scene.add(viper);
+  const panels = partsOf(scene, "Panels");
+  const camp: CampRig = {
+    scene,
+    fog,
+    sun,
+    sky,
+    rotors: partsOf(scene, "Rotor"),
+    panels,
+    panelSkins: ownSkins(panels),
+    viper,
+  };
+  const view: CampView = { fold: 0, dust: 0, rotorSpeed: 0, rotorAngle: 0 };
   const spinners = collectSpinners(scene);
   let last = 0;
 
@@ -192,6 +290,7 @@ export function buildOutdoor(models: Models): Outdoor {
       for (const { part, axis, speed } of spinners) {
         part.rotation[axis] = seconds * speed;
       }
+      showCamp(camp, view, mission, step);
       for (const id of MACHINE_IDS) {
         motions[id] = stepMotion(motions[id], id, mission, step);
         placeMachine(rigs[id], motions[id], mission.machines[id].status === "down", step);
