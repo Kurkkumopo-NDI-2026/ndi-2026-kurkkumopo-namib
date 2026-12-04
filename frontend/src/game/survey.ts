@@ -129,15 +129,20 @@ function fly(survey: Survey, seconds: number, speed: number, delay: number): Sur
  * Flies the survey drone by real seconds and maps the cells it passes over. Nothing moves while a
  * crisis is open, once the mission is over, or without a survey drone; the speed follows the pace
  * of the day's work, and MIRA flies once the stick is left neutral, sooner when the explorer is not alert.
+ * A flight is forgotten as soon as its drone lands, even during a crisis, so that the next one starts
+ * from the helisurface.
  */
 export function flySurvey(state: MissionState, seconds: number): MissionState {
-  if (state.outcome !== "running" || state.crises.length > 0 || seconds <= 0) {
+  if (state.outcome !== "running" || seconds <= 0) {
     return state;
   }
   const drone = surveyDrone(state);
   if (!drone) {
     const landed = { ...state.survey, drone: null, autopilot: false };
     return state.survey.drone === null ? state : { ...state, survey: landed };
+  }
+  if (state.crises.length > 0) {
+    return state;
   }
   const launched = drone.machine !== state.survey.drone;
   const { x, z, heading } = drone;
