@@ -65,6 +65,8 @@ spec:
               memory: 64Mi
             limits:
               memory: 256Mi
+              # Only /tmp lives on the node: the database has its own volume.
+              ephemeral-storage: 128Mi
           securityContext:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true
