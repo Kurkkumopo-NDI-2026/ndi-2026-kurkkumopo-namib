@@ -11,6 +11,7 @@ import { describe, expect, it } from "vitest";
 import { startMission } from "../game/state";
 import { CAMP_LAYOUT } from "./assets";
 import { buildOutdoor, pickModel } from "./outdoor";
+import { SURVEY_HEIGHT } from "./flight";
 import { DOCKS } from "./routes";
 import { heightAt } from "./terrain";
 import { fakeModels } from "./testModels";
@@ -128,6 +129,33 @@ describe("animate", () => {
     }
     expect(flying.rotation.y).toBeGreaterThan(0);
     expect(resting.rotation.y).toBe(0);
+  });
+
+  it("flies the survey drone where the game says it is, at the survey height, while drone 2 keeps its route", () => {
+    const both = { ...mission, machines: { ...mission.machines, drone2: { ...mission.machines.drone2, deployed: true } } };
+    const there = { ...both, survey: { ...both.survey, drone: "drone1" as const, x: 20, z: 0, heading: 0 } };
+    const outdoor = runCamp(there, 12);
+    const pose = outdoor.poseOf("drone1");
+    expect(pose.x).toBeCloseTo(20, 1);
+    expect(pose.z).toBeCloseTo(0, 1);
+    expect(pose.y).toBeGreaterThan(heightAt(20, 0) + SURVEY_HEIGHT - 0.25);
+    expect(pose.y).toBeLessThan(heightAt(20, 0) + SURVEY_HEIGHT + 0.25);
+    expect(pose.heading).toBeCloseTo(Math.PI / 2);
+    expect(outdoor.machines.drone1.rotation.order).toBe("YXZ");
+    expect(outdoor.poseOf("drone2").y).toBeGreaterThan(19);
+  });
+
+  it("banks the survey drone into its turns, rigidly with its model", () => {
+    const outdoor = buildOutdoor(fakeModels());
+    const flown = (heading: number) => ({ ...mission, survey: { ...mission.survey, drone: "drone1" as const, x: 14, z: 5, heading } });
+    runCamp(flown(0), 6, outdoor);
+    for (let frame = 1; frame <= 8; frame += 1) {
+      outdoor.animate(6 + frame / 10, flown(frame * 0.15));
+    }
+    const pose = outdoor.poseOf("drone1");
+    expect(pose.roll).toBeGreaterThan(0.1);
+    expect(outdoor.machines.drone1.rotation.z).toBe(pose.roll);
+    expect(outdoor.machines.drone1.position.y).toBe(pose.y);
   });
 
   it("leaves a machine broken down out there askew", () => {
