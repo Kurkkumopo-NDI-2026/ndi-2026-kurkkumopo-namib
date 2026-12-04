@@ -6,6 +6,7 @@ import {
   type CrisisKind,
   type CrisisOption,
   DAY_END,
+  type DecidedBy,
   MACHINE_IDS,
   type Machine,
   type MachineId,
@@ -116,7 +117,7 @@ const DILEMMAS: Readonly<Record<CrisisKind, Dilemma>> = {
   },
   kit: {
     title: kitTitle,
-    seconds: 20,
+    seconds: 30,
     choices: [
       {
         label: "REPARER AVANT LE DEPART",
@@ -133,7 +134,7 @@ const DILEMMAS: Readonly<Record<CrisisKind, Dilemma>> = {
   },
   snake: {
     title: () => "CH2019 : SERPENT PRES DU CAMP",
-    seconds: 20,
+    seconds: 30,
     choices: [
       {
         label: "RAPPELER LA MULE ET L'ECLAIREUR",
@@ -155,6 +156,9 @@ const DILEMMAS: Readonly<Record<CrisisKind, Dilemma>> = {
   },
 };
 
+/** Crises closed the mission keeps a record of, about two days' worth. */
+export const DECISIONS_KEPT = 8;
+
 /** Opens a crisis of a kind, numbered after the ones before it, with its countdown full. */
 export function openCrisis(state: MissionState, kind: CrisisKind): MissionState {
   const { title, seconds, choices } = DILEMMAS[kind];
@@ -165,10 +169,10 @@ export function openCrisis(state: MissionState, kind: CrisisKind): MissionState 
 }
 
 /**
- * Closes a crisis with one of its options, notes how long it took, and carries out what follows.
- * Unknown ones change nothing.
+ * Closes a crisis with one of its options, by the explorer unless said otherwise, notes how long it took and what was
+ * taken, and carries out what follows. Unknown ones change nothing.
  */
-export function decide(state: MissionState, crisisId: number, option: number): MissionState {
+export function decide(state: MissionState, crisisId: number, option: number, by: DecidedBy = "explorer"): MissionState {
   const crisis = state.crises.find(({ id }) => id === crisisId);
   const choice = crisis && DILEMMAS[crisis.kind].choices[option];
   if (!crisis || !choice) {
@@ -176,7 +180,11 @@ export function decide(state: MissionState, crisisId: number, option: number): M
   }
   const { seconds, after } = DILEMMAS[crisis.kind];
   const noted = noteReaction(state, seconds - crisis.secondsLeft, seconds);
-  const closed = { ...noted, crises: state.crises.filter(({ id }) => id !== crisisId) };
+  const { id, kind, title } = crisis;
+  const { day, minute } = state;
+  const decision = { crisis: id, kind, title, day, minute, option, label: choice.label, cost: choice.cost, by };
+  const decisions = [...state.decisions, decision].slice(-DECISIONS_KEPT);
+  const closed = { ...noted, decisions, crises: state.crises.filter((open) => open.id !== crisisId) };
   return after(choice.apply(closed));
 }
 
@@ -187,10 +195,10 @@ export function decide(state: MissionState, crisisId: number, option: number): M
 function timeUp(state: MissionState, crisis: Crisis, level: VigilanceLevel): MissionState {
   const { choices } = DILEMMAS[crisis.kind];
   if (level === "alert") {
-    return decide(state, crisis.id, choices.length - 1);
+    return decide(state, crisis.id, choices.length - 1, "timeout");
   }
   const takeover = { crisis: crisis.id, title: crisis.title, option: choices[0].label, level };
-  return takeOver(decide(state, crisis.id, 0), takeover);
+  return takeOver(decide(state, crisis.id, 0, "mira"), takeover);
 }
 
 /**

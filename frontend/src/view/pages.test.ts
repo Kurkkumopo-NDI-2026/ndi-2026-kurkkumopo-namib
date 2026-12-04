@@ -242,7 +242,7 @@ describe("alertsPage", () => {
       },
     );
     const lines = read(alertsPage(openCrisis(out, "snake")));
-    expect(lines[0]).toBe("d:DECISION DANS 20 S, CONSEIL MIRA : 2");
+    expect(lines[0]).toBe("d:DECISION DANS 30 S, CONSEIL MIRA : 2");
     expect(lines.filter((line) => line.includes("CONSEIL MIRA :"))).toHaveLength(2);
     expect(lines.find((line) => line.startsWith("  > CONSEIL MIRA"))).toBe(
       lines[lines.indexOf("2 FAIRE SUIVRE LE SERPENT PAR UN DRONE") + 1],

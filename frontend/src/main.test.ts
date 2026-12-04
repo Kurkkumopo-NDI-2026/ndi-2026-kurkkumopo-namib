@@ -717,13 +717,13 @@ it("stops the clock on the kit check of the first morning, and lets its countdow
 
   frames[0](1000);
   frames[1](20000);
-  expect(shown()).toMatchObject({ day: 1, crises: [{ kind: "kit", secondsLeft: 20 }] });
+  expect(shown()).toMatchObject({ day: 1, crises: [{ kind: "kit", secondsLeft: 30 }] });
   const stopped = shown().minute;
 
   frames[2](30000);
-  expect(shown()).toMatchObject({ minute: stopped, crises: [{ secondsLeft: 10 }] });
+  expect(shown()).toMatchObject({ minute: stopped, crises: [{ secondsLeft: 20 }] });
 
-  frames[3](45000);
+  frames[3](55000);
   expect(shown().crises).toEqual([]);
   expect(shown().kit).toMatchObject({ day: 1, fixed: false });
   expect(shown().minute).toBeGreaterThan(stopped);
