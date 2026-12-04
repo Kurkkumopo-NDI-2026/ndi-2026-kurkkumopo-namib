@@ -53,8 +53,8 @@ describe("createSound", () => {
   it("survives a refused resume", async () => {
     const { sound, context } = setup("suspended");
     context.resume = () => Promise.reject(new Error("no gesture"));
-    sound.wake();
-    await Promise.resolve();
+    expect(() => sound.wake()).not.toThrow();
+    await expect(Promise.resolve()).resolves.toBeUndefined();
   });
 
   it("mixes the soundscape at the volume of the settings, and plays the cues of what changed", () => {
