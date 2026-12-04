@@ -149,7 +149,9 @@ export interface FunctionTool {
 /** The tools in the OpenAI `tools` format, their parameters drawn from the same zod schemas as MCP. */
 export function functionTools(tools: readonly ToolDefinition[]): FunctionTool[] {
   return tools.map((tool) => {
-    const { $schema: _dialect, ...parameters } = z.toJSONSchema(tool.input, { io: "input" });
+    const parameters: Record<string, unknown> = z.toJSONSchema(tool.input, { io: "input" });
+    // The dialect line means nothing to the model, and some providers refuse it.
+    delete parameters.$schema;
     return { type: "function", function: { name: tool.name, description: tool.description, parameters } };
   });
 }
