@@ -250,7 +250,8 @@ function objectiveDelta(without: Outlook, withOrder: Outlook, terms: Terms): str
 
 function sheddingShort(without: Outlook, withOrder: Outlook): string {
   if (withOrder.shedding) {
-    return `${PANEL_TERMS.shedding} ${formatClock(withOrder.shedding.minute)}`;
+    const instead = without.shedding ? ` (SINON ${formatClock(without.shedding.minute)})` : "";
+    return `${PANEL_TERMS.shedding} ${formatClock(withOrder.shedding.minute)}${instead}`;
   }
   return without.shedding ? "DELESTAGE EVITE" : "PAS DE DELESTAGE";
 }

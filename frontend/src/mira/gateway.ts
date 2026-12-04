@@ -3,7 +3,7 @@ import type { MissionSnapshot } from "./snapshot";
 /** What the gateway answered: a short answer, an order MIRA proposes, or a fallback to her scripted replies. */
 export type GatewayReply =
   | { readonly kind: "answer"; readonly text: string }
-  | { readonly kind: "tool"; readonly tool: string; readonly args: unknown }
+  | { readonly kind: "tool"; readonly tool: string; readonly args: Readonly<Record<string, unknown>> }
   | { readonly kind: "fallback" };
 
 /** The part of `fetch` the gateway uses. */
@@ -20,18 +20,42 @@ export type Fetcher = (
 /** Runs `run` once `milliseconds` have passed. */
 export type Delay = (milliseconds: number, run: () => void) => void;
 
-export interface Gateway {
-  /** Asks MIRA through the backend. Never rejects: any trouble, the timeout included, gives a fallback. */
-  ask(question: string, snapshot: MissionSnapshot): Promise<GatewayReply>;
+/** A question to MIRA and what she answered, kept so that the next question can follow on from it. */
+export interface Exchange {
+  readonly question: string;
+  readonly answer: string;
 }
 
-/** Longest question the gateway takes. */
+/** What the game sends with a question: the mission, the last exchanges, and a projection to conclude on. */
+export interface Asking {
+  readonly question: string;
+  readonly snapshot: MissionSnapshot;
+  readonly history?: readonly Exchange[];
+  /** Lines of a projection the game computed for the model, which then concludes on them without a tool. */
+  readonly projection?: string;
+}
+
+export interface Gateway {
+  /** Asks MIRA through the backend. Never rejects: any trouble, the timeout included, gives a fallback. */
+  ask(asking: Asking): Promise<GatewayReply>;
+}
+
+/** Longest question the gateway takes, longest answer it gives, and most exchanges it keeps before a question. */
 export const QUESTION_CHARS = 120;
+export const ANSWER_CHARS = 280;
+export const HISTORY_EXCHANGES = 3;
+/** Longest projection the gateway takes. */
+export const PROJECTION_CHARS = 600;
 /** Milliseconds the game waits for an answer, the session included, before MIRA answers by herself. */
 export const GATEWAY_TIMEOUT = 8000;
 
 const FALLBACK: GatewayReply = { kind: "fallback" };
 const UNAUTHORIZED = 401;
+
+/** A text trimmed and cut to a length, as the backend takes it. */
+function cut(text: string, length: number): string {
+  return text.trim().slice(0, length).trim();
+}
 
 function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
   return typeof value === "object" && value !== null;
@@ -89,8 +113,16 @@ export function createGateway(base: string, fetcher: Fetcher, delay: Delay): Gat
   };
 
   return {
-    ask(question, snapshot) {
-      const body = JSON.stringify({ question: question.trim().slice(0, QUESTION_CHARS), snapshot });
+    ask({ question, snapshot, history = [], projection }) {
+      const body = JSON.stringify({
+        question: cut(question, QUESTION_CHARS),
+        snapshot,
+        history: history.slice(-HISTORY_EXCHANGES).map((exchange) => ({
+          question: cut(exchange.question, QUESTION_CHARS),
+          answer: cut(exchange.answer, ANSWER_CHARS),
+        })),
+        ...(projection === undefined ? {} : { projection: cut(projection, PROJECTION_CHARS) }),
+      });
       const controller = new AbortController();
       const timeout = new Promise<GatewayReply>((resolve) => {
         delay(GATEWAY_TIMEOUT, () => {

@@ -855,6 +855,7 @@ describe("with a backend", () => {
     expect(readouts.get("#proposal")).toMatchObject({ hidden: false });
     expect(readouts.get('[data-proposal="source"]')?.textContent).toBe("Le QG propose");
     expect(readouts.get('[data-proposal="order"]')?.textContent).toBe("Mettre le labo en veille");
+    expect(readouts.get('[data-proposal="effect"]')?.textContent).toMatch(/^ENERGIE CE SOIR [+-]\d\.\d KWH · DELESTAGE/);
     expect(readouts.get('[data-proposal="time"]')?.textContent).toBe("20 s pour répondre");
 
     viewer.render.mockReturnValueOnce({ ...seatedFrame, focused: "Screen_Alerts" });

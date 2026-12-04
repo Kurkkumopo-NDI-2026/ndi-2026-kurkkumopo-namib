@@ -1,8 +1,10 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { applyCommand, type Command } from "../game/commands";
+import { compare } from "../game/projection";
 import { type MissionState, startMission } from "../game/state";
 import type { Fetcher } from "./gateway";
 import type { Connect, SocketHandlers } from "./link";
+import { effectLines } from "./projectionText";
 import { PROPOSAL_SECONDS } from "./proposals";
 import { BROWSER_WIRES, createRemote, isLinkQuestion, QG_LATENCY, type RemoteGame } from "./remote";
 import { missionSnapshot } from "./snapshot";
@@ -161,6 +163,7 @@ describe("the link of the QG", () => {
       source: "Le QG propose",
       order: "Mettre le labo en veille",
       seconds: PROPOSAL_SECONDS,
+      effect: effectLines(compare(game.state, { type: "standby", device: "lab", standby: true })),
     });
     expect(remote.press("KeyO")).toBe(false);
     expect(remote.press("Digit1")).toBe(true);
@@ -171,6 +174,26 @@ describe("the link of the QG", () => {
     expect(game.dispatched).toEqual([{ type: "standby", device: "lab", standby: true }]);
     expect(remote.press("Digit2")).toBe(false);
     expect(game.said).toHaveLength(1);
+  });
+
+  it("projects the effect of the order shown again every few seconds, and none for an impossible one", () => {
+    const { remote, pair, game } = online();
+    remote.start();
+    const call = pair();
+    call("basculer_veille", { appareil: "lab", veille: true });
+    remote.run(QG_LATENCY);
+    const first = remote.panel().effect;
+    expect(first.length).toBeGreaterThan(0);
+    game.state = { ...game.state, resources: { ...game.state.resources, energy: 12 } };
+    remote.run(QG_LATENCY + 1);
+    expect(remote.panel().effect).toBe(first);
+    remote.run(QG_LATENCY + 2);
+    expect(remote.panel().effect).not.toEqual(first);
+    game.state = applyCommand(game.state, { type: "standby", device: "lab", standby: true });
+    remote.run(QG_LATENCY + 4);
+    expect(remote.panel().effect).toEqual([]);
+    remote.restart();
+    expect(remote.panel().effect).toEqual([]);
   });
 
   it("refuses orders beyond a short queue", () => {
@@ -205,7 +228,7 @@ describe("MIRA through the gateway", () => {
     remote.hear("que faire", true);
     expect(game.said).toEqual([["..."]]);
     await settle();
-    expect(bodies).toEqual([{ question: "que faire", snapshot: missionSnapshot(game.state) }]);
+    expect(bodies).toEqual([{ question: "que faire", snapshot: missionSnapshot(game.state), history: [] }]);
     const answer = game.said[1];
     expect(answer).toHaveLength(1);
     expect(answer[0].startsWith("BOIS DE L'EAU, STEPHANE. ENCORE")).toBe(true);
@@ -259,6 +282,74 @@ describe("MIRA through the gateway", () => {
     expect(remote.answer(true)).toBe(true);
     expect(game.said.at(-1)).toEqual(["ORDRE IMPOSSIBLE : LE DRONE 1 EST DEJA AU CAMP."]);
     expect(game.dispatched).toHaveLength(1);
+  });
+
+  it("sends the last exchanges with each question, and forgets them on a restart", async () => {
+    const answers = [1, 2, 3, 4, 5].map((rank) => ({ kind: "answer", text: `Réponse ${rank}.` }));
+    const recall = { kind: "tool", tool: "envoyer_ordre", args: { ordre: "rappeler", machine: "drone1" } };
+    const { remote, bodies } = online(recall, ...answers);
+    for (const question of ["q0", "q1", "q2", "q3", "q4"]) {
+      remote.hear(question, true);
+      await settle();
+    }
+    const history = (rank: number) => (bodies[rank] as { history: unknown[] }).history;
+    expect(history(1)).toEqual([{ question: "q0", answer: "Je propose : Rappeler le drone 1." }]);
+    expect(history(4)).toEqual([
+      { question: "q1", answer: "REPONSE 1." },
+      { question: "q2", answer: "REPONSE 2." },
+      { question: "q3", answer: "REPONSE 3." },
+    ]);
+    remote.restart();
+    remote.hear("q5", true);
+    await settle();
+    expect(history(5)).toEqual([]);
+  });
+
+  it("writes a projection the model asked for, then its conclusion, without proposing anything", async () => {
+    const asked = { kind: "tool", tool: "projeter", args: { appareil: "lab", veille: true } };
+    const { remote, game, bodies } = online(asked, { kind: "answer", text: "Coupe le labo, Stéphane." });
+    remote.hear("et si je coupe le labo ?", true);
+    await settle();
+    await settle();
+    const lines = game.said[1];
+    expect(lines[0]).toBe("METTRE LE LABO EN VEILLE :");
+    expect(lines[1]).toMatch(/^ENERGIE CE SOIR/);
+    expect(game.said[2]).toEqual(["COUPE LE LABO, STEPHANE."]);
+    expect(remote.panel().shown).toBe(false);
+    expect(bodies[1]).toMatchObject({ question: "et si je coupe le labo ?", projection: lines.join(" "), history: [] });
+    remote.hear("et maintenant ?", true);
+    expect((bodies[2] as { history: unknown[] }).history).toEqual([
+      { question: "et si je coupe le labo ?", answer: `${lines.join(" ")} COUPE LE LABO, STEPHANE.` },
+    ]);
+  });
+
+  it("keeps the projection alone when the conclusion does not come, and drops it on a restart", async () => {
+    const asked = { kind: "tool", tool: "projeter", args: { ordre: "demarrer_groupe" } };
+    let conclude = (_reply: unknown): void => undefined;
+    const late = new Promise((resolve) => {
+      conclude = resolve;
+    });
+    const { remote, game } = online(asked, { kind: "fallback" }, asked, late);
+    remote.hear("et le groupe ?", true);
+    await settle();
+    await settle();
+    expect(game.said).toHaveLength(2);
+    expect(game.said[1][0]).toBe("DEMARRER LE GROUPE ELECTROGENE :");
+    remote.hear("et le groupe ?", true);
+    await settle();
+    expect(game.said).toHaveLength(4);
+    remote.restart();
+    conclude({ kind: "answer", text: "Trop tard." });
+    await settle();
+    expect(game.said).toHaveLength(4);
+  });
+
+  it("tells why a projection is impossible", async () => {
+    const asked = { kind: "tool", tool: "projeter", args: { ordre: "arreter_groupe" } };
+    const { remote, game } = online(asked);
+    remote.hear("et sans le groupe ?", true);
+    await settle();
+    expect(game.said[1]).toEqual(["PROJECTION IMPOSSIBLE : LE GROUPE EST DEJA ARRETE."]);
   });
 
   it("answers by script an order it cannot propose", async () => {

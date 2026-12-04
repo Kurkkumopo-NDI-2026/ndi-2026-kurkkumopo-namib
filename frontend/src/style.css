@@ -345,6 +345,12 @@ body {
   font-size: 16px;
 }
 
+/* What the order would change by tonight, projected by MIRA: one line, sometimes two. */
+.hud-proposal-effect {
+  color: var(--holo);
+  white-space: pre-line;
+}
+
 .hud-proposal button {
   padding: 6px 10px;
   border: 1px solid var(--holo-dim);

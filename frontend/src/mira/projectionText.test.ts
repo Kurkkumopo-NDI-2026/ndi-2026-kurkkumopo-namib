@@ -150,6 +150,8 @@ describe("effectLines", () => {
     expect(effectLines(comparison(CALM, { ...shed, energy: 2.66 }))[0]).toBe(
       "ENERGIE CE SOIR +0.0 KWH · DELESTAGE A 15:10",
     );
+    const later = { ...CALM, shedding: { minute: 17 * 60, devices: ["lab" as const] } };
+    expect(effectLines(comparison(shed, later))[0]).toBe("ENERGIE CE SOIR +0.0 KWH · DELESTAGE A 17:00 (SINON 15:10)");
   });
 
   it("adds what else changes on a second line", () => {
