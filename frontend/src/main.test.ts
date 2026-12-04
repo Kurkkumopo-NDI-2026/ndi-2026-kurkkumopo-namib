@@ -553,8 +553,9 @@ it("leaves the shortcuts of the browser alone, but types with AltGr", async () =
 });
 
 it("hands the keys pressed and released to the viewer by their place on the keyboard, for the stick", async () => {
-  const { press, release } = fakePage();
+  const { press, release, start } = fakePage();
   await import("./main");
+  start();
 
   press("KeyW", "z");
   expect(viewer.type).toHaveBeenCalledWith("z", "KeyW");
