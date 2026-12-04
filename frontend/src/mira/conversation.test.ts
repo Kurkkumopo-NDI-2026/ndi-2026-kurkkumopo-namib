@@ -12,6 +12,8 @@ import {
   speak,
   startConversation,
   tick,
+  typingOf,
+  WAITING,
   wrap,
 } from "./conversation";
 
@@ -184,5 +186,34 @@ describe("a question handed over", () => {
     expect(screenLines(state, LATER + 10)).toEqual(["> QUE FAIRE", "> _"]);
     const answered = speak(state, ["RESTE A L'OMBRE."], LATER + 10);
     expect(screenLines(answered, LATER + 20)).toEqual(["> QUE FAIRE", "MIRA> RESTE A L'OMBRE.", "> _"]);
+  });
+});
+
+describe("typingOf", () => {
+  it("counts the characters MIRA typed so far, and whether she is still typing", () => {
+    const state = startConversation(["BONJOUR", "PRET"]);
+    expect(typingOf(state, 0)).toEqual({ typed: 0, draft: 0, busy: true, waiting: false, checking: false });
+    expect(typingOf(state, 0.1).typed).toBe(4);
+    expect(typingOf(state, 0.1).busy).toBe(true);
+    expect(typingOf(state, 10)).toMatchObject({ typed: 11, busy: false });
+  });
+
+  it("leaves out the echo of the explorer, shown at once, and gives the length of his draft", () => {
+    const quiet = startConversation([]);
+    const sent = sendText(quiet, "ETAT", 10);
+    const before = typingOf(sent, 10).typed;
+    expect(before).toBe(0);
+    expect(typingOf(typeText(quiet, "AB", 10), 10).draft).toBe(2);
+  });
+
+  it("tells when her last line waits for an answer from afar, once typed out", () => {
+    const state = speak(startConversation([]), [WAITING], 0);
+    expect(typingOf(state, 0).waiting).toBe(false);
+    expect(typingOf(state, 5).waiting).toBe(true);
+    expect(typingOf(speak(state, ["VOILA"], 5), 10).waiting).toBe(false);
+  });
+
+  it("tells while a vigilance question waits for its answer", () => {
+    expect(typingOf(tick(startConversation([]), 1000), 1000).checking).toBe(true);
   });
 });

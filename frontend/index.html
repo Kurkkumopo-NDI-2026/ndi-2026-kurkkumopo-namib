@@ -56,11 +56,18 @@
         <button type="button" data-pause="resume">1 · Commencer</button>
         <button type="button" data-pause="skip" hidden>2 · Passer la visite</button>
         <button type="button" data-pause="restart" hidden>3 · Recommencer</button>
+        <div class="hud-pause-sound" role="group" aria-label="Son">
+          <span data-sound-level>Son : 60 %</span>
+          <button type="button" data-sound="softer" aria-label="Baisser le son">−</button>
+          <button type="button" data-sound="louder" aria-label="Monter le son">+</button>
+          <button type="button" data-sound="mute">M · Couper</button>
+        </div>
         <ul>
           <li>Clic sur un écran : l'ouvrir</li>
           <li>Clic sur une commande : l'actionner</li>
           <li>Clic ou Espace : retour au poste</li>
           <li>Échap : pause</li>
+          <li>M : couper le son</li>
         </ul>
         <p class="hud-pause-link" data-link hidden></p>
       </section>

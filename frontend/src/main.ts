@@ -1,6 +1,9 @@
 import "./style.css";
 import { WebGLRenderer } from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
+import { createSound, MUTE_CODE } from "./audio/engine";
+import { browserContext } from "./audio/player";
+import { browserStore, type SoundKnob } from "./audio/settings";
 import { applyCommand, type Command } from "./game/commands";
 import { runCountdown } from "./game/decisions";
 import { MISSION_MINUTES_PER_SECOND, startMission } from "./game/state";
@@ -12,7 +15,7 @@ import { MODEL_NAMES, modelUrl } from "./scene/assets";
 import { ENDING_FIELDS, endingTexts } from "./view/ending";
 import type { FocusTarget } from "./view/focus";
 import { HUD_FIELDS, hudReadouts } from "./view/hud";
-import { choiceOf, isPaused, letGo, PAUSE_START, type PauseChoice, pauseMenu } from "./view/pause";
+import { choiceOf, isPaused, letGo, PAUSE_START, type PauseChoice, pauseMenu, soundRow } from "./view/pause";
 import {
   advance,
   isRunning,
@@ -33,19 +36,29 @@ const loader = new GLTFLoader();
 const loaded = await Promise.all(
   MODEL_NAMES.map(async (name) => [name, (await loader.loadAsync(modelUrl(name))).scene] as const),
 );
+/** The sound of the game, silent until the first key or click. */
+const sound = createSound(browserContext, browserStore());
 /** Orders from the cockpit change the mission the next frame shows, and may complete a step of the tutorial. */
 const dispatch = (command: Command): void => {
+  const before = mission;
   mission = applyCommand(mission, command);
+  sound.order(command, before, mission);
   learn({ kind: "order", command });
+};
+/** MIRA writes on the Minitel, heard as she types. */
+const say = (lines: readonly string[]): void => {
+  viewer.say(lines);
+  sound.say(lines);
 };
 /** MIRA through the backend, when one is set, and the orders she and the QG propose. */
 const remote = createRemote(import.meta.env.VITE_BACKEND_URL, BROWSER_WIRES, {
   mission: () => mission,
   dispatch,
-  say: (lines) => viewer.say(lines),
+  say,
   tutorialRunning: () => isRunning(tutorial),
 });
 const hear = (text: string, claimed: boolean): void => {
+  sound.sent(text, claimed);
   learn({ kind: "message", text });
   remote.hear(text, claimed);
 };
@@ -64,12 +77,12 @@ let tutorial = TUTORIAL_START;
 const openTutorial = (): void => {
   tutorial = TUTORIAL_START;
   viewer.focusOn("Screen_Minitel");
-  viewer.say(miraLines(tutorial));
+  say(miraLines(tutorial));
 };
 const learn = (signal: TutorialSignal): void => {
   const next = advance(tutorial, signal);
   if (next !== tutorial) {
-    viewer.say(miraLines(next));
+    say(miraLines(next));
   }
   tutorial = next;
 };
@@ -149,12 +162,16 @@ document.addEventListener("pointerlockchange", () => {
 });
 /** Tab goes back from the Minitel, where Space types a space. */
 const BACK_KEYS = new Set(["Space", "Tab"]);
+document.addEventListener("pointerdown", () => sound.wake());
 document.addEventListener("keydown", (event) => {
+  sound.wake();
   if (isPaused(pause)) {
     const choice = choiceOf(pause, isRunning(tutorial), event.code);
     if (choice) {
       event.preventDefault();
       choose(choice);
+    } else if (event.code === MUTE_CODE) {
+      sound.adjust("mute");
     }
     return;
   }
@@ -163,6 +180,9 @@ document.addEventListener("keydown", (event) => {
   const shortcut = event.metaKey || (event.ctrlKey && !event.altKey);
   if (!shortcut && viewer.type(event.key, event.code)) {
     event.preventDefault();
+    sound.key(focused, event.key, event.code);
+  } else if (event.code === MUTE_CODE) {
+    sound.adjust("mute");
   } else if (event.code === "Escape") {
     // Often kept by the browser to release the pointer: the menu then opens on that release.
     event.preventDefault();
@@ -213,11 +233,19 @@ const showTutorial = (): void => {
 };
 const pauseBox = document.querySelector<HTMLElement>("#pause")!;
 const pauseTitle = document.querySelector("[data-pause-title]")!;
-/** Paints the menu as it stands, with only the entries it offers. */
+const soundLevel = document.querySelector("[data-sound-level]")!;
+const muteButton = document.querySelector('[data-sound="mute"]')!;
+for (const button of document.querySelectorAll<HTMLButtonElement>("[data-sound]")) {
+  button.addEventListener("click", () => sound.adjust(button.dataset.sound as SoundKnob));
+}
+/** Paints the menu as it stands, with only the entries it offers, and the level of the sound. */
 const showPause = (): void => {
   const menu = pauseMenu(pause, isRunning(tutorial));
   pauseBox.hidden = !menu.shown;
   pauseTitle.textContent = menu.title;
+  const row = soundRow(sound.settings());
+  soundLevel.textContent = row.level;
+  muteButton.textContent = row.mute;
   for (const { choice, key, label, shown } of menu.entries) {
     const button = pauseButtons.get(choice)!;
     button.hidden = !shown;
@@ -264,6 +292,7 @@ const frame = (milliseconds: number): void => {
   mission = flySurvey(mission, elapsed, viewer.sight);
   mission = tick(mission, elapsed * MISSION_MINUTES_PER_SECOND);
   const view = viewer.render(playSeconds, mission);
+  sound.hear(playSeconds, mission, view, { paused: isPaused(pause), proposal: remote.panel().shown });
   if (!isPaused(pause) && view.focused !== focused) {
     focused = view.focused;
     learn({ kind: "view", view: focused });

@@ -11,6 +11,8 @@ const BLINKS_PER_SECOND = 2;
 const PROMPT = "> ";
 const CURSOR = "_";
 const MIRA = "MIRA> ";
+/** What MIRA writes while she waits for an answer to come from afar. */
+export const WAITING = "...";
 const MAX_DRAFT = COLUMNS - PROMPT.length - CURSOR.length;
 
 /** Seconds before the first vigilance check, then between two checks. */
@@ -148,6 +150,35 @@ export function pressKey(state: Conversation, key: string, now: number, mission:
   }
   const draft = key === "Backspace" ? state.draft.slice(0, -1) : (state.draft + minitelText(key)).slice(0, MAX_DRAFT);
   return { ...state, draft };
+}
+
+/** What can be heard of the tube at a time. */
+export interface Typing {
+  /** Characters MIRA has typed so far: it only grows. */
+  readonly typed: number;
+  /** Length of the draft of the explorer. */
+  readonly draft: number;
+  /** True while MIRA still has text to type. */
+  readonly busy: boolean;
+  /** True while her last line, fully typed, says she waits for an answer from afar. */
+  readonly waiting: boolean;
+  /** True while a vigilance question waits for its answer. */
+  readonly checking: boolean;
+}
+
+/** What can be heard of the tube at a time, in seconds: her lines only, the echo of the explorer appears at once. */
+export function typingOf(state: Conversation, now: number): Typing {
+  const typed = state.lines
+    .filter((line) => line.from <= now && !line.text.startsWith(PROMPT))
+    .reduce((sum, line) => sum + Math.min(line.text.length, Math.floor((now - line.from) * CHARS_PER_SECOND)), 0);
+  const last = state.lines.at(-1);
+  return {
+    typed,
+    draft: state.draft.length,
+    busy: now < quietFrom(state.lines),
+    waiting: last?.text === MIRA + WAITING && now >= quietFrom(state.lines),
+    checking: state.check !== null,
+  };
 }
 
 /** The last lines typed so far, then the prompt with its blinking cursor. */

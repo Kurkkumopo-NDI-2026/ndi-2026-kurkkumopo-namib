@@ -1,3 +1,5 @@
+import type { SoundSettings } from "../audio/settings";
+
 /**
  * The menu over the game: open on the first screen, until the first start, then each time the look is let go.
  * While it is open, the game stands still.
@@ -61,4 +63,12 @@ export function choiceOf(pause: Pause, tutorialRunning: boolean, code: string): 
   const digit = digitOf(code);
   const entry = pauseMenu(pause, tutorialRunning).entries.find(({ key, shown }) => shown && key === digit);
   return entry?.choice ?? null;
+}
+
+/** The row of the sound in the menu: its level, and what the mute key does now. */
+export function soundRow({ volume, muted }: SoundSettings): { readonly level: string; readonly mute: string } {
+  return {
+    level: muted ? "Son : coupé" : `Son : ${Math.round(volume * 100)} %`,
+    mute: muted ? "M · Remettre" : "M · Couper",
+  };
 }
