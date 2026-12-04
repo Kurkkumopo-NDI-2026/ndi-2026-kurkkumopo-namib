@@ -168,6 +168,17 @@ describe("orderRefusal", () => {
     expect(refusal({ type: "brakeTurbines", braked: true })).toBeNull();
   });
 
+  it("refuses a lever of the switchboard already where it is asked", () => {
+    expect(refusal({ type: "economy", on: false })).toBe("Le mode économie est déjà arrêté.");
+    const saving = { ...DAWN, modes: { ...DAWN.modes, economy: true } };
+    expect(refusal({ type: "economy", on: true }, saving)).toBe("Le mode économie est déjà en marche.");
+    expect(refusal({ type: "economy", on: true })).toBeNull();
+    expect(refusal({ type: "shelter", on: false })).toBe("Le camp est déjà dans cette position.");
+    expect(refusal({ type: "shelter", on: true })).toBeNull();
+    const folded = { ...DAWN, camp: { ...DAWN.camp, panelsFolded: true } };
+    expect(refusal({ type: "shelter", on: false }, folded)).toBeNull();
+  });
+
   it("starts the generator only with fuel, and only once", () => {
     const running = { ...DAWN, camp: { ...DAWN.camp, generatorOn: true } };
     expect(refusal({ type: "generator", on: true }, running)).toBe("Le groupe tourne déjà.");
@@ -215,6 +226,10 @@ describe("orderLabel", () => {
         { type: "deploy", machine: "scout", deployed: true },
         { type: "repair", machine: "drone2" },
         { type: "choose", crisis: 7, option: 1 },
+        { type: "economy", on: true },
+        { type: "economy", on: false },
+        { type: "shelter", on: true },
+        { type: "shelter", on: false },
       ] as const
     ).map((command) => orderLabel(command, DAWN));
     expect(labels).toEqual([
@@ -227,6 +242,10 @@ describe("orderLabel", () => {
       "Déployer l'éclaireur",
       "Réparer le drone 2",
       "Crise n° 7 : option 1",
+      "Passer le camp en mode économie",
+      "Quitter le mode économie",
+      "Mettre le camp à l'abri : panneaux repliés, éoliennes freinées",
+      "Remettre panneaux et éoliennes au travail",
     ]);
   });
 });

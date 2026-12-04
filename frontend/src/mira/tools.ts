@@ -9,10 +9,11 @@ import { comparisonLines } from "./projectionText";
 import { projectionSummary } from "./snapshot";
 
 /**
- * An order the tools can give: every command but the stick of the survey drone, the trips of the mule, and the
- * standing orders of the switchboard, which the backend does not know: MIRA gives the orders they are made of.
+ * An order the tools can give: every command but the stick of the survey drone and the trips of the mule. The levers
+ * of the economy mode and of the storm shelter are only proposed by MIRA's own suggestions: the backend does not know
+ * them, and its orders never make them.
  */
-export type ToolCommand = Exclude<Command, { readonly type: "steer" | "autopilot" | "expedition" | "economy" | "shelter" }>;
+export type ToolCommand = Exclude<Command, { readonly type: "steer" | "autopilot" | "expedition" }>;
 
 /** An order checked against the tool that asked for it, with its name in plain French. */
 export interface Order {
@@ -243,6 +244,11 @@ function standbyRefusal({ device, standby }: Of<"standby">, state: MissionState)
 
 const REFUSALS: ByType<string | null> = {
   standby: standbyRefusal,
+  economy: ({ on }, state) => (state.modes.economy === on ? `Le mode économie est déjà ${on ? "en marche" : "arrêté"}.` : null),
+  shelter: ({ on }, state) => {
+    const { panelsFolded, turbinesBraked } = state.camp;
+    return panelsFolded === on && turbinesBraked === on ? "Le camp est déjà dans cette position." : null;
+  },
   foldPanels: ({ folded }, state) =>
     state.camp.panelsFolded === folded ? "Les panneaux sont déjà dans cette position." : null,
   brakeTurbines: ({ braked }, state) =>
@@ -261,6 +267,9 @@ export function orderRefusal(command: ToolCommand, state: MissionState): string 
 const LABELS: ByType<string> = {
   standby: ({ device, standby }) =>
     standby ? `Mettre ${DEVICE_NAMES[device]} en veille` : `Rallumer ${DEVICE_NAMES[device]}`,
+  economy: ({ on }) => (on ? "Passer le camp en mode économie" : "Quitter le mode économie"),
+  shelter: ({ on }) =>
+    on ? "Mettre le camp à l'abri : panneaux repliés, éoliennes freinées" : "Remettre panneaux et éoliennes au travail",
   foldPanels: ({ folded }) => (folded ? "Replier les panneaux" : "Déplier les panneaux"),
   brakeTurbines: ({ braked }) => (braked ? "Freiner les éoliennes" : "Libérer les éoliennes"),
   generator: ({ on }) => (on ? "Démarrer le groupe électrogène" : "Arrêter le groupe électrogène"),

@@ -245,22 +245,14 @@ const coolingRule: Rule = (context) => {
 
 // --- The energy: shedding before dusk.
 
-/** Orders that may spare the batteries, the cheapest first: devices nobody misses, then the fuel, then the chargers. */
+/**
+ * Orders that may spare the batteries, the cheapest first: the economy mode, which only keeps on standby what the
+ * camp does not need, then the fuel.
+ */
 const SAVINGS: readonly ToolCommand[] = [
-  { type: "standby", device: "lab", standby: true },
-  { type: "standby", device: "monitors", standby: true },
+  { type: "economy", on: true },
   { type: "generator", on: true },
-  { type: "standby", device: "droneCharger", standby: true },
-  { type: "standby", device: "robotCharger", standby: true },
 ];
-
-/** What the work of each objective needs running in the camp, which MIRA does not offer to cut. */
-const OBJECTIVE_DEVICES: Readonly<Record<string, DeviceId>> = {
-  survey: "droneCharger",
-  panels: "robotCharger",
-  samples: "robotCharger",
-  report: "antenna",
-};
 
 /** Minutes ahead under which a shedding is urgent. */
 const SHEDDING_SOON = 180;
@@ -273,9 +265,7 @@ function canSave(state: MissionState, command: ToolCommand): boolean {
   if (command.type === "generator") {
     return !state.camp.generatorOn && state.resources.fuel > 0;
   }
-  const { device } = command as Extract<ToolCommand, { type: "standby" }>;
-  const objective = todayObjective(state);
-  return !state.devices[device].standby && (objective === null || OBJECTIVE_DEVICES[objective.id] !== device);
+  return !state.modes.economy;
 }
 
 /** The minute shedding starts at in an outlook, after dusk when there is none. */
@@ -294,11 +284,7 @@ function bestSaving(state: MissionState, base: Outlook): { command: ToolCommand;
 }
 
 function savingText(command: ToolCommand): string {
-  if (command.type === "generator") {
-    return "démarre le groupe électrogène";
-  }
-  const { device } = command as Extract<ToolCommand, { type: "standby" }>;
-  return `mets ${DEVICE_NAMES[device]} en veille`;
+  return command.type === "generator" ? "démarre le groupe électrogène" : "passe le camp en mode économie";
 }
 
 const energyRule: Rule = (context) => {
@@ -322,8 +308,7 @@ const energyRule: Rule = (context) => {
   const avoided = saving.outlook.shedding === null;
   const outcome = avoided ? "pour l'éviter" : `pour le repousser à ${formatClock(saving.outlook.shedding!.minute)}`;
   const text = `Batteries vides à ${at}, je devrai délester : ${savingText(saving.command)} ${outcome}.`;
-  const kind = saving.command.type === "generator" ? "generator" : (saving.command as { device: string }).device;
-  return order(context, { id: `energy-${kind}`, priority, text, command: saving.command });
+  return order(context, { id: `energy-${saving.command.type}`, priority, text, command: saving.command });
 };
 
 /** The generator burns its fuel for nothing once the day holds without it. */
@@ -411,17 +396,12 @@ const shelterRule: Rule = (context) => {
   if (state.storm || state.forecasts.some(({ kind }) => kind === "sandstorm")) {
     return null;
   }
-  if (state.camp.panelsFolded) {
-    const command: ToolCommand = { type: "foldPanels", folded: false };
-    const text = "Aucune tempête en vue et les panneaux sont repliés : déplie-les pour recharger.";
-    return order(context, { id: "unfold", priority: "useful", text, command });
+  if (!state.camp.panelsFolded && !state.camp.turbinesBraked) {
+    return null;
   }
-  if (state.camp.turbinesBraked) {
-    const command: ToolCommand = { type: "brakeTurbines", braked: false };
-    const text = "Aucune tempête en vue et les éoliennes sont freinées : libère-les.";
-    return order(context, { id: "release", priority: "useful", text, command });
-  }
-  return null;
+  const command: ToolCommand = { type: "shelter", on: false };
+  const text = "Aucune tempête en vue et le camp est encore à l'abri : remets panneaux et éoliennes au travail.";
+  return order(context, { id: "unshelter", priority: "useful", text, command });
 };
 
 // --- The objective of the day: always its next step while it is open.
