@@ -220,9 +220,17 @@ body {
   display: none;
 }
 
-/* The tutorial stays in sight on every monitor, the Minitel first. */
+/* The tutorial stays in sight on every monitor, the Minitel first: there, only what to do, over a dark glass. */
 .hud-tutorial:not([hidden]) {
   display: block;
+}
+
+.focused .hud-tutorial {
+  background: rgb(5 6 7 / 72%);
+}
+
+.focused .hud-tutorial ol {
+  display: none;
 }
 
 .looking:not(.focused) .hud-hint-seat,
