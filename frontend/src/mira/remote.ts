@@ -352,7 +352,11 @@ export function createRemote(backend: string | undefined, wires: Wires, game: Re
       game.say([`ORDRE IMPOSSIBLE : ${shout(refusal)}`]);
     } else if (accepted) {
       game.dispatch(proposal.command);
-    } else if (proposal.source === "mira") {
+      // The choice of a crisis is told as it closes, with its cost: no need to say it twice.
+      if (proposal.command.type !== "choose") {
+        game.say([`C'EST FAIT : ${shout(proposal.label)}.`]);
+      }
+    } else {
       game.say(REFUSED);
     }
     return true;
