@@ -10,18 +10,49 @@ import {
   Scene,
   Vector3,
 } from "three";
+import type { ModelName } from "./assets";
 import { SCREEN_NAMES, type ScreenName } from "./screens";
 
 const SEAT_NAME = "Seat_Camera";
+/** The glass of the TV and Minitel models. */
+const DEVICE_GLASS = "Screen";
+
+/**
+ * The device behind each picture. The wall mixes three TV models, like a post fitted out with what was at hand.
+ * The dark set fills the middle column: the metal ones glare right under the light of the wall.
+ */
+export const SCREEN_DEVICES: Readonly<Record<ScreenName, ModelName>> = {
+  Screen_Drone: "crt-tv",
+  Screen_Checklist: "television-01",
+  Screen_Metrics: "television-02",
+  Screen_Alerts: "crt-tv",
+  Screen_Minitel: "minitel",
+  Screen_Aux_1: "television-02",
+  Screen_Aux_2: "television-01",
+};
 
 export type ScreenMaterials = Readonly<Record<ScreenName, Material>>;
 
-function findNode(cockpit: Object3D, name: string): Object3D {
-  const node = cockpit.getObjectByName(name);
+function findNode(model: Object3D, name: string): Object3D {
+  const node = model.getObjectByName(name);
   if (!node) {
-    throw new Error(`Cockpit model has no node named ${name}`);
+    throw new Error(`Model ${model.name} has no node named ${name}`);
   }
   return node;
+}
+
+/**
+ * Sets the device of every monitor on its mount in the cockpit: a TV on the wall, the Minitel on the desk.
+ * `pick` gives a fresh copy of a loaded model; copies share its geometry and its textures. The glass of each
+ * device takes the name of its monitor, `Mount_Drone` getting `Screen_Drone`.
+ */
+export function mountDevices(cockpit: Object3D, pick: (model: ModelName) => Object3D): void {
+  for (const name of SCREEN_NAMES) {
+    const mount = findNode(cockpit, name.replace("Screen_", "Mount_"));
+    const device = pick(SCREEN_DEVICES[name]);
+    findNode(device, DEVICE_GLASS).name = name;
+    mount.add(device);
+  }
 }
 
 /** The glass of a monitor. */

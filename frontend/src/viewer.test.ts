@@ -43,8 +43,8 @@ function fakeCanvas(): HTMLCanvasElement {
 /** Fake models, with the drone monitor in front of the seat and the minitel off to the right. */
 function wall() {
   const models = fakeModels();
-  models.get("cockpit")?.getObjectByName("Screen_Drone")?.position.set(0, 1.25, -3);
-  models.get("cockpit")?.getObjectByName("Screen_Minitel")?.position.set(2, 1.25, -3);
+  models.get("cockpit")?.getObjectByName("Mount_Drone")?.position.set(0, 1.25, -3);
+  models.get("cockpit")?.getObjectByName("Mount_Minitel")?.position.set(2, 1.25, -3);
   return models;
 }
 
@@ -59,7 +59,7 @@ describe("createViewer", () => {
   it("films the camp with the drone, then draws the cockpit, then the holograms on top", () => {
     const { viewer, passes, log } = setup();
     viewer.render(1);
-    expect(passes.map((pass) => pass.target)).toEqual(["target 1024x576", "screen", "screen"]);
+    expect(passes.map((pass) => pass.target)).toEqual(["target 768x576", "screen", "screen"]);
     expect(passes[1].viewport).toBe("0,0,1600,900");
     expect(passes[2].viewport).toBe("24,760,348,116");
     expect(passes.map((pass) => pass.autoClear)).toEqual([true, true, false]);
@@ -84,7 +84,7 @@ describe("createViewer", () => {
     }
   });
 
-  it("shows the drone feed on the main monitor only", () => {
+  it("shows the drone feed on the drone TV only", () => {
     const { viewer, passes } = setup();
     viewer.render(0);
     const room = passes[1].scene;
@@ -147,7 +147,7 @@ describe("focusing a monitor", () => {
     expect(viewer.render(12)).toEqual({ glitch: 0, focused: "Screen_Drone", aimed: null });
     passes.length = 0;
     viewer.render(12);
-    expect(passes.map((pass) => pass.target)).toEqual(["target 1024x576", "screen"]);
+    expect(passes.map((pass) => pass.target)).toEqual(["target 768x576", "screen"]);
   });
 
   it("draws the cockpit off screen and tears it apart while the view changes", () => {
@@ -156,7 +156,7 @@ describe("focusing a monitor", () => {
     viewer.click(0, 0);
     passes.length = 0;
     viewer.render(10.06);
-    expect(passes.map((pass) => pass.target)).toEqual(["target 1024x576", "target 1600x900", "screen"]);
+    expect(passes.map((pass) => pass.target)).toEqual(["target 768x576", "target 1600x900", "screen"]);
     const tear = passes[2].scene.children[0] as Mesh;
     const { uAmount, uPicture, uTime } = (tear.material as ShaderMaterial).uniforms;
     expect(uAmount.value).toBeCloseTo(0.5);

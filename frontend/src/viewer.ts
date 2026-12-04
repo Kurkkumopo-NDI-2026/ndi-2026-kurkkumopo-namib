@@ -7,7 +7,7 @@ import {
   Vector2,
   WebGLRenderTarget,
 } from "three";
-import { buildCockpitScene, facingPose, findScreen, fitScreens, seatPosition } from "./scene/cockpit";
+import { buildCockpitScene, facingPose, findScreen, fitScreens, mountDevices, seatPosition } from "./scene/cockpit";
 import { createCrtMaterial, DRONE_FEED, TOOL_SCREEN, updateCrt } from "./scene/crt";
 import { flyDrone } from "./scene/drone";
 import { createGlitchPass, setGlitch } from "./scene/glitch";
@@ -26,7 +26,8 @@ import {
 } from "./view/focus";
 import { applyLook, type Look } from "./view/look";
 
-const FEED_WIDTH = 1024;
+/** The drone feed fills a 4:3 TV tube. */
+const FEED_WIDTH = 768;
 const FEED_HEIGHT = 576;
 /** Resting head tilt, so that the monitor wall fills the view. */
 const HOME_PITCH = 0.1;
@@ -68,7 +69,7 @@ export interface Viewer {
   type(key: string): boolean;
 }
 
-/** The seated view of the command post, with the drone feed live on the main monitor. */
+/** The seated view of the command post, with the drone feed live on one TV of the monitor wall. */
 export function createViewer(models: Models, renderer: Renderer, makeCanvas: () => HTMLCanvasElement): Viewer {
   const outdoor = buildOutdoor(models);
   const feed = new WebGLRenderTarget(FEED_WIDTH, FEED_HEIGHT);
@@ -86,6 +87,7 @@ export function createViewer(models: Models, renderer: Renderer, makeCanvas: () 
   const screens = [droneScreen, ...tools.map(([, material]) => material)];
 
   const cockpit = pickModel(models, "cockpit");
+  mountDevices(cockpit, (model) => pickModel(models, model));
   fitScreens(cockpit, {
     Screen_Drone: droneScreen,
     ...(Object.fromEntries(tools) as Record<ToolScreen, ShaderMaterial>),
