@@ -5,8 +5,8 @@ import type { ContentfulStatusCode } from "hono/utils/http-status";
 import type { MiraGateway } from "../domain/gateway.js";
 import type { FallbackReason, MiraReply } from "../domain/mira.js";
 
-/** A question and its snapshot fit well within this. */
-export const MAX_BODY_BYTES = 8 * 1024;
+/** A question, its snapshot, three exchanges and a projection to conclude on fit well within this. */
+export const MAX_BODY_BYTES = 16 * 1024;
 
 /** Who is calling, to count the quotas per address. */
 export type ClientAddress = (c: Context) => string;

@@ -1,8 +1,8 @@
 import type { FunctionTool } from "./tools.js";
 
-/** A message of the OpenAI `chat/completions` surface: MIRA only ever sends these two roles. */
+/** A message of the OpenAI `chat/completions` surface: the rules, the player, and MIRA's earlier answers. */
 export interface ChatMessage {
-  readonly role: "system" | "user";
+  readonly role: "system" | "user" | "assistant";
   readonly content: string;
 }
 

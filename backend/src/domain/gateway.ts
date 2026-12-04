@@ -48,7 +48,9 @@ export class MiraGateway {
     if (!perSession.take(token, now) || !perAddress.take(address, now)) {
       return { kind: "fallback", reason: "quota" };
     }
-    const result = await inference({ messages: miraMessages(request.data), tools: TOOLS });
+    // Concluding on a projection is a last word: no tool is offered, so that it ends there.
+    const tools = request.data.projection === undefined ? TOOLS : [];
+    const result = await inference({ messages: miraMessages(request.data), tools });
     if (!result.ok) {
       this.deps.onFailure(`${result.failure}: ${result.detail}`);
       return { kind: "fallback", reason: "upstream" };

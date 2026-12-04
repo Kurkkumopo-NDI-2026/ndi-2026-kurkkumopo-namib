@@ -36,6 +36,12 @@ const READS: Readonly<Record<string, unknown>> = {
       { id: "drone2", label: "Drone 2", battery: 100, status: "ok", deployed: false, overheat: 0 },
     ],
   },
+  projeter: {
+    order: "Mettre le labo en veille",
+    lines: ["METTRE LE LABO EN VEILLE :", "ENERGIE CE SOIR 4.1 KWH AU LIEU DE 2.7.", "PAS DE DELESTAGE.", "OBJECTIF INCHANGE."],
+    without: { time: "19:59", energy: 2.7, low: { energy: 2.7, time: "19:59" }, shedding: null, objective: 70 },
+    with: { time: "19:59", energy: 4.1, low: { energy: 4.1, time: "19:59" }, shedding: null, objective: 70 },
+  },
   lire_vigilance: {
     day: 2,
     minute: 610,

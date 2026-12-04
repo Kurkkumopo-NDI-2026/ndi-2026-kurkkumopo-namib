@@ -34,47 +34,84 @@ export interface ToolDefinition {
 
 const noArgs = z.object({}).strict();
 
-const orderInput = z
+const orderFields = {
+  ordre: z.enum(ORDERS).describe("L'ordre à donner au camp."),
+  machine: z
+    .enum(MACHINE_IDS)
+    .optional()
+    .describe("Robot visé, obligatoire pour deployer, rappeler et reparer : mule, scout, drone1 ou drone2."),
+  crise: z.number().int().min(1).optional().describe("Numéro de la crise ouverte, obligatoire pour choisir."),
+  option: z
+    .number()
+    .int()
+    .min(0)
+    .max(2)
+    .optional()
+    .describe("Option retenue pour la crise, comptée à partir de 0, obligatoire pour choisir."),
+};
+
+const standbyFields = {
+  appareil: z
+    .enum(DEVICE_IDS)
+    .describe(
+      "Appareil visé : climate (climatisation), antenna (antenne), monitors (mur d'écrans), " +
+        "droneCharger (recharge drones), robotCharger (recharge robots) ou lab (labo).",
+    ),
+  veille: z.boolean().describe("true pour mettre en veille, false pour remettre en marche."),
+};
+
+interface OrderArgs {
+  readonly ordre: (typeof ORDERS)[number];
+  readonly machine?: string;
+  readonly crise?: number;
+  readonly option?: number;
+}
+
+/** The fields an order of `envoyer_ordre` needs, and only those. */
+function checkOrder(args: OrderArgs, ctx: z.RefinementCtx): void {
+  const needsMachine = MACHINE_ORDERS.includes(args.ordre);
+  if (needsMachine !== (args.machine !== undefined)) {
+    ctx.addIssue({ code: "custom", path: ["machine"], message: "machine va avec deployer, rappeler et reparer, et seulement eux" });
+  }
+  const choosing = args.ordre === "choisir";
+  if (choosing !== (args.crise !== undefined) || choosing !== (args.option !== undefined)) {
+    ctx.addIssue({ code: "custom", path: ["crise"], message: "crise et option vont avec choisir, et seulement lui" });
+  }
+}
+
+const orderInput = z.object(orderFields).strict().superRefine(checkOrder);
+
+const standbyInput = z.object(standbyFields).strict();
+
+/** An order of `envoyer_ordre`, or a device and a position of `basculer_veille`, never both. */
+const projectInput = z
   .object({
-    ordre: z.enum(ORDERS).describe("L'ordre à donner au camp."),
-    machine: z
-      .enum(MACHINE_IDS)
-      .optional()
-      .describe("Robot visé, obligatoire pour deployer, rappeler et reparer : mule, scout, drone1 ou drone2."),
-    crise: z.number().int().min(1).optional().describe("Numéro de la crise ouverte, obligatoire pour choisir."),
-    option: z
-      .number()
-      .int()
-      .min(0)
-      .max(2)
-      .optional()
-      .describe("Option retenue pour la crise, comptée à partir de 0, obligatoire pour choisir."),
+    ...orderFields,
+    ordre: orderFields.ordre.optional(),
+    appareil: standbyFields.appareil.optional(),
+    veille: standbyFields.veille.optional(),
   })
   .strict()
-  .superRefine((args, ctx) => {
-    const needsMachine = MACHINE_ORDERS.includes(args.ordre);
-    if (needsMachine !== (args.machine !== undefined)) {
-      ctx.addIssue({ code: "custom", path: ["machine"], message: "machine va avec deployer, rappeler et reparer, et seulement eux" });
+  .superRefine(({ appareil, veille, ...order }, ctx) => {
+    if (appareil !== undefined || veille !== undefined) {
+      const paired = appareil !== undefined && veille !== undefined;
+      const alone = paired && Object.values(order).every((field) => field === undefined);
+      if (!alone) {
+        ctx.addIssue({ code: "custom", path: ["appareil"], message: "appareil et veille vont ensemble, sans ordre" });
+      }
+      return;
     }
-    const choosing = args.ordre === "choisir";
-    if (choosing !== (args.crise !== undefined) || choosing !== (args.option !== undefined)) {
-      ctx.addIssue({ code: "custom", path: ["crise"], message: "crise et option vont avec choisir, et seulement lui" });
+    if (order.ordre === undefined) {
+      ctx.addIssue({ code: "custom", path: ["ordre"], message: "il faut un ordre, ou un appareil et veille" });
+      return;
     }
+    checkOrder({ ...order, ordre: order.ordre }, ctx);
   });
 
-const standbyInput = z
-  .object({
-    appareil: z
-      .enum(DEVICE_IDS)
-      .describe(
-        "Appareil visé : climate (climatisation), antenna (antenne), monitors (mur d'écrans), " +
-          "droneCharger (recharge drones), robotCharger (recharge robots) ou lab (labo).",
-      ),
-    veille: z.boolean().describe("true pour mettre en veille, false pour remettre en marche."),
-  })
-  .strict();
+/** The read tool that projects an order: the game computes it, MIRA and the QG read it, nothing is proposed. */
+export const PROJECT_TOOL = "projeter";
 
-/** The one set of tools of MIRAGE, served over MCP to the QG and offered to MIRA. */
+/** The one set of tools of MIRAGE, served over MCP to the QG; MIRA gets the actions and the projection. */
 export const TOOLS: readonly ToolDefinition[] = [
   {
     name: "lire_etat_mission",
@@ -132,6 +169,16 @@ export const TOOLS: readonly ToolDefinition[] = [
       "Stéphane valide ou refuse dans le jeu. Depuis le QG, seulement pendant une fenêtre satellite.",
     kind: "action",
     input: standbyInput,
+  },
+  {
+    name: PROJECT_TOOL,
+    title: "Projeter un ordre",
+    description:
+      "Calcule avec les règles du jeu ce qu'un ordre changerait d'ici ce soir, sans le donner : énergie au " +
+      "crépuscule et point bas, délestage, objectif du jour, machines et risques, avec et sans l'ordre, et si " +
+      "une tempête annoncée vient. Prend les arguments d'envoyer_ordre, ou ceux de basculer_veille.",
+    kind: "read",
+    input: projectInput,
   },
 ];
 

@@ -20,7 +20,65 @@ describe("miraRequest", () => {
   });
 });
 
+describe("miraRequest, richer", () => {
+  const RICH = {
+    ...SNAPSHOT,
+    time: "10:10",
+    weather: { air: 39, ground: 58, wind: 22, sunlight: 0.82 },
+    forecasts: [{ kind: "sandstorm", time: "15:00", probability: 0.7 }],
+    power: { solar: 1800, wind: 550, generator: 0, consumption: 2350, net: 0, capacity: 12, shed: [] },
+    droneReturnBattery: 20,
+    projection: {
+      time: "19:59",
+      energy: 3.4,
+      low: { energy: 3.1, time: "18:40" },
+      shedding: null,
+      objective: 40,
+      risk: { machines: [], panels: false },
+      forecast: { kind: "sandstorm", time: "15:00", probability: 0.7, energy: 0, risk: { machines: ["scout"], panels: true } },
+    },
+  };
+  const HISTORY = [{ question: "Et l'énergie ?", answer: "3.4 kWh ce soir." }];
+
+  it("takes the weather, the power, the projection, the last exchanges and a projection to conclude on", () => {
+    const body = { question: "Et si je le fais maintenant ?", snapshot: RICH, history: HISTORY, projection: " P " };
+    expect(miraRequest.parse(body)).toEqual({ ...body, projection: "P" });
+  });
+
+  it.each([
+    ["four exchanges", { history: [...HISTORY, ...HISTORY, ...HISTORY, ...HISTORY] }],
+    ["an answer over 280 characters", { history: [{ question: "?", answer: "a".repeat(281) }] }],
+    ["a projection over 600 characters", { projection: "p".repeat(601) }],
+    ["a forecast of an unknown kind", { snapshot: { ...RICH, forecasts: [{ kind: "rain", time: "15:00", probability: 1 }] } }],
+    ["a power out of bounds", { snapshot: { ...RICH, power: { ...RICH.power, solar: 50000 } } }],
+  ])("refuses %s", (_, change) => {
+    expect(miraRequest.safeParse({ question: "Eau ?", snapshot: RICH, ...change }).success).toBe(false);
+  });
+});
+
 describe("miraMessages", () => {
+  it("puts the last exchanges before the question, and the projection after it", () => {
+    const request = miraRequest.parse({
+      question: "Et maintenant ?",
+      snapshot: SNAPSHOT,
+      history: [{ question: "Je coupe le labo ?", answer: "Oui, +1.4 kWh ce soir." }],
+      projection: "ENERGIE CE SOIR 4.1 KWH.",
+    });
+    const messages = miraMessages(request);
+    expect(messages.map((message) => message.role)).toEqual(["system", "system", "user", "assistant", "user", "system"]);
+    expect(messages[2].content).toBe("Je coupe le labo ?");
+    expect(messages[3].content).toBe("Oui, +1.4 kWh ce soir.");
+    expect(messages[5].content).toContain("ENERGIE CE SOIR 4.1 KWH.");
+    expect(messages[5].content).toContain("sans appeler d'outil");
+  });
+
+  it("asks for numbers from the projection, a projection before a costly order, and tu", () => {
+    const rules = miraMessages({ question: "?", snapshot: miraRequest.parse({ question: "?", snapshot: SNAPSHOT }).snapshot })[0];
+    expect(rules.content).toContain("Tutoie Stéphane");
+    expect(rules.content).toContain("appelle projeter");
+    expect(rules.content).toContain("projection de l'état");
+  });
+
   it("sends the rules, then the state of the camp, then the question as the player's", () => {
     const messages = miraMessages({ question: "Eau ?", snapshot: miraRequest.parse({ question: "Eau ?", snapshot: SNAPSHOT }).snapshot });
 
@@ -32,8 +90,8 @@ describe("miraMessages", () => {
 });
 
 describe("MIRA_TOOLS", () => {
-  it("are the actions only", () => {
-    expect(MIRA_TOOLS.map((tool) => tool.name)).toEqual(["envoyer_ordre", "basculer_veille"]);
+  it("are the actions and the projection", () => {
+    expect(MIRA_TOOLS.map((tool) => tool.name)).toEqual(["envoyer_ordre", "basculer_veille", "projeter"]);
   });
 });
 
@@ -45,6 +103,11 @@ describe("miraReply", () => {
   it("cuts an answer too long", () => {
     const reply = miraReply({ text: "a".repeat(ANSWER_CHARS + 10), toolCall: null });
     expect(reply).toEqual({ kind: "answer", text: "a".repeat(ANSWER_CHARS) });
+  });
+
+  it("passes on a call to projeter, checked against its tool", () => {
+    const reply = miraReply({ text: null, toolCall: { name: "projeter", arguments: '{"appareil":"lab","veille":true}' } });
+    expect(reply).toEqual({ kind: "tool", tool: "projeter", args: { appareil: "lab", veille: true } });
   });
 
   it("passes on a valid order, checked against its tool", () => {

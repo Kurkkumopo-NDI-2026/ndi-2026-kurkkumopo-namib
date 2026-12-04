@@ -126,7 +126,7 @@ describe("POST /api/mira", () => {
   it("falls back with 400 on a body too large", async () => {
     const server = app(answering);
     const token = await session(server);
-    const res = await server.request("/api/mira", post({ question: "x".repeat(9000) }, { authorization: `Bearer ${token}` }));
+    const res = await server.request("/api/mira", post({ question: "x".repeat(17000) }, { authorization: `Bearer ${token}` }));
     expect(res.status).toBe(400);
     expect(await res.json()).toEqual({ kind: "fallback", reason: "invalid_request" });
   });
