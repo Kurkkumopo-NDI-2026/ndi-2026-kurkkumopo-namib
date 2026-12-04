@@ -61,9 +61,16 @@ function wall() {
 function setup(models = wall()) {
   const fake = fakeRenderer();
   const orders: Command[] = [];
-  const viewer = createViewer(models, fake.renderer, fakeCanvas, (command) => orders.push(command));
+  const messages: string[] = [];
+  const viewer = createViewer(
+    models,
+    fake.renderer,
+    fakeCanvas,
+    (command) => orders.push(command),
+    (text) => messages.push(text),
+  );
   viewer.resize(1600, 900);
-  return { ...fake, viewer, orders };
+  return { ...fake, viewer, orders, messages };
 }
 
 const mission = startMission(1);
@@ -262,6 +269,15 @@ describe("focusing a monitor", () => {
     expect(viewer.type("a")).toBe(false);
   });
 
+  it("opens a monitor at once when asked, without the glitch", () => {
+    const { viewer } = setup();
+    viewer.focusOn("Screen_Minitel");
+    expect(viewer.render(0, mission)).toEqual({ glitch: 0, focused: "Screen_Minitel", aim: "" });
+    expect(viewer.type("a")).toBe(true);
+    viewer.leave();
+    expect(viewer.render(1, mission).focused).toBeNull();
+  });
+
   it("ignores clicks while the picture is broken", () => {
     const { viewer } = setup();
     viewer.render(0, mission);
@@ -277,7 +293,7 @@ describe("typing on the Minitel", () => {
     const texts: string[] = [];
     const pen = { fillRect: () => undefined, fillText: (text: string) => texts.push(text) };
     const canvas = () => ({ getContext: () => pen }) as unknown as HTMLCanvasElement;
-    const viewer = createViewer(wall(), fakeRenderer().renderer, canvas, () => undefined);
+    const viewer = createViewer(wall(), fakeRenderer().renderer, canvas, () => undefined, () => undefined);
     viewer.resize(1600, 900);
     viewer.render(0, mission);
     viewer.click(0.92, 0);
@@ -298,6 +314,21 @@ describe("typing on the Minitel", () => {
     expect(viewer.type("Tab")).toBe(false);
     viewer.render(5, mission);
     expect(texts.at(-2)).toBe("> A _");
+  });
+
+  it("tells the messages sent to MIRA, and writes what she says unprompted", () => {
+    const { viewer, messages } = setup();
+    viewer.render(0, mission);
+    viewer.click(0.92, 0);
+    viewer.render(5, mission);
+    for (const key of [..."etat", "Enter"]) {
+      viewer.type(key);
+    }
+    expect(messages).toEqual(["ETAT"]);
+    const { viewer: other, texts } = setupMinitel();
+    other.say(["JE SUIS MIRA."]);
+    other.render(10, mission);
+    expect(texts).toContain("MIRA> JE SUIS MIRA.");
   });
 
   it("keeps talking while the player is elsewhere", () => {
@@ -422,7 +453,7 @@ describe("choosing on the Alerts screen", () => {
     const texts: string[] = [];
     const pen = { fillRect: () => undefined, fillText: (text: string) => texts.push(text) };
     const canvas = () => ({ getContext: () => pen }) as unknown as HTMLCanvasElement;
-    const viewer = createViewer(wall(), fakeRenderer().renderer, canvas, () => undefined);
+    const viewer = createViewer(wall(), fakeRenderer().renderer, canvas, () => undefined, () => undefined);
     viewer.render(0, storm);
     expect(texts).toEqual(expect.arrayContaining(["CRISE  TEMPETE DE SABLE", "1 RAPPELER LES ROBOTS", "MACHINES"]));
     viewer.render(0.5, storm);

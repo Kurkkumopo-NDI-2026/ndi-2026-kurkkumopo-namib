@@ -27,14 +27,14 @@ function lastPaint(texts: string[]): string[] {
 describe("createMinitel", () => {
   it("shows the opening page until the first frame", () => {
     const { canvas, texts } = fakeCanvas();
-    const minitel = createMinitel(canvas);
+    const minitel = createMinitel(canvas, () => undefined);
     expect(minitel.texture.image).toBe(canvas);
     expect(lastPaint(texts)).toEqual(SCREEN_PAGES.Screen_Minitel.lines);
   });
 
   it("types the conversation out and repaints only when the text changes", () => {
     const { canvas, texts } = fakeCanvas();
-    const minitel = createMinitel(canvas);
+    const minitel = createMinitel(canvas, () => undefined);
     const version = minitel.texture.version;
     minitel.update(10);
     expect(lastPaint(texts).at(-1)).toBe("> _");
@@ -47,21 +47,39 @@ describe("createMinitel", () => {
 
   it("takes the keys of a message and answers it", () => {
     const { canvas, texts } = fakeCanvas();
-    const minitel = createMinitel(canvas);
+    const minitel = createMinitel(canvas, () => undefined);
     const mission = { ...startMission(2019), minute: 305 };
     expect([..."meteo", "Enter"].every((key) => minitel.press(key, 10, mission))).toBe(true);
     minitel.update(20);
     expect(lastPaint(texts).join(" ")).toContain("MIRA> 05:05 AIR");
   });
 
+  it("tells each message sent, and nothing for an empty one", () => {
+    const sent: string[] = [];
+    const minitel = createMinitel(fakeCanvas().canvas, (text) => sent.push(text));
+    const mission = startMission(2019);
+    for (const key of ["Enter", " ", "Enter", ..."etat ", "Enter"]) {
+      minitel.press(key, 10, mission);
+    }
+    expect(sent).toEqual(["ETAT"]);
+  });
+
+  it("writes what MIRA says unprompted", () => {
+    const { canvas, texts } = fakeCanvas();
+    const minitel = createMinitel(canvas, () => undefined);
+    minitel.say(["JE SUIS MIRA."], 0);
+    minitel.update(20);
+    expect(lastPaint(texts)).toContain("MIRA> JE SUIS MIRA.");
+  });
+
   it("leaves the other keys alone", () => {
-    const minitel = createMinitel(fakeCanvas().canvas);
+    const minitel = createMinitel(fakeCanvas().canvas, () => undefined);
     expect(minitel.press("Tab", 10, startMission(2019))).toBe(false);
   });
 
   it("asks unprompted whether the explorer is still there", () => {
     const { canvas, texts } = fakeCanvas();
-    const minitel = createMinitel(canvas);
+    const minitel = createMinitel(canvas, () => undefined);
     minitel.update(45);
     minitel.update(50);
     expect(lastPaint(texts).join(" ")).toContain("TOUJOURS LA ?");

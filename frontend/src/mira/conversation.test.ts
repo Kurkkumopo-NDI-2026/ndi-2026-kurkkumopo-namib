@@ -7,6 +7,7 @@ import {
   pressKey,
   ROWS,
   screenLines,
+  speak,
   startConversation,
   tick,
   wrap,
@@ -148,5 +149,21 @@ describe("the vigilance check", () => {
   it("keeps the subject of the last advice", () => {
     const asked = tick(sendText(startConversation([]), "meteo", 10), 45);
     expect(sendText(asked, "oui", 50).topic).toBe("weather");
+  });
+});
+
+describe("speak", () => {
+  it("lets MIRA speak unprompted, after what she was saying", () => {
+    const state = speak(startConversation(["LIAISON QG ... OK"]), ["JE SUIS MIRA."], 0);
+    expect(screenLines(state, LATER)).toEqual(["LIAISON QG ... OK", "MIRA> JE SUIS MIRA.", "> _"]);
+    expect(state.lines[1].from).toBeGreaterThan(0);
+  });
+
+  it("holds the vigilance question until she is done speaking", () => {
+    const spoken = speak(startConversation([]), ["JE SUIS MIRA."], 40);
+    expect(tick(spoken, 45).check).toBeNull();
+    expect(tick(spoken, 86).check).not.toBeNull();
+    const answered = sendText(tick(startConversation([]), 45), "oui", 50);
+    expect(speak(answered, ["OK."], 60).nextCheck).toBe(230);
   });
 });

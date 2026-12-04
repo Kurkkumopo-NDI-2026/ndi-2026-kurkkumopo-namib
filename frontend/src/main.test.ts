@@ -1,6 +1,7 @@
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { MissionState } from "./game/state";
 import { MODEL_NAMES } from "./scene/assets";
+import { advance, miraLines, TUTORIAL_START } from "./view/tutorial";
 
 interface FakeEvent {
   movementX: number;
@@ -26,6 +27,8 @@ const viewer = {
   click: vi.fn(),
   leave: vi.fn(),
   type: vi.fn((_key: string) => false),
+  focusOn: vi.fn(),
+  say: vi.fn(),
 };
 const createViewer = vi.fn((..._args: unknown[]) => viewer);
 const loadAsync = vi.fn(async (url: string) => ({ scene: { url } }));
@@ -49,7 +52,7 @@ function fakePage() {
   const listeners = new Map<string, Listener>();
   const listen = (type: string, listener: Listener) => listeners.set(type, listener);
   const canvas = { addEventListener: listen, requestPointerLock: vi.fn() };
-  const readouts = new Map<string, { textContent: string }>();
+  const readouts = new Map<string, { textContent: string; replaceChildren: (...items: unknown[]) => void }>();
   const setProperty = vi.fn();
   const toggle = vi.fn();
   const frames: ((milliseconds: number) => void)[] = [];
@@ -62,7 +65,7 @@ function fakePage() {
       if (selector === "#view") {
         return canvas;
       }
-      const readout = readouts.get(selector) ?? { textContent: "" };
+      const readout = readouts.get(selector) ?? { textContent: "", replaceChildren: vi.fn() };
       readouts.set(selector, readout);
       return readout;
     },
@@ -88,7 +91,9 @@ function fakePage() {
     listeners.get(type)?.(event(movementX, movementY, pointerType, "", ""));
   const press = (code: string, key = "", modifiers: Modifiers = {}) =>
     listeners.get("keydown")?.({ ...event(0, 0, "", code, key), ...modifiers });
-  return { page, canvas, readouts, toggle, setProperty, frames, fire, press, preventDefault };
+  /** Skips the tutorial the way a returning player does, so that the mission runs from the first frame. */
+  const skipTutorial = () => press("F2", "F2");
+  return { page, canvas, readouts, toggle, setProperty, frames, fire, press, preventDefault, skipTutorial };
 }
 
 beforeEach(() => {
@@ -126,8 +131,9 @@ it("carries out the orders given from the cockpit on the mission", async () => {
 });
 
 it("counts the real seconds since the last order on each frame", async () => {
-  const { frames } = fakePage();
+  const { frames, skipTutorial } = fakePage();
   await import("./main");
+  skipTutorial();
   const shown = () => viewer.render.mock.lastCall?.[1] as MissionState;
 
   frames[0](40000);
@@ -139,8 +145,9 @@ it("counts the real seconds since the last order on each frame", async () => {
 });
 
 it("takes a click or a key as a sign of activity, even without an order", async () => {
-  const { frames, fire, press } = fakePage();
+  const { frames, fire, press, skipTutorial } = fakePage();
   await import("./main");
+  skipTutorial();
   const shown = () => viewer.render.mock.lastCall?.[1] as MissionState;
 
   frames[0](40000);
@@ -322,8 +329,9 @@ it("turns the head only while the pointer is taken, or by touch", async () => {
 });
 
 it("draws every frame and keeps the visor readouts up to date", async () => {
-  const { frames, readouts } = fakePage();
+  const { frames, readouts, skipTutorial } = fakePage();
   await import("./main");
+  skipTutorial();
 
   expect(frames).toHaveLength(1);
   frames[0](60000);
@@ -335,8 +343,9 @@ it("draws every frame and keeps the visor readouts up to date", async () => {
 });
 
 it("runs the mission clock: a day of watch in four and a half minutes, then the next dawn", async () => {
-  const { frames, readouts } = fakePage();
+  const { frames, readouts, skipTutorial } = fakePage();
   await import("./main");
+  skipTutorial();
 
   frames[0](135000);
   expect(readouts.get('[data-hud="clock"]')?.textContent).toBe("12:30");
@@ -348,8 +357,9 @@ it("runs the mission clock: a day of watch in four and a half minutes, then the 
 });
 
 it("shows the end screen with the outcome and the score once the mission is over", async () => {
-  const { frames, readouts } = fakePage();
+  const { frames, readouts, skipTutorial } = fakePage();
   await import("./main");
+  skipTutorial();
 
   frames[0](1000);
   expect(readouts.get("#ending")).toMatchObject({ hidden: true });
@@ -363,8 +373,9 @@ it("shows the end screen with the outcome and the score once the mission is over
 });
 
 it("stops the clock on the kit check of the first morning, and lets its countdown run out in real time", async () => {
-  const { frames } = fakePage();
+  const { frames, skipTutorial } = fakePage();
   await import("./main");
+  skipTutorial();
   const shown = () => viewer.render.mock.lastCall?.[1] as MissionState;
 
   frames[0](1000);
@@ -379,4 +390,93 @@ it("stops the clock on the kit check of the first morning, and lets its countdow
   expect(shown().crises).toEqual([]);
   expect(shown().kit).toMatchObject({ day: 1, fixed: false });
   expect(shown().minute).toBeGreaterThan(stopped);
+});
+
+describe("the tutorial", () => {
+  const shown = () => viewer.render.mock.lastCall?.[1] as MissionState;
+  const viewing = (focused: string | null) => viewer.render.mockReturnValueOnce({ ...seatedFrame, focused });
+
+  it("opens on the Minitel, where MIRA starts talking", async () => {
+    fakePage();
+    await import("./main");
+
+    expect(viewer.focusOn).toHaveBeenCalledWith("Screen_Minitel");
+    expect(viewer.say).toHaveBeenCalledExactlyOnceWith(miraLines(TUTORIAL_START));
+  });
+
+  it("holds the mission clock, the countdowns and the idle time while it runs", async () => {
+    const { frames } = fakePage();
+    await import("./main");
+
+    frames[0](60000);
+    expect(shown()).toMatchObject({ day: 1, minute: 300, vigilance: { idleSeconds: 0 } });
+  });
+
+  it("is done by doing each step for real, then lets the mission run", async () => {
+    const { frames } = fakePage();
+    await import("./main");
+    const dispatch = createViewer.mock.calls[0][3] as (command: unknown) => void;
+    const hear = createViewer.mock.calls[0][4] as (text: string) => void;
+
+    for (const [index, focused] of ["Screen_Minitel", null, "Screen_Checklist", null].entries()) {
+      viewing(focused);
+      frames[index](index * 1000);
+    }
+    expect(viewer.say).toHaveBeenLastCalledWith(miraLines({ step: 3, skipped: false }));
+    dispatch({ type: "standby", device: "lab", standby: true });
+    dispatch({ type: "deploy", machine: "mule", deployed: true });
+    viewing("Screen_Alerts");
+    frames[4](4000);
+    hear("ETAT");
+    hear("POURQUOI");
+    expect(viewer.say).toHaveBeenLastCalledWith(miraLines({ step: 8, skipped: false }));
+    expect(shown()).toMatchObject({ minute: 300, devices: { lab: { standby: true } } });
+
+    frames[5](14000);
+    expect(shown().minute).toBeGreaterThan(300);
+    expect(shown().vigilance.idleSeconds).toBe(10);
+  });
+
+  it("shows its steps on the visor, the current one with what to do, until it is over", async () => {
+    const { frames, readouts, press } = fakePage();
+    await import("./main");
+    const panel = readouts.get("#tutorial");
+    const items = vi.mocked(readouts.get('[data-tutorial="steps"]')!.replaceChildren).mock.calls[0] as {
+      textContent: string;
+      className: string;
+    }[];
+
+    expect(readouts.get('[data-tutorial="skip"]')?.textContent).toBe("F2 : passer le tutoriel");
+    viewing("Screen_Minitel");
+    frames[0](0);
+    viewing(null);
+    frames[1](1000);
+    expect(panel).toMatchObject({ hidden: false });
+    expect(items).toHaveLength(8);
+    expect(items.slice(0, 3)).toMatchObject([
+      { textContent: "Quitter le Minitel", className: "done" },
+      { textContent: "Ouvrir une TV", className: "current" },
+      { className: "todo" },
+    ]);
+    expect(readouts.get('[data-tutorial="action"]')?.textContent).toContain("Check-list");
+
+    press("F2", "F2");
+    frames[2](2000);
+    expect(panel).toMatchObject({ hidden: true });
+    expect(readouts.get('[data-tutorial="action"]')?.textContent).toBe("");
+  });
+
+  it("is skipped with its key at any time, once", async () => {
+    const { frames, press, preventDefault } = fakePage();
+    await import("./main");
+
+    press("F2", "F2");
+    expect(preventDefault).toHaveBeenCalledOnce();
+    expect(viewer.say).toHaveBeenLastCalledWith(miraLines(advance(TUTORIAL_START, { kind: "skip" })));
+    press("F2", "F2");
+    expect(viewer.say).toHaveBeenCalledTimes(2);
+    expect(viewer.type).not.toHaveBeenCalled();
+    frames[0](10000);
+    expect(shown().minute).toBeGreaterThan(300);
+  });
 });

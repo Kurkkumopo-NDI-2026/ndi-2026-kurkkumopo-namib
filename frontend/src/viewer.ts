@@ -87,6 +87,10 @@ export interface Viewer {
   click(x: number, y: number): void;
   /** Goes back to the seat. */
   leave(): void;
+  /** Fills the view with a monitor at once, without the glitch of a move. */
+  focusOn(screen: ScreenName): void;
+  /** MIRA writes sentences on the Minitel, uppercase without accents, once done with what she was saying. */
+  say(sentences: readonly string[]): void;
   /**
    * A key typed on the keyboard, by its `KeyboardEvent.key`. False when the monitor in view has no use for it.
    * The Minitel takes text; the Alerts screen takes 1 to 3 to pick an option of the oldest open crisis.
@@ -96,19 +100,20 @@ export interface Viewer {
 
 /**
  * The seated view of the command post, with the drone feed live on one TV of the monitor wall.
- * The orders given from the cockpit go to `dispatch`.
+ * The orders given from the cockpit go to `dispatch`, the messages sent to MIRA to `onMessage`.
  */
 export function createViewer(
   models: Models,
   renderer: Renderer,
   makeCanvas: () => HTMLCanvasElement,
   dispatch: (command: Command) => void,
+  onMessage: (text: string) => void,
 ): Viewer {
   const outdoor = buildOutdoor(models);
   const feed = new WebGLRenderTarget(FEED_WIDTH, FEED_HEIGHT);
   const drone = new PerspectiveCamera(50, FEED_WIDTH / FEED_HEIGHT, 1, 400);
 
-  const minitel = createMinitel(makeCanvas());
+  const minitel = createMinitel(makeCanvas(), onMessage);
   const monitors = LIVE_SCREENS.map((name) => createLiveMonitor(name, makeCanvas()));
   const tools: [ToolScreen, ShaderMaterial][] = [
     ["Screen_Minitel", createCrtMaterial(minitel.texture, TOOL_SCREEN)],
@@ -211,6 +216,12 @@ export function createViewer(
     },
     leave() {
       focus = moveFocus(focus, null, now);
+    },
+    focusOn(screen) {
+      focus = { from: screen, to: screen, since: -Infinity };
+    },
+    say(sentences) {
+      minitel.say(sentences, now);
     },
     type(key) {
       if (!isSettled(focus, now)) {
