@@ -54,8 +54,8 @@ describe("createLiveMonitor", () => {
     monitor.update(at(29.4));
     const version = monitor.texture.version;
     monitor.update(at(29));
-    expect(texts.filter((text) => text === "DECISION DANS 30 S")).toHaveLength(1);
-    expect(texts).toContain("DECISION DANS 29 S");
+    expect(texts.filter((text) => text === "DECISION DANS 30 S, CONSEIL MIRA : 1")).toHaveLength(1);
+    expect(texts).toContain("DECISION DANS 29 S, CONSEIL MIRA : 1");
     expect(monitor.texture.version).toBe(version + 1);
   });
 });

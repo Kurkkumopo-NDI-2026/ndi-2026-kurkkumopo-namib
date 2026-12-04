@@ -220,10 +220,10 @@ describe("alertsPage", () => {
     });
     // Each label keeps two lines and its projected cost by tonight one: the cost in words takes what is left.
     expect(read(page)).toEqual([
-      "d:DECISION DANS 13 S",
+      "d:DECISION DANS 13 S, CONSEIL MIRA : 1",
       "1 TOUT METTRE A L'ABRI : RAPPELER LES",
       "  ROBOTS, REPLIER LES PANNEAUX, FREINER LES.",
-      "  > -0.1 KWH, COUPE 17:20",
+      "  > CONSEIL MIRA : -0.1 KWH, COUPE 17:20",
       "2 PROTEGER LE CAMP : REPLIER LES PANNEAUX,",
       "  FREINER LES EOLIENNES",
       "  > -0.1 KWH, COUPE 17:20",
@@ -233,16 +233,32 @@ describe("alertsPage", () => {
     ]);
   });
 
+  it("marks the option MIRA advises, the one with the best outcome by tonight", () => {
+    const out = withMachine(
+      withMachine({ ...fresh, day: 3, minute: 9 * 60, plannedDay: 3 }, "mule", { deployed: true }),
+      "scout",
+      {
+        deployed: true,
+      },
+    );
+    const lines = read(alertsPage(openCrisis(out, "snake")));
+    expect(lines[0]).toBe("d:DECISION DANS 20 S, CONSEIL MIRA : 2");
+    expect(lines.filter((line) => line.includes("CONSEIL MIRA :"))).toHaveLength(2);
+    expect(lines.find((line) => line.startsWith("  > CONSEIL MIRA"))).toBe(
+      lines[lines.indexOf("2 FAIRE SUIVRE LE SERPENT PAR UN DRONE") + 1],
+    );
+  });
+
   it("gives two options more room, and tells of a second crisis waiting", () => {
     const opened = openCrisis(openCrisis(fresh, "sandstorm"), "sandstorm");
     const [first, second] = opened.crises;
     const page = alertsPage({ ...opened, crises: [{ ...first, options: first.options.slice(1) }, second] });
     expect(page.keys).toBe("TOUCHE 1 OU 2 POUR CHOISIR  > CE SOIR");
     expect(read(page)).toEqual([
-      "d:DECISION DANS 30 S",
+      "d:DECISION DANS 30 S, CONSEIL MIRA : 1",
       "1 PROTEGER LE CAMP : REPLIER LES PANNEAUX,",
       "  FREINER LES EOLIENNES",
-      "  > -1.2 KWH, COUPE 17:20",
+      "  > CONSEIL MIRA : -1.2 KWH, COUPE 17:20",
       "  = LES ROBOTS CONTINUENT DEHORS ET.",
       "2 CONTINUER ET PRENDRE LE RISQUE",
       "  > -1.2 KWH, COUPE 17:20",

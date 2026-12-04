@@ -21,6 +21,7 @@ import { explorationLabel, recentDiscovery } from "../game/territory";
 import { HEAT_STROKE, isCooled } from "../game/survival";
 import { TAKEOVER_NOTICE, VIGILANCE_LABELS, vigilanceLevel, vigilanceScore } from "../game/vigilance";
 import { optionCosts } from "../mira/projectionText";
+import { recommendedOption } from "../mira/suggestions";
 import { AMBER, BLUE, GREEN } from "../scene/palette";
 import type { LiveScreen, ScreenLine, ScreenPage, Tone } from "../scene/screens";
 import { formatClock } from "./hud";
@@ -188,8 +189,9 @@ export function metricsPage(state: MissionState): ScreenPage {
   ]);
 }
 
-/** The projected cost of each option of the first crisis, remembered while the clock stands still. */
+/** The projected cost of each option of the first crisis, and the one MIRA advises, remembered while it is open. */
 const firstCrisisCosts = remembered((state) => optionCosts(state, state.crises[0]));
+const firstCrisisAdvice = remembered((state) => recommendedOption(state, state.crises[0]));
 
 /**
  * An option of a crisis by its number, in the lines it may take: its label on up to two lines, its projected cost by
@@ -207,19 +209,21 @@ function optionLines(option: CrisisOption, number: string, room: number, project
 }
 
 /**
- * An open crisis fills the Alerts page: its countdown, then its options by number with their cost, projected by
- * tonight after a ">" as the keys line tells.
+ * An open crisis fills the Alerts page: its countdown and the option MIRA advises, then its options by number with
+ * their cost, projected by tonight after a ">" as the keys line tells, the advised one marked.
  */
 function crisisPage(state: MissionState, crisis: Crisis): ScreenPage {
   const numbers = crisis.options.map((_, index) => String(index + 1));
   const waiting = flag(state.crises.length > 1, "Une autre crise attend", "danger");
   const room = Math.floor((PAGE_LINES - 1 - waiting.length) / crisis.options.length);
-  const costs = firstCrisisCosts(state);
+  const advised = firstCrisisAdvice(state);
+  const costs = firstCrisisCosts(state).map((cost, index) => (index === advised ? `CONSEIL MIRA : ${cost}` : cost));
+  const countdown = `Décision dans ${Math.ceil(crisis.secondsLeft)} s, conseil MIRA : ${numbers[advised]}`;
   return page(
     `Crise  ${crisis.title}`,
     AMBER,
     [
-      { text: `Décision dans ${Math.ceil(crisis.secondsLeft)} s`, tone: "danger" },
+      { text: countdown, tone: "danger" },
       ...crisis.options.flatMap((option, index) => optionLines(option, numbers[index], room, costs[index])),
       ...waiting,
     ],
