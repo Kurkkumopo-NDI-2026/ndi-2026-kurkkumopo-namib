@@ -76,9 +76,9 @@ function muleRefusal(state: MissionState): string | null {
     return "MULE EN PANNE";
   }
   if (state.snake) {
-    return "SERPENT : ROBOTS GARDES AU CAMP";
+    return "SERPENT : ROBOTS AU CAMP";
   }
-  return busyToday(state) ? "MULE RESERVEE A L'OBJECTIF DU JOUR" : null;
+  return busyToday(state) ? "MULE RESERVEE A L'OBJECTIF" : null;
 }
 
 /** Why the trip to a site cannot be done, or null. */

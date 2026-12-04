@@ -61,8 +61,8 @@ describe("planExpedition", () => {
     expect(refusal(startMission(7))).toBe("SITE NON DECOUVERT");
     expect(refusal(launchExpedition(known, "seep"))).toBe("MULE DEJA EN EXPEDITION");
     expect(refusal(withMule(known, { status: "down" }))).toBe("MULE EN PANNE");
-    expect(refusal({ ...known, snake: { day: 1, until: 600, recalled: [] } })).toBe("SERPENT : ROBOTS GARDES AU CAMP");
-    expect(refusal({ ...known, day: 2 })).toBe("MULE RESERVEE A L'OBJECTIF DU JOUR");
+    expect(refusal({ ...known, snake: { day: 1, until: 600, recalled: [] } })).toBe("SERPENT : ROBOTS AU CAMP");
+    expect(refusal({ ...known, day: 2 })).toBe("MULE RESERVEE A L'OBJECTIF");
     expect(refusal(known, "summit")).toBe("AUCUN PASSAGE POUR LA MULE");
     const need = Math.ceil(planExpedition(known, "acacia").battery + BATTERY_RESERVE);
     expect(refusal(withMule(known, { battery: 30 }), "acacia")).toBe(`BATTERIE INSUFFISANTE : ${need} % REQUIS`);

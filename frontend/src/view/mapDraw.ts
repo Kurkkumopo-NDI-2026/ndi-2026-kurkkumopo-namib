@@ -107,6 +107,13 @@ export function toMapAt(scale: MapScale, x: number, z: number): Dot {
   ];
 }
 
+/** True when a point of the ground lies inside the frame at a scale, where it is drawn true and not held at the edge. */
+export function inFrame(scale: MapScale, x: number, z: number): boolean {
+  const window = WINDOWS[scale];
+  const [px, py] = [(x - window.minX) * window.scale, (z - window.minZ) * window.scale];
+  return px >= 0 && px <= FRAME.width && py >= 0 && py <= FRAME.height;
+}
+
 /** The point of the ground under a pixel of the frame at a scale. */
 export function groundOf(scale: MapScale, px: number, py: number): Dot {
   const window = WINDOWS[scale];

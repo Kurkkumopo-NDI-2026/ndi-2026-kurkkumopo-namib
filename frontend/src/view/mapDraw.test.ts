@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { PLAY_AREA } from "../game/zones";
-import { FRAME, groundOf, toMapAt, WINDOWS } from "./mapDraw";
+import { FRAME, groundOf, inFrame, toMapAt, WINDOWS } from "./mapDraw";
 
 describe("the scales of the map", () => {
   it("holds the whole territory in the frame, centred", () => {
@@ -10,6 +10,13 @@ describe("the scales of the map", () => {
     expect(top).toBeGreaterThanOrEqual(FRAME.top);
     expect(bottom).toBeLessThanOrEqual(FRAME.top + FRAME.height);
     expect(WINDOWS.territory.scale).toBeLessThan(WINDOWS.camp.scale);
+  });
+
+  it("tells the points the frame holds from those held at its edge", () => {
+    expect(inFrame("camp", 0, 0)).toBe(true);
+    expect(inFrame("camp", 120, 0)).toBe(false);
+    expect(inFrame("camp", 0, -90)).toBe(false);
+    expect(inFrame("territory", 120, 0)).toBe(true);
   });
 
   it("finds the ground under a pixel, the inverse of where a point falls", () => {

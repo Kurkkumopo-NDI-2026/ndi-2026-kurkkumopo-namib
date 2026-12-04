@@ -46,6 +46,7 @@ describe("siteShapes", () => {
     expect(shapes).toContainEqual({ kind: "circle", x, y, r: 13, tone: "ink", fill: false, dashed: false });
     expect(pickedSite(withFound(start, ["seep", "arch"]), { ...territory, selected: 3 })).toBe(SITES.arch);
     expect(pickedSite(start, territory)).toBeNull();
+    expect(texts(siteShapes(withFound(start, ["belvedere", "arch"]), { scale: "camp", selected: 0 }))).toEqual(["BELVEDERE DU CANYON"]);
   });
 });
 

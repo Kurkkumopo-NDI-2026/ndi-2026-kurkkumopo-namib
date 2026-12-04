@@ -4,7 +4,7 @@ import type { Point } from "../game/relief";
 import { type Site, SITE_IDS, SITES } from "../game/sites";
 import type { MissionState } from "../game/state";
 import { foundSites, territoryShare } from "../game/territory";
-import { circle, type Dot, type MapScale, rect, type Shape, text, toMapAt, WINDOWS } from "./mapDraw";
+import { circle, type Dot, inFrame, type MapScale, rect, type Shape, text, toMapAt, WINDOWS } from "./mapDraw";
 import type { MapView } from "./mapShapes";
 import { clip, shout } from "./pages";
 
@@ -56,10 +56,14 @@ export function pickedSite(state: MissionState, view: MapView): Site | null {
   return sites.length === 0 ? null : sites[view.selected % sites.length];
 }
 
-/** The sites discovered, each a circle with its name; the one picked brighter. Undiscovered ones are not drawn. */
+/**
+ * The sites discovered, each a circle with its name; the one picked brighter. Undiscovered ones are not drawn, nor
+ * those out of the frame of the camp.
+ */
 export function siteShapes(state: MissionState, view: MapView): Shape[] {
   const picked = pickedSite(state, view);
-  return foundSites(state).flatMap((site) => {
+  const shown = foundSites(state).filter((site) => inFrame(view.scale, site.x, site.z));
+  return shown.flatMap((site) => {
     const [x, y] = toMapAt(view.scale, site.x, site.z);
     const r = Math.max(5, Math.round(site.radius * WINDOWS[view.scale].scale));
     const tone = site === picked ? "ink" : "warning";
