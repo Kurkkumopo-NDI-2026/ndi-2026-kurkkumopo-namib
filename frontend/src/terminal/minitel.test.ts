@@ -8,7 +8,8 @@ import { minitelPage } from "./minitel";
 import { drawWall, WALL } from "./wall";
 
 const opening = SCREEN_PAGES.Screen_Minitel;
-const conversation = startConversation(opening.lines);
+const said = ["LIAISON QG ... OK", "MIRA> BONJOUR."];
+const conversation = startConversation(said);
 const later = 60;
 
 describe("minitelPage", () => {
@@ -20,7 +21,7 @@ describe("minitelPage", () => {
   it("shows the last lines that fit, the prompt at the bottom", () => {
     const lines = minitelPage(conversation, later, 3).lines;
     expect(lines).toHaveLength(3);
-    expect(lines.at(-2)).toBe(opening.lines.at(-1));
+    expect(lines.at(-2)).toBe(said.at(-1));
     expect(lines.at(-1)).toMatch(/^> _?$/);
   });
 

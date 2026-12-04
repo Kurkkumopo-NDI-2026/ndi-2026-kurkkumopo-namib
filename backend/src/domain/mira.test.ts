@@ -100,6 +100,12 @@ describe("miraReply", () => {
     expect(miraReply({ text: "  Il reste\n9 litres.  ", toolCall: null })).toEqual({ kind: "answer", text: "Il reste 9 litres." });
   });
 
+  it("drops a last sentence the model left unfinished, when a whole one comes before it", () => {
+    const cut = miraReply({ text: "Soir : 0,6 kWh. Délestage à 17h40 ! Veux-tu qu'on mette un", toolCall: null });
+    expect(cut).toEqual({ kind: "answer", text: "Soir : 0,6 kWh. Délestage à 17h40 !" });
+    expect(miraReply({ text: "Tu vas bien ? Oui et", toolCall: null })).toEqual({ kind: "answer", text: "Tu vas bien ?" });
+  });
+
   it("cuts an answer too long", () => {
     const reply = miraReply({ text: "a".repeat(ANSWER_CHARS + 10), toolCall: null });
     expect(reply).toEqual({ kind: "answer", text: "a".repeat(ANSWER_CHARS) });

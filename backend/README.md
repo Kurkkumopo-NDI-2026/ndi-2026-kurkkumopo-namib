@@ -45,7 +45,7 @@ Voir [`.env.example`](.env.example). Aucune valeur secrète dans le dépôt.
 | `INFERENCE_URL` | vide | Base de l'API compatible OpenAI, `/v1` compris. Vide : MIRA reste scriptée. |
 | `INFERENCE_MODEL` | vide | Identifiant du modèle chez le fournisseur. |
 | `INFERENCE_API_KEY` | vide | Envoyée en `Authorization: Bearer`, jamais au client. Vide : pas d'en-tête. |
-| `INFERENCE_MAX_TOKENS` | `120` | `max_tokens` de chaque réponse. |
+| `INFERENCE_MAX_TOKENS` | `200` | `max_tokens` de chaque réponse. |
 | `INFERENCE_TIMEOUT_SECONDS` | `15` | Délai total d'un appel au modèle. |
 | `MIRA_QUESTIONS_PER_SESSION` | `30` | Questions par session et par heure. |
 | `MIRA_QUESTIONS_PER_ADDRESS` | `120` | Questions par adresse IP et par heure, toutes sessions confondues. |

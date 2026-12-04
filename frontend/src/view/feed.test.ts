@@ -177,7 +177,7 @@ describe("feedNotes", () => {
   it("tells how far the next view of the canyon is, until it is in the frame and the photo can be taken", () => {
     const view = nextView(flying)!;
     const distance = Math.round(Math.hypot(view.x - flying.survey.x, view.z - flying.survey.z));
-    expect(feedNotes(flying, "drone1")).toEqual([`PROCHAINE PHOTO : BELVEDERE · ${distance} M`]);
+    expect(feedNotes(flying, "drone1")).toEqual([`PROCHAINE PHOTO : BELVEDERE · ${distance} M`, "VOLE JUSQU'A LA BALISE ORANGE"]);
     expect(feedNotes(overView(1, [0]), "drone1")).toEqual(["SOURCE DANS LE CADRE · P : PHOTO"]);
   });
 

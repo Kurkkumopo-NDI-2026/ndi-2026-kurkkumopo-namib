@@ -194,7 +194,7 @@ const STEPS: readonly Step[] = [
     ],
     reminder: "PILOTE A L'ECRAN DRONE.",
     done: (mission) => [
-      "SUIS LE REPERE PHOTO JUSQU'AU CANYON.",
+      "VOLE JUSQU'A LA BALISE ORANGE.",
       `LA, TAPE P POUR LA PHOTO : ${mission.survey.shots.length} SUR ${CANYON_VIEWS.length}.`,
       `SI TU LACHES LE DRONE ${AUTOPILOT_DELAY.alert} S, JE PILOTE.`,
       `A ${DRONE_RETURN_BATTERY} % DE BATTERIE, IL RENTRE SEUL.`,
@@ -278,7 +278,7 @@ export function openingLines(mission: MissionState): readonly string[] {
 /** How to answer what MIRA suggests from now on, unasked. */
 const ANSWER_HER = "QUAND JE PROPOSE UN ORDRE : O POUR OUI, N POUR NON.";
 /** Where the objective of the day and its step to do now stay in sight. */
-const WHERE_TO_LOOK = "L'OBJECTIF ET SON ETAPE SONT EN HAUT A GAUCHE.";
+const WHERE_TO_LOOK = "OBJECTIF ET ETAPES : ECRAN CHECK-LIST.";
 
 /** The objective of the day, in one line, or nothing on a day without one. */
 function objectiveLine(mission: MissionState): string[] {

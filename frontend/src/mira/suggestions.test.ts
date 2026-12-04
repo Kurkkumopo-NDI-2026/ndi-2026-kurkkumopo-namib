@@ -4,7 +4,7 @@ import { applyCommand } from "../game/commands";
 import { openCrisis } from "../game/decisions";
 import type { Outlook } from "../game/projection";
 import { type DeviceId, type MachineId, type Machine, type MissionState, startMission } from "../game/state";
-import { countdownText, crisisReason, recommendedOption, type Suggestion, suggest } from "./suggestions";
+import { crisisReason, recommendedOption, type Suggestion, suggest } from "./suggestions";
 
 const START = startMission(2019);
 
@@ -105,15 +105,6 @@ describe("an open crisis", () => {
     const day = withMachine(withMachine(at(3, 9 * 60), "mule", { deployed: true }), "scout", { deployed: true });
     const snake = openCrisis(day, "snake");
     expect(recommendedOption(snake, snake.crises[0])).toBe(1);
-  });
-
-  it("tells the countdown: what comes without an answer for an alert explorer, MIRA herself otherwise", () => {
-    expect(countdownText(storm, 1)).toBe("Sans réponse dans 30 s : « Continuer et prendre le risque »");
-    expect(countdownText({ ...storm, vigilance: { ...storm.vigilance, idleSeconds: 400 } }, 1)).toBe(
-      "MIRA agira dans 30 s",
-    );
-    expect(countdownText(storm, 2)).toBe("");
-    expect(countdownText(storm, null)).toBe("");
   });
 });
 
@@ -306,7 +297,7 @@ describe("the objective of the day", () => {
     const flying = { ...QUIET, survey: { ...QUIET.survey, shots: [0] } };
     expect(find(flying, "step-survey-hand")).toMatchObject({
       text: "Le drone 1 photographie le canyon : 1 photo(s) sur 3. Prochaine vue : source.",
-      hint: "Vue drone : suis le repère PHOTO, Z avance, la souris tourne, P prend la photo. Lâche le manche, je reprends.",
+      hint: "Vue drone : vole à la balise orange, Z avance, la souris tourne, P prend la photo. Lâche le manche, je reprends.",
     });
     const mira = {
       ...flying,

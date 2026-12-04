@@ -140,7 +140,7 @@ describe("an answer to a crisis typed on the Minitel", () => {
   });
 
   it("is acknowledged by MIRA, and never handed over as a free question", () => {
-    expect(reply("3", { mission: storm, topic: null }).lines).toEqual(["ENTENDU : 3, CONTINUER ET PRENDRE LE RISQUE."]);
+    expect(reply("3", { mission: storm, topic: null }).lines).toEqual(["ENTENDU."]);
     expect(isFreeQuestion("3")).toBe(false);
     expect(reply("4", { mission: storm, topic: null }).lines).toEqual(["AUCUNE CRISE N'ATTEND CE CHIFFRE."]);
   });

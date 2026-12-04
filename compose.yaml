@@ -22,8 +22,9 @@ services:
       GROQ_API_KEY: ${GROQ_API_KEY:-}
       MISTRAL_API_KEY: ${MISTRAL_API_KEY:-}
       OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
-      # Ordered for a chat on free tiers: fast, high-quota models first.
-      TOOL_MODEL_FALLBACKS: ${AI_GATEWAY_TOOL_MODELS:-gemini:gemini-3.5-flash-lite,groq:openai/gpt-oss-120b,gemini:gemini-3.1-flash-lite,groq:openai/gpt-oss-20b,gemini:gemini-3.5-flash,mistral:ministral-8b-latest,openrouter:openrouter/free,mistral:ministral-3b-latest}
+      # The models that follow the rules of the game first; the small ones only
+      # answer when the others are rate-limited, as they drift from the prompt.
+      TOOL_MODEL_FALLBACKS: ${AI_GATEWAY_TOOL_MODELS:-gemini:gemini-3.5-flash,groq:openai/gpt-oss-120b,gemini:gemini-3.5-flash-lite,groq:openai/gpt-oss-20b,gemini:gemini-3.1-flash-lite,mistral:ministral-8b-latest,openrouter:openrouter/free,mistral:ministral-3b-latest}
       # Free-tier Groq refuses a request over 8000 tokens: skipped rather than
       # spent on a refusal.
       MODEL_TOKEN_LIMITS: ${AI_GATEWAY_MODEL_TOKEN_LIMITS-groq:openai/gpt-oss-120b=8000,groq:openai/gpt-oss-20b=8000}

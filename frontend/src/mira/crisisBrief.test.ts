@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { decide, openCrisis, runCountdown } from "../game/decisions";
 import { type MissionState, startMission } from "../game/state";
 import { noteReaction } from "../game/vigilance";
-import { briefLines, outcomeLines } from "./crisisBrief";
+import { briefLines, outcomeLines, ROW_CHARS } from "./crisisBrief";
 
 const MORNING: MissionState = { ...startMission(2019), minute: 6 * 60 };
 const phoneLow: MissionState = openCrisis(
@@ -12,33 +12,31 @@ const phoneLow: MissionState = openCrisis(
 const COSTS = ["-0.5 KWH", "+0.0 KWH"];
 
 describe("briefLines", () => {
-  it("states the problem and why it matters, each option with its cost, the advice and where to answer", () => {
-    expect(briefLines(phoneLow, phoneLow.crises[0], COSTS, 0)).toEqual([
-      "ALERTE : TELEPHONE SAT : BATTERIE A 21 %.",
-      "SANS LUI, PLUS DE LIEN AVEC LE QG EN SORTIE.",
-      "1 : REPARER AVANT LE DEPART. CE SOIR : -0.5 KWH.",
-      "2 : PARTIR TEL QUEL. CE SOIR : +0.0 KWH.",
-      "JE CONSEILLE 1.",
-      "SANS REPONSE DANS 30 S, CE SERA 2 : PARTIR TEL QUEL.",
-      "TAPE LE CHIFFRE ICI, OU SUR L'ECRAN ALERTES.",
+  it("writes the crisis, one row per option with its energy, then what to type, the advice and the time left", () => {
+    expect(briefLines(phoneLow.crises[0], COSTS, 0)).toEqual([
+      "!! TELEPHONE SAT : BATTERIE A 21 %",
+      "1 : REPARER AVANT LE DEPART (-0.5 KWH)",
+      "2 : PARTIR TEL QUEL (+0.0 KWH)",
+      "TAPE 1 OU 2 - CONSEIL 1 - 30 S",
     ]);
   });
 
-  it("says that she chooses herself when Stéphane is no longer alert", () => {
-    const tired = noteReaction(phoneLow, 30, 30);
-    expect(briefLines(tired, tired.crises[0], COSTS, 0)).toContain("SANS REPONSE DANS 30 S, JE CHOISIS A TA PLACE.");
+  it("keeps each line on one row of the tube: the head of a long option, without its cost when it does not fit", () => {
+    const storm = openCrisis(MORNING, "sandstorm");
+    const lines = briefLines(storm.crises[0], ["-1.2 KWH, COUPE 17:50", "-0.8 KWH", "+0.0 KWH, RISQUE MULE"], 2);
+    expect(lines).toEqual([
+      "!! TEMPETE DE SABLE SUR LE CAMP",
+      "1 : TOUT METTRE A L'ABRI (-1.2 KWH)",
+      "2 : PROTEGER LE CAMP (-0.8 KWH)",
+      "3 : CONTINUER ET PRENDRE LE RISQUE",
+      "TAPE 1, 2 OU 3 - CONSEIL 3 - 30 S",
+    ]);
+    expect(lines.every((line) => line.length <= ROW_CHARS)).toBe(true);
   });
 
-  it("tells why each kind of crisis matters", () => {
-    const stakes = (state: MissionState) => briefLines(state, state.crises[0], COSTS.concat("0"), 0)[1];
-    expect(stakes(openCrisis(MORNING, "sandstorm"))).toBe(
-      "LE SABLE CASSE CE QUI RESTE DEHORS : ROBOTS, PANNEAUX, EOLIENNES.",
-    );
-    expect(stakes(openCrisis(MORNING, "snake"))).toBe("UN ROBOT DEHORS PEUT ETRE MORDU ET ENDOMMAGE.");
-    expect(stakes(openCrisis(MORNING, "kit"))).toBe("LE PAQUETAGE DE LA SORTIE EST INCOMPLET.");
-    const items = ["water", "radio", "beacon", "connectors"] as const;
-    const kits = items.map((faulty) => openCrisis({ ...MORNING, kit: { ...MORNING.kit, faulty, level: 30 } }, "kit"));
-    expect(new Set(kits.map(stakes)).size).toBe(items.length);
+  it("cuts a title too long for a row after its last whole word", () => {
+    const crisis = { ...phoneLow.crises[0], title: "Un titre bien trop long pour une seule ligne du tube" };
+    expect(briefLines(crisis, COSTS, 1)[0]).toBe("!! UN TITRE BIEN TROP LONG POUR UNE.");
   });
 });
 

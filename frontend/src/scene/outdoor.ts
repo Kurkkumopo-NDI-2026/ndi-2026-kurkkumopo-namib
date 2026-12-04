@@ -17,6 +17,7 @@ import { airborne, type Attitude, followSurvey, type Hover, hoverAt, LEVEL, STIL
 import { DOCKS, FLYERS, type Motion, type Pose, stepMotion } from "./routes";
 import { SAND_TILE_METRES, sandTexture } from "./sand";
 import { buildLandmarks } from "./landmarks";
+import { buildPhotoMarks } from "./photoMarks";
 import { buildRidges, strewn, sunkIn, tintTerrain } from "./scenery";
 import { heightAt } from "./terrain";
 
@@ -286,7 +287,8 @@ export function buildOutdoor(models: Models): Outdoor {
   const sky = new HemisphereLight(0xfff1dc, 0x9a6a3c, 1.3);
   scene.background = new Color(SKY);
   scene.fog = fog;
-  scene.add(sky, sun, buildTerrain(), buildRidges(), buildLandmarks());
+  const photoMarks = buildPhotoMarks();
+  scene.add(sky, sun, buildTerrain(), buildRidges(), buildLandmarks(), photoMarks.group);
 
   for (const placement of CAMP_LAYOUT) {
     const model = stand(models, placement, groundPosition(placement)[1]);
@@ -344,6 +346,7 @@ export function buildOutdoor(models: Models): Outdoor {
         part.rotation[axis] = seconds * speed;
       }
       showCamp(camp, view, mission, step);
+      photoMarks.show(mission);
       const survey = surveyDrone(mission);
       for (const id of MACHINE_IDS) {
         const before = motions[id];

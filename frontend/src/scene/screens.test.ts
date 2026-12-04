@@ -65,8 +65,9 @@ describe("paintPage", () => {
 
   it("writes the title in reverse video, then the lines in the page ink", () => {
     const { pen, texts } = fakePen();
-    const page = SCREEN_PAGES.Screen_Minitel;
+    const page = { ...SCREEN_PAGES.Screen_Minitel, lines: ["LIAISON QG ... OK", "MIRA> BONJOUR."] };
     paintPage(pen, page);
+    expect(SCREEN_PAGES.Screen_Minitel.lines).toEqual([]);
     expect(texts[0].text).toBe(page.title);
     expect(texts[0].colour).not.toBe(page.ink);
     expect(texts[1]).toMatchObject({ text: page.lines[0], colour: page.ink });

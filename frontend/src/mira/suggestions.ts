@@ -44,7 +44,7 @@ export interface Suggestion {
   readonly hint: string;
   /** What the order changes by dusk, as on the panel of a proposal: empty without an order. */
   readonly effect: readonly string[];
-  /** The crisis it answers, whose countdown the panel shows, or `null`. */
+  /** The crisis it answers, or `null`. */
   readonly crisis: number | null;
 }
 
@@ -206,19 +206,6 @@ const crisisRule: Rule = (context) => {
   const command: ToolCommand = { type: "choose", crisis: crisis.id, option: best };
   return order(context, { id: `crisis-${crisis.id}`, priority: "vital", text, command }, crisis.id);
 };
-
-/** What the panel shows of the countdown of a crisis: who acts once it runs out, and when; empty once it is closed. */
-export function countdownText(state: MissionState, crisisId: number | null | undefined): string {
-  const crisis = state.crises.find(({ id }) => id === crisisId);
-  if (!crisis) {
-    return "";
-  }
-  const seconds = Math.ceil(crisis.secondsLeft);
-  if (vigilanceLevel(state) !== "alert") {
-    return `MIRA agira dans ${seconds} s`;
-  }
-  return `Sans réponse dans ${seconds} s : « ${crisis.options.at(-1)!.label} »`;
-}
 
 // --- Stéphane: the heat of the cockpit.
 
@@ -459,7 +446,7 @@ function flyingStep(state: MissionState): Suggestion {
   return step(
     "survey-hand",
     text,
-    "Vue drone : suis le repère PHOTO, Z avance, la souris tourne, P prend la photo. Lâche le manche, je reprends.",
+    "Vue drone : vole à la balise orange, Z avance, la souris tourne, P prend la photo. Lâche le manche, je reprends.",
   );
 }
 

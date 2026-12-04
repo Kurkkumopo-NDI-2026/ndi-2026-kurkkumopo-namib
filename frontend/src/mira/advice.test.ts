@@ -115,7 +115,7 @@ describe("objectiveAdvice", () => {
       why: ["OBJECTIF FAIT A 0 %.", "AU PUPITRE : CLIQUE LE LEVIER D'UN DRONE."],
     });
     expect(text(objectiveAdvice(MISSION))).toBe(
-      "PHOTOGRAPHIER LE CANYON 0 / 3. OBJECTIF FAIT A 0 %. ECRAN DRONE : SUIS LE REPERE PHOTO, TOUCHE P.",
+      "PHOTOGRAPHIER LE CANYON 0 / 3. OBJECTIF FAIT A 0 %. DRONE : VA A LA BALISE ORANGE, TOUCHE P.",
     );
     const photographed = { ...MISSION, survey: { ...MISSION.survey, shots: [0, 1, 2], analysis: 0.5 } };
     expect(objectiveAdvice(photographed).text).toBe("LE QG ANALYSE LES PHOTOS 50 %.");

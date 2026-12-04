@@ -21,8 +21,9 @@ describe("buildOutdoor", () => {
   it("places every model of the layout, what is strewn over the dunes, the four machines at their docks and the viper", () => {
     const { scene, machines } = buildOutdoor(fakeModels());
     const placed = scene.children.filter((child) => child.type === "Group");
-    expect(placed).toHaveLength(CAMP_LAYOUT.length + strewn().length + 6);
+    expect(placed).toHaveLength(CAMP_LAYOUT.length + strewn().length + 7);
     expect(scene.getObjectByName("Landmarks")).toBeDefined();
+    expect(scene.getObjectByName("PhotoMarks")).toBeDefined();
     expect(machines.drone2.position.toArray()).toEqual([0, 0, 0]);
     expect(machines.mule.name).toBe("mule");
   });
