@@ -1,46 +1,43 @@
-import type { Crisis, CrisisKind, Decision, DecidedBy, KitItem, MissionState } from "../game/state";
-import { vigilanceLevel } from "../game/vigilance";
+import type { Crisis, Decision, DecidedBy } from "../game/state";
+import { clip } from "../view/pages";
+import { COLUMNS } from "./conversation";
 import { minitelText } from "./reply";
 
 /**
- * MIRA on the Minitel around a crisis: what she detected and why it matters, each option with what it costs by
- * tonight, her advice and what happens without an answer; then, once it is closed, what was taken and what it costs.
+ * MIRA on the Minitel around a crisis: a short block as it opens, then, once it is closed, what was taken and what it
+ * costs.
  */
 
-/** Why a faulty item of the kit matters, out on the sortie. */
-const KIT_STAKES: Readonly<Record<KitItem, string>> = {
-  water: "Sans eau en sortie, la chaleur te rattrape vite.",
-  radio: "Sans radio, plus de contact avec le camp en sortie.",
-  phone: "Sans lui, plus de lien avec le QG en sortie.",
-  beacon: "Sans balise, personne ne te retrouve si tu te perds.",
-  connectors: "Sans le bon câble, rien ne se recharge en sortie.",
-};
+/** Widest sentence of MIRA that holds on one row of the tube, after her "MIRA> ". */
+export const ROW_CHARS = COLUMNS - "MIRA> ".length;
 
-const STAKES: Readonly<Record<CrisisKind, (state: MissionState) => string>> = {
-  sandstorm: () => "Le sable casse ce qui reste dehors : robots, panneaux, éoliennes.",
-  snake: () => "Un robot dehors peut être mordu et endommagé.",
-  kit: ({ kit }) => (kit.faulty ? KIT_STAKES[kit.faulty] : "Le paquetage de la sortie est incomplet."),
-};
+/** The head of a label, before its details: "Tout mettre à l'abri : rappeler…" gives "Tout mettre à l'abri". */
+const headOf = (label: string): string => label.split(" : ")[0];
+
+/** A row of the block: the text, and the cost after it when both hold on the row. */
+function row(text: string, cost: string): string {
+  const line = minitelText(text);
+  const both = `${line} (${cost})`;
+  return both.length <= ROW_CHARS ? both : clip(line, ROW_CHARS);
+}
+
+/** The keys that answer: "1 OU 2", "1, 2 OU 3". */
+function keys(count: number): string {
+  const digits = Array.from({ length: count }, (_, index) => `${index + 1}`);
+  return `${digits.slice(0, -1).join(", ")} OU ${digits.at(-1)}`;
+}
 
 /**
- * What MIRA writes as a crisis opens: the problem, each option by its number with its projected cost by tonight, the
- * one she advises, what happens without an answer, and where to answer.
+ * What MIRA writes as a crisis opens, each line on one row of the tube: the crisis, each option by its number with
+ * its energy by tonight when it holds, then what to type, her advice and the seconds left.
  */
-export function briefLines(state: MissionState, crisis: Crisis, costs: readonly string[], advised: number): string[] {
+export function briefLines(crisis: Crisis, costs: readonly string[], advised: number): string[] {
   const seconds = Math.ceil(crisis.secondsLeft);
-  const last = crisis.options.length;
-  const fallback =
-    vigilanceLevel(state) === "alert"
-      ? `Sans réponse dans ${seconds} s, ce sera ${last} : ${crisis.options[last - 1].label}.`
-      : `Sans réponse dans ${seconds} s, je choisis à ta place.`;
   return [
-    `Alerte : ${crisis.title}.`,
-    STAKES[crisis.kind](state),
-    ...crisis.options.map(({ label }, index) => `${index + 1} : ${label}. Ce soir : ${costs[index]}.`),
-    `Je conseille ${advised + 1}.`,
-    fallback,
-    `Tape le chiffre ici, ou sur l'écran Alertes.`,
-  ].map(minitelText);
+    clip(`!! ${minitelText(crisis.title)}`, ROW_CHARS),
+    ...crisis.options.map(({ label }, index) => row(`${index + 1} : ${headOf(label)}`, costs[index].split(", ")[0])),
+    `TAPE ${keys(crisis.options.length)} - CONSEIL ${advised + 1} - ${seconds} S`,
+  ];
 }
 
 const DECIDERS: Readonly<Record<DecidedBy, (decision: Decision) => readonly string[]>> = {
