@@ -1,0 +1,48 @@
+# Extract of the Grafana values (kube-prometheus-stack chart) that give the judges their own,
+# isolated access: a Grafana organisation "NDI" (orgId 2) that only holds the Loki tenant "ndi"
+# and the Namib dashboard. Sign-in goes through Keycloak (realm "firelink", client "grafana");
+# the Keycloak client role "ndi-judge" maps to the org "NDI" only.
+grafana:
+  datasources:
+    datasources-ndi.yaml:
+      apiVersion: 1
+      datasources:
+        - name: Loki NDI
+          type: loki
+          uid: loki-ndi
+          orgId: 2
+          access: proxy
+          url: http://loki.monitoring.svc.cluster.local:3100
+          isDefault: true
+          editable: false
+          jsonData:
+            httpHeaderName1: X-Scope-OrgID
+          secureJsonData:
+            httpHeaderValue1: ndi
+  dashboardProviders:
+    dashboardproviders-ndi.yaml:
+      apiVersion: 1
+      providers:
+        - name: ndi
+          orgId: 2
+          type: file
+          disableDeletion: true
+          editable: false
+          options:
+            path: /var/lib/grafana/dashboards/ndi
+  grafana.ini:
+    server:
+      root_url: https://grafana.example.com
+    auth.generic_oauth:
+      enabled: true
+      name: Keycloak
+      client_id: grafana
+      scopes: openid email profile
+      use_pkce: true
+      auth_url: https://auth.getquestify.com/realms/firelink/protocol/openid-connect/auth
+      token_url: https://auth.getquestify.com/realms/firelink/protocol/openid-connect/token
+      api_url: https://auth.getquestify.com/realms/firelink/protocol/openid-connect/userinfo
+      role_attribute_path: "contains(grafana_roles[*], 'admin') && 'GrafanaAdmin' || contains(grafana_roles[*], 'editor') && 'Editor' || contains(grafana_roles[*], 'viewer') && 'Viewer' || contains(grafana_roles[*], 'ndi-judge') && 'None'"
+      org_attribute_path: grafana_roles
+      org_mapping: "admin:1:Admin editor:1:Editor viewer:1:Viewer admin:2:Admin ndi-judge:2:Editor"
+      role_attribute_strict: true
