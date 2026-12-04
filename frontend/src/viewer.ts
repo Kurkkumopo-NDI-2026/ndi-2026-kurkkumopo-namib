@@ -6,11 +6,12 @@ import {
   type Scene,
   type ShaderMaterial,
   Vector2,
+  Vector3,
   WebGLRenderTarget,
 } from "three";
 import type { Command } from "./game/commands";
 import { type MissionState, startMission } from "./game/state";
-import type { Sight } from "./game/survey";
+import { type Sight, surveyDrone } from "./game/survey";
 import { weatherOf } from "./game/weather";
 import { buildCockpitScene, facingPose, findScreen, fitScreens, mountDevices, seatPosition } from "./scene/cockpit";
 import { aimText, bindControl, type ControlSpec } from "./scene/controlLayout";
@@ -40,7 +41,7 @@ import {
   onboardView,
   turnMast,
 } from "./scene/drone";
-import { createFeedOverlay } from "./scene/feedOverlay";
+import { createFeedOverlay, FEED_SIZE, type FeedText, type Marker } from "./scene/feedOverlay";
 import { airborne, sceneHeading } from "./scene/flight";
 import { createGlitchPass, setGlitch } from "./scene/glitch";
 import { buildHolograms, hologramViewport, spinHolograms } from "./scene/hologram";
@@ -66,6 +67,8 @@ import {
   cameraOfKey,
   canSteer,
   feedKeys,
+  feedNotes,
+  feedStatus,
   feedTitle,
   mastSubject,
   NEUTRAL,
@@ -77,10 +80,10 @@ import {
   telemetry,
 } from "./view/feed";
 import { applyLook, droneYaw, GIMBAL, type Look, tiltGimbal } from "./view/look";
+import { menuLines, type PilotMenu, pilotAction } from "./view/pilot";
+import { pilotTarget, pointerOn } from "./view/pointer";
+import { radarShapes } from "./view/radar";
 
-/** The drone feed fills a 4:3 TV tube. */
-const FEED_WIDTH = 768;
-const FEED_HEIGHT = 576;
 /** Resting head tilt, so that the monitor wall fills the view. */
 const HOME_PITCH = 0.1;
 /** Keys that pick an option of the open crisis on the Alerts screen, by rank. */
@@ -149,8 +152,8 @@ export interface Viewer {
   /**
    * A key pressed on the keyboard, by its `KeyboardEvent.key` and `KeyboardEvent.code`. False when the monitor in
    * view has no use for it. The Minitel takes text; the Alerts screen takes 1 to 3 to pick an option of the oldest
-   * open crisis; the drone screen takes 1 to 3 to pick a camera, V to change its vision mode, and the stick keys
-   * while the camera of the survey drone is shown.
+   * open crisis; the drone screen takes 1 to 3 to pick a camera, V to change its vision mode, and while the camera
+   * of the survey drone is shown, the stick keys and the keys of the autopilot, whose lists take the digits.
    */
   type(key: string, code?: string): boolean;
   /** A key released, by its `KeyboardEvent.code`: the stick of the survey drone goes back as the keys are let go. */
@@ -171,8 +174,8 @@ export function createViewer(
   claims?: (text: string) => boolean,
 ): Viewer {
   const outdoor = buildOutdoor(models);
-  const feed = new WebGLRenderTarget(FEED_WIDTH, FEED_HEIGHT);
-  const feedCamera = new PerspectiveCamera(50, FEED_WIDTH / FEED_HEIGHT, 0.1, 400);
+  const feed = new WebGLRenderTarget(FEED_SIZE.width, FEED_SIZE.height);
+  const feedCamera = new PerspectiveCamera(50, FEED_SIZE.width / FEED_SIZE.height, 0.1, 400);
   outdoor.scene.add(feedCamera);
   const overlay = createFeedOverlay(feedCamera, makeCanvas());
   const thermal = createThermal(outdoor.scene);
@@ -191,6 +194,8 @@ export function createViewer(
   /** The turn of the drone by the mouse not sent yet, in radians, and the tilt of the camera of the drones. */
   let yawDue = 0;
   let gimbal: number = GIMBAL.home;
+  /** The list of the autopilot open over the feed. */
+  let menu: PilotMenu = null;
 
   const minitel = createMinitel(makeCanvas(), onMessage, claims);
   const monitors = LIVE_SCREENS.map((name) => createLiveMonitor(name, makeCanvas()));
@@ -275,10 +280,14 @@ export function createViewer(
   const steering = (): boolean =>
     focus.to === "Screen_Drone" && isSettled(focus, now) && shown !== null && canSteer(shown, camera);
 
-  /** Sends the stick of the held keys when it changed, or puts it back to neutral once it no longer steers. */
+  /**
+   * Sends the stick of the held keys when it changed, or puts it back to neutral and closes the list of the autopilot
+   * once it no longer steers.
+   */
   const moveStick = (): void => {
     if (!steering()) {
       held.clear();
+      menu = null;
     }
     const wanted = stickOf(held);
     if (wanted.thrust !== stick.thrust || wanted.strafe !== stick.strafe || wanted.climb !== stick.climb) {
@@ -300,9 +309,30 @@ export function createViewer(
     }
   };
 
+  /** A key of the autopilot: opens or closes its lists, or hands it the drone, the stick back to neutral. */
+  const usePilotKey = (code: string): boolean => {
+    const mission = steering() ? shown : null;
+    const action = mission && pilotAction(menu, code, mission);
+    if (!action) {
+      return false;
+    }
+    if (action.kind === "menu") {
+      menu = action.menu;
+      return true;
+    }
+    menu = null;
+    held.clear();
+    stick = NEUTRAL;
+    dispatch({ type: "autopilot", autopilot: action.autopilot });
+    return true;
+  };
+
   const useDroneKey = (key: string, code: string): boolean => {
     if (code === "KeyV") {
       vision = nextVision(vision);
+      return true;
+    }
+    if (usePilotKey(code)) {
       return true;
     }
     const picked = cameraOfKey(key, code);
@@ -328,6 +358,37 @@ export function createViewer(
     return { vision, battery: mission.machines[camera].battery, heading: drone.heading, speed: drone.speed, height };
   };
 
+  const sight: Sight = (id) => {
+    const { x, z, heading } = outdoor.poseOf(id);
+    return { x, z, heading: sceneHeading(heading) };
+  };
+
+  /** The radar inset of the camera of a drone, centred on it; none for the mast. */
+  const radarOf = (mission: MissionState) => {
+    if (camera === "mast") {
+      return [];
+    }
+    const drone = surveyDrone(mission);
+    const altitude = drone?.machine === camera ? drone.altitude : null;
+    return radarShapes(mission, { ...outdoor.steadyOf(camera), machine: camera, altitude }, outdoor.poseOf);
+  };
+
+  /** The pointer at the target of the survey drone, on its own camera only, as the feed camera now looks. */
+  const markerOf = (mission: MissionState): Marker | null => {
+    const drone = surveyDrone(mission);
+    const target = drone?.machine === camera ? pilotTarget(mission, sight) : null;
+    if (!drone || !target) {
+      return null;
+    }
+    feedCamera.updateMatrixWorld();
+    const point = new Vector3(target.x, heightAt(target.x, target.z), target.z);
+    const behind = point.clone().applyMatrix4(feedCamera.matrixWorldInverse).z > 0;
+    point.project(feedCamera);
+    const distance = Math.round(Math.hypot(target.x - drone.x, target.z - drone.z));
+    const pointer = pointerOn(point.x, point.y, behind, FEED_SIZE.width, FEED_SIZE.height);
+    return { ...pointer, label: `${target.label} · ${distance} M` };
+  };
+
   const filmFeed = (seconds: number, elapsed: number, mission: MissionState): void => {
     const recent = news && seconds < news.until ? news.about : null;
     const target = mastTarget(recent, outdoor.poseOf, seconds);
@@ -336,8 +397,15 @@ export function createViewer(
     feedCamera.position.copy(view.position);
     feedCamera.quaternion.copy(view.quaternion);
     const flying = camera !== "mast" && airborne(outdoor.poseOf(camera));
-    const title = feedTitle(mission, camera, mastSubject(recent), flying);
-    overlay.show(title, feedKeys(camera, vision, canSteer(mission, camera)), telemetry(readingsOf(mission)));
+    const text: FeedText = {
+      title: feedTitle(mission, camera, mastSubject(recent), flying),
+      status: feedStatus(mission, camera, flying),
+      notes: feedNotes(mission, camera),
+      keys: feedKeys(camera, vision, canSteer(mission, camera), menu),
+      readings: telemetry(readingsOf(mission)),
+      menu: menuLines(menu, mission),
+    };
+    overlay.show(text, radarOf(mission), markerOf(mission));
     showStatic(droneScreen, switchStatic(seconds - switchedAt));
     showVision(droneScreen, visionLook(vision, weatherOf(mission).sunlight));
     thermal.show(vision === "INFRAROUGE", mission);
@@ -364,10 +432,7 @@ export function createViewer(
         gimbal = tiltGimbal(gimbal, dy);
       }
     },
-    sight(id) {
-      const { x, z, heading } = outdoor.poseOf(id);
-      return { x, z, heading: sceneHeading(heading) };
-    },
+    sight,
     click(x, y) {
       if (!isSettled(focus, now)) {
         return;

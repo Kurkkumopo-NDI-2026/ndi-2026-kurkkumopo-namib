@@ -2,11 +2,17 @@ import { describe, expect, it } from "vitest";
 import { type Machine, type MachineId, type MissionState, startMission } from "../game/state";
 import { DUNE_CELLS, flySurvey } from "../game/survey";
 import { ZONES } from "../game/zones";
+import { applyCommand } from "../game/commands";
+import type { Autopilot } from "../game/state";
+import { ALTITUDE, MAPPING_CEILING } from "../game/survey";
 import {
+  BATTERY_WARNING,
   cameraOfKey,
   canSteer,
   compass,
   feedKeys,
+  feedNotes,
+  feedStatus,
   feedTitle,
   mastSubject,
   stickOf,
@@ -106,9 +112,70 @@ describe("feedTitle", () => {
 });
 
 describe("feedKeys", () => {
-  it("shows the cameras, the one shown in brackets, and the stick when it works", () => {
-    expect(feedKeys("mast", "JOUR", false)).toBe("[1 MAT]  2 DRONE 1  3 DRONE 2 · V JOUR");
-    expect(feedKeys("drone1", "INFRAROUGE", true)).toBe("1 MAT  [2 DRONE 1]  3 DRONE 2 · V INFRAROUGE · ZQSD PILOTER");
+  it("shows the cameras, the one shown in brackets, and the keys of the autopilot when it works", () => {
+    expect(feedKeys("mast", "JOUR", false)).toEqual(["[1 MAT]  2 DRONE 1  3 DRONE 2 · V JOUR"]);
+    expect(feedKeys("drone1", "INFRAROUGE", true)).toEqual([
+      "1 MAT  [2 DRONE 1]  3 DRONE 2 · V INFRAROUGE",
+      "G ALLER · F SUIVRE · C CARTO · X STOP · ESPACE/MAJ : HAUT/BAS",
+    ]);
+  });
+
+  it("tells how to choose while a list of the autopilot is open", () => {
+    expect(feedKeys("drone1", "JOUR", true, "goto")[1]).toBe("CHIFFRE : CHOISIR · ECHAP : FERMER");
+  });
+});
+
+describe("feedStatus", () => {
+  const engaged = (autopilot: Autopilot): MissionState => applyCommand(flying, { type: "autopilot", autopilot });
+
+  it("says who flies the survey drone, and what for", () => {
+    expect(feedStatus(flying, "drone1", true)).toBe("TU PILOTES · SOURIS : CAP · ZQSD : AVANCER");
+    const mira = { ...flying, survey: { ...flying.survey, autopilot: { mode: "mira" as const }, mapped: [1, 2] } };
+    expect(feedStatus(mira, "drone1", true)).toBe(`MIRA PILOTE · CARTOGRAPHIE 2 / ${DUNE_CELLS.length}`);
+    expect(feedStatus(engaged({ mode: "map" }), "drone1", true)).toBe(`AUTOPILOTE · CARTOGRAPHIE 0 / ${DUNE_CELLS.length}`);
+    const distance = Math.round(Math.hypot(ZONES.dune7.x - flying.survey.x, ZONES.dune7.z - flying.survey.z));
+    expect(feedStatus(engaged({ mode: "goto", zone: "dune7" }), "drone1", true)).toBe(
+      `AUTOPILOTE · CAP SUR DUNE 7 · ${distance} M`,
+    );
+    expect(feedStatus(engaged({ mode: "follow", machine: "mule" }), "drone1", true)).toBe("AUTOPILOTE · SUIVI MULE QRX16");
+  });
+
+  it("says why the other drone does what it does", () => {
+    expect(feedStatus(start, "drone2", false)).toBe("AU SOL · LANCE LE DRONE AU PUPITRE");
+    expect(feedStatus(withMachine("drone2", { deployed: true }), "drone2", true)).toBe(
+      "VOL PROGRAMME · L'AUTRE DRONE CARTOGRAPHIE",
+    );
+    expect(feedStatus(withMachine("drone2", { battery: 19 }), "drone2", true)).toBe("RETOUR AU CAMP · BATTERIE FAIBLE");
+    expect(feedStatus(start, "drone2", true)).toBe("RETOUR AU CAMP · RAPPELE AU PUPITRE");
+    expect(feedStatus(withMachine("drone2", { status: "down" }), "drone2", false)).toBe(
+      "EN PANNE · RAPPELLE-LE AU PUPITRE",
+    );
+  });
+
+  it("tells how to reach the drones from the mast camera", () => {
+    expect(feedStatus(start, "mast", false)).toBe("VUE FIXE DU CAMP · 2 ET 3 : CAMERAS DES DRONES");
+  });
+});
+
+describe("feedNotes", () => {
+  it("warns of a low battery before the drone flies home", () => {
+    expect(feedNotes(flying, "drone1")).toEqual([]);
+    const low = withMachine("drone1", { battery: BATTERY_WARNING - 6.6 }, flying);
+    expect(feedNotes(low, "drone1")).toEqual(["BATTERIE 28 % · RETOUR A 20 %"]);
+  });
+
+  it("warns of a height too great to map, and tells what to do over Dune 7", () => {
+    const high = { ...flying, survey: { ...flying.survey, altitude: MAPPING_CEILING + 1 } };
+    expect(feedNotes(high, "drone1")).toEqual(["TROP HAUT POUR CARTOGRAPHIER · DESCENDS SOUS 25 M"]);
+    const over = { ...flying, survey: { ...flying.survey, x: ZONES.dune7.x, z: ZONES.dune7.z, altitude: ALTITUDE.cruise } };
+    expect(feedNotes(over, "drone1")).toEqual([`ZONE DUNE 7 · ${DUNE_CELLS.length} CASES A SURVOLER · VOIR RADAR`]);
+    const done = { ...over, survey: { ...over.survey, mapped: DUNE_CELLS.map((_, index) => index) } };
+    expect(feedNotes(done, "drone1")).toEqual([]);
+  });
+
+  it("warns of nothing on the other cameras", () => {
+    expect(feedNotes(withMachine("drone2", { battery: 5 }, flying), "drone2")).toEqual([]);
+    expect(feedNotes(flying, "mast")).toEqual([]);
   });
 });
 

@@ -1,8 +1,18 @@
+import { DRONE_RETURN_BATTERY } from "../game/machines";
 import type { MachineId, MissionState, Stick } from "../game/state";
-import { surveyActivity, surveyDrone } from "../game/survey";
+import {
+  DUNE_CELLS,
+  MAPPING_CEILING,
+  type SurveyDrone,
+  surveyActivity,
+  surveyDrone,
+} from "../game/survey";
+import { inZone, ZONES } from "../game/zones";
 import type { Vision } from "../scene/crt";
 import type { News } from "../scene/drone";
 import { MACHINE_NAMES, machineActivity } from "./activity";
+import { shout } from "./pages";
+import type { PilotMenu } from "./pilot";
 
 /** The cameras the drone screen can show: on top of the weather mast, and under the nose of each drone. */
 export const CAMERAS = ["mast", "drone1", "drone2"] as const;
@@ -92,14 +102,96 @@ export function feedTitle(mission: MissionState, camera: CameraId, subject: stri
   return `CAMERA ${CAMERA_LABELS[camera]} · ${droneDoing(mission, camera, flying)}`;
 }
 
-/** The bottom line of the feed: the cameras, the one shown in brackets, the vision mode, and the stick when it works. */
-export function feedKeys(camera: CameraId, vision: Vision, steering: boolean): string {
+/**
+ * The bottom lines of the feed: the cameras, the one shown in brackets, and the vision mode; then, on the camera of
+ * the survey drone, the keys of the autopilot, or how to choose in its list while one is open.
+ */
+export function feedKeys(camera: CameraId, vision: Vision, steering: boolean, menu: PilotMenu = null): readonly string[] {
   const cameras = CAMERAS.map((id, rank) => {
     const key = `${CAMERA_DIGITS[rank]} ${CAMERA_LABELS[id]}`;
     return id === camera ? `[${key}]` : key;
   }).join("  ");
   const keys = `${cameras} · V ${vision}`;
-  return steering ? `${keys} · ZQSD PILOTER` : keys;
+  if (!steering) {
+    return [keys];
+  }
+  const pilot = menu ? "CHIFFRE : CHOISIR · ECHAP : FERMER" : "G ALLER · F SUIVRE · C CARTO · X STOP · ESPACE/MAJ : HAUT/BAS";
+  return [keys, pilot];
+}
+
+/** Under this charge, in percent, the feed warns that the drone will soon fly home. */
+export const BATTERY_WARNING = 35;
+
+/** Who flies the survey drone and what for. */
+function surveyStatus(mission: MissionState, drone: SurveyDrone): string {
+  const cells = `${mission.survey.mapped.length} / ${DUNE_CELLS.length}`;
+  const autopilot = drone.autopilot;
+  switch (autopilot?.mode) {
+    case undefined:
+      return "TU PILOTES · SOURIS : CAP · ZQSD : AVANCER";
+    case "mira":
+      return `MIRA PILOTE · CARTOGRAPHIE ${cells}`;
+    case "map":
+      return `AUTOPILOTE · CARTOGRAPHIE ${cells}`;
+    case "goto": {
+      const zone = ZONES[autopilot.zone];
+      const distance = Math.round(Math.hypot(zone.x - drone.x, zone.z - drone.z));
+      return `AUTOPILOTE · CAP SUR ${shout(zone.label)} · ${distance} M`;
+    }
+    case "follow":
+      return `AUTOPILOTE · SUIVI ${MACHINE_NAMES[autopilot.machine]}`;
+  }
+}
+
+/** Why a drone that is not the survey drone does what it does. */
+function droneStatus(mission: MissionState, id: MachineId, flying: boolean): string {
+  const { deployed, status, battery } = mission.machines[id];
+  if (status === "down") {
+    return "EN PANNE · RAPPELLE-LE AU PUPITRE";
+  }
+  if (deployed) {
+    return "VOL PROGRAMME · L'AUTRE DRONE CARTOGRAPHIE";
+  }
+  if (!flying) {
+    return "AU SOL · LANCE LE DRONE AU PUPITRE";
+  }
+  return battery < DRONE_RETURN_BATTERY ? "RETOUR AU CAMP · BATTERIE FAIBLE" : "RETOUR AU CAMP · RAPPELE AU PUPITRE";
+}
+
+/**
+ * The status line of the feed, in plain words: who flies the drone of the camera and what for, `flying` when it is
+ * off the sand. The mast camera tells how to reach the drones.
+ */
+export function feedStatus(mission: MissionState, camera: CameraId, flying: boolean): string {
+  if (camera === "mast") {
+    return "VUE FIXE DU CAMP · 2 ET 3 : CAMERAS DES DRONES";
+  }
+  const drone = surveyDrone(mission);
+  return drone?.machine === camera ? surveyStatus(mission, drone) : droneStatus(mission, camera, flying);
+}
+
+/**
+ * The warnings of the feed of the survey drone: a battery soon too low to keep flying, a height too great to map,
+ * and where to fly once over Dune 7. None on the other cameras.
+ */
+export function feedNotes(mission: MissionState, camera: CameraId): readonly string[] {
+  const drone = surveyDrone(mission);
+  if (drone?.machine !== camera) {
+    return [];
+  }
+  const notes: string[] = [];
+  const battery = Math.round(mission.machines[camera].battery);
+  if (battery < BATTERY_WARNING) {
+    notes.push(`BATTERIE ${battery} % · RETOUR A ${DRONE_RETURN_BATTERY} %`);
+  }
+  if (drone.altitude > MAPPING_CEILING) {
+    notes.push(`TROP HAUT POUR CARTOGRAPHIER · DESCENDS SOUS ${MAPPING_CEILING} M`);
+  }
+  const left = DUNE_CELLS.length - mission.survey.mapped.length;
+  if (left > 0 && inZone(ZONES.dune7, drone.x, drone.z)) {
+    notes.push(`ZONE DUNE 7 · ${left} CASES A SURVOLER · VOIR RADAR`);
+  }
+  return notes;
 }
 
 const CARDINALS = ["N", "NE", "E", "SE", "S", "SO", "O", "NO"];

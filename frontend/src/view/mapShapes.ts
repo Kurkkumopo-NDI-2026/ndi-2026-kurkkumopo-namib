@@ -70,7 +70,7 @@ const SMALL_ZONE = 8;
 const SCALE_METRES = 20;
 const LEGEND = { left: 572, top: 96, step: 24 } as const;
 /** Short names of the machines, as on the hologram captions. */
-const SHORT_NAMES: Readonly<Record<MachineId, string>> = { mule: "MULE", scout: "CH2019", drone1: "D1", drone2: "D2" };
+export const SHORT_NAMES: Readonly<Record<MachineId, string>> = { mule: "MULE", scout: "CH2019", drone1: "D1", drone2: "D2" };
 const MARKER_RADIUS = 6;
 const TICK_LENGTH = 14;
 
