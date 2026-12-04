@@ -4,8 +4,8 @@ Nuit de l'Info 2026, équipe Kurkkumopo.
 
 **Livrable** : un skill Claude qui détecte et corrige, dans le code, les structures qui surconsomment CPU, mémoire, I/O ou réseau. Chaque correction est **mesurée avant et après**. Le skill a été appliqué au code de notre réponse au sujet national, le jeu **MIRAGE** (`frontend/` + `backend/`).
 
-- Le skill : [`.claude/skills/greenskill-analyser/`](.claude/skills/greenskill-analyser/)
-- Les preuves : [`green-reports/`](green-reports/)
+- Le skill : [`.claude/skills/greenskill-analyser/`](../.claude/skills/greenskill-analyser/)
+- Les preuves : [`green-reports/`](../green-reports/)
 
 ## 1. Résultats sur MIRAGE
 
@@ -25,10 +25,10 @@ Tous les tests restent verts après chaque correction. État final : frontend 15
 
 Rapports détaillés, avec profils, diffs et mesures :
 
-- [2026-12-03 — démo sur une appli piège](green-reports/2026-12-03-demo-sample-app.md) : CPU −97 %. Une mauvaise correction est annulée automatiquement par les tests. Le code froid est laissé tel quel.
-- [2026-12-04 — MIRAGE, 1er passage](green-reports/2026-12-04-mirage.md) : corrections 1 et 2.
-- [2026-12-04 — MIRAGE, 2e passage](green-reports/2026-12-04-mirage-passe-2.md) : corrections 3 et 4.
-- [2026-12-04 — MIRAGE, 3e passage](green-reports/2026-12-04-mirage-passe-3.md) : corrections 5 à 7. La n° 7 a été trouvée grâce à la mémoire du skill (règle `put()` apprise au 2e passage).
+- [2026-12-03 — démo sur une appli piège](../green-reports/2026-12-03-demo-sample-app.md) : CPU −97 %. Une mauvaise correction est annulée automatiquement par les tests. Le code froid est laissé tel quel.
+- [2026-12-04 — MIRAGE, 1er passage](../green-reports/2026-12-04-mirage.md) : corrections 1 et 2.
+- [2026-12-04 — MIRAGE, 2e passage](../green-reports/2026-12-04-mirage-passe-2.md) : corrections 3 et 4.
+- [2026-12-04 — MIRAGE, 3e passage](../green-reports/2026-12-04-mirage-passe-3.md) : corrections 5 à 7. La n° 7 a été trouvée grâce à la mémoire du skill (règle `put()` apprise au 2e passage).
 
 **Ce que le skill a choisi de ne pas toucher**, et pourquoi (extrait) :
 

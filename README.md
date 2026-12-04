@@ -24,7 +24,7 @@ Le jeu et sa version terminal sont à la même adresse : nginx envoie au serveur
 | [`backend/`](backend/) | API Hono : passerelle IA de MIRA, serveur MCP, journal de mission SQLite (parties terminées, meilleurs scores) et remontée des erreurs du navigateur. Voir [backend/README.md](backend/README.md). |
 | [`docs/observability/`](docs/observability/) | Journalisation et consultation des erreurs (défi « Un café, deux sucres, trois erreurs dans les logs »). |
 | [`compose.yaml`](compose.yaml) | Services locaux : passerelle ai-gateway, backend, site et terminal. |
-| [`assets/`](assets/) | Sources Blender des modèles 3D et crédits. Voir [assets/README.md](assets/README.md). |
+| [`assets/`](assets/) | Sources Blender des modèles 3D et crédits. Voir [docs/assets.md](docs/assets.md). |
 | [`.claude/skills/greenskill-analyser/`](.claude/skills/greenskill-analyser/) | Le skill d'éco-conception (défi GreenSkill). |
 | [`green-reports/`](green-reports/) | Rapports du skill : mesures avant/après. |
 | [`AGENT.md`](AGENT.md) | Règles de travail pour les humains et les IA du repo. |

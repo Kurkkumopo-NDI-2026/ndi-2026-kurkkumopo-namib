@@ -1,125 +1,144 @@
-# 3D assets
+# Modèles 3D
 
-Models of the MIRAGE cockpit and of the Namib camp. Some are made by others (see [CREDITS.md](CREDITS.md)): the TVs
-of the monitor wall, the Minitel of the desk, and the scanned rocks and dead tree of the desert.
+Nuit de l'Info 2026, équipe Kurkkumopo.
 
-- `assets/blender/*.blend`: Blender sources, one file per group (`characters`, `camp`, `nature`, `cockpit`).
-- `frontend/public/models/*.glb`: the exported models, loaded by the viewer in `frontend/src`.
+Les modèles du cockpit de MIRAGE et du camp du Namib. Certains sont faits par d'autres (voir
+[credits.md](credits.md)) : les télévisions du mur d'écrans, le Minitel du bureau, les rochers scannés et l'arbre
+mort du désert.
+
+- `assets/blender/*.blend` : les sources Blender, un fichier par groupe (`characters`, `camp`, `nature`, `cockpit`).
+- `frontend/public/models/*.glb` : les modèles exportés, chargés par la vue dans `frontend/src`.
+
+## Sommaire
+
+- [Conventions](#conventions)
+- [Les noms dont dépend le code](#les-noms-dont-dépend-le-code)
+- [Exporter un modèle](#exporter-un-modèle)
+- [La télévision cathodique et le Minitel](#la-télévision-cathodique-et-le-minitel)
+- [Rochers et arbre mort](#rochers-et-arbre-mort)
+- [Robots et équipement du camp](#robots-et-équipement-du-camp)
+- [Voir le résultat](#voir-le-résultat)
 
 ## Conventions
 
-- Units are metres. A model stands on the ground at its origin.
-- The front of a model points to -Y in Blender, which is +Z in three.js.
-- Cockpit models of our own: flat shading and plain colour materials only, no texture, no image.
-- Models made by others keep their textures, at most 1024 px and stored as WebP (`EXT_texture_webp`).
-  No Draco or KTX2: they need extra decoder files.
-- Outdoor models are seen from a drone 30 m up, on a 768 by 576 feed: a few hundred to a few thousand triangles,
-  textures of 512 px at most (256 px for small props).
-- Each model is one root empty with a merged body mesh, plus one separate object per moving part.
-- No animation is baked: the viewer moves the parts in code.
+- Les unités sont des mètres. Un modèle repose sur le sol, à son origine.
+- L'avant d'un modèle pointe vers -Y dans Blender, soit +Z dans three.js.
+- Nos modèles du cockpit : ombrage plat et matériaux de couleur unie seulement, sans texture ni image.
+- Les modèles faits par d'autres gardent leurs textures, de 1024 px au plus, stockées en WebP (`EXT_texture_webp`).
+  Ni Draco ni KTX2 : ils demandent des fichiers de décodage en plus.
+- Les modèles d'extérieur sont vus depuis un drone à 30 m, sur un flux de 768 par 576 : de quelques centaines à
+  quelques milliers de triangles, textures de 512 px au plus (256 px pour les petits accessoires).
+- Chaque modèle est un objet vide racine avec un maillage de corps fusionné, plus un objet séparé par pièce mobile.
+- Aucune animation n'est cuite : la vue anime les pièces dans le code.
 
-## Names the code relies on
+## Les noms dont dépend le code
 
-| Model | Node | Used for |
+| Modèle | Nœud | Utilisé pour |
 |---|---|---|
-| `cockpit` | `Mount_Drone`, `Mount_Checklist`, `Mount_Metrics`, `Mount_Alerts`, `Mount_Aux_1`, `Mount_Aux_2` | Empties of the TV wall: the viewer sets a TV on each, at its origin. `SCREEN_DEVICES` in `frontend/src/scene/cockpit.ts` says which of the three TV models goes where. |
-| `cockpit` | `Mount_Minitel` | Empty on the desk where the viewer sets the `minitel`. |
-| `cockpit` | `Seat_Camera` | Position of the head of the seated player. |
-| `crt-tv`, `television-01`, `television-02`, `minitel` | `Screen` | Glass of the tube, with 0..1 UVs, that receives a live picture. The viewer renames it after its mount: `Mount_Drone` gets `Screen_Drone`. |
-| `wind-turbine` | `Rotor` | Spins around its shaft with the wind, stops when braked, tilts askew when broken. |
-| `antenna` | `Dish` | Sweeps around the mast. |
-| `weather-mast` | `Anemometer` | Spins. |
-| `scout-ch2019` | `Sensor` | Turns on top of the mast. |
-| `mule-qrx16` | `Wheel_1` to `Wheel_6` | Wheels, turning around X as the mule drives. |
-| `drone` | `Prop_1` to `Prop_4` | Propellers, spinning while the drone flies. |
-| `helipad` | `Windsock` | Not animated yet. |
-| `solar-array` | `Panels` | The three panels, hinged together along X at 0.8 m: they fold up when ordered, and glow with sand after a storm. |
-| `viper` | `Head` | Not animated yet. The viper is shown near the camp only while a snake is about. |
+| `cockpit` | `Mount_Drone`, `Mount_Checklist`, `Mount_Metrics`, `Mount_Alerts`, `Mount_Aux_1`, `Mount_Aux_2` | Objets vides du mur de télévisions : la vue pose une télévision sur chacun, à son origine. `SCREEN_DEVICES` dans `frontend/src/scene/cockpit.ts` dit lequel des trois modèles de télévision va où. |
+| `cockpit` | `Mount_Minitel` | Objet vide du bureau où la vue pose le `minitel`. |
+| `cockpit` | `Seat_Camera` | Position de la tête du joueur assis. |
+| `crt-tv`, `television-01`, `television-02`, `minitel` | `Screen` | Vitre du tube, avec des UV de 0 à 1, qui reçoit une image en direct. La vue la renomme d'après son support : `Mount_Drone` donne `Screen_Drone`. |
+| `wind-turbine` | `Rotor` | Tourne autour de son axe avec le vent, s'arrête quand l'éolienne est freinée, penche quand elle est cassée. |
+| `antenna` | `Dish` | Balaie autour du mât. |
+| `weather-mast` | `Anemometer` | Tourne. |
+| `scout-ch2019` | `Sensor` | Tourne en haut du mât. |
+| `mule-qrx16` | `Wheel_1` à `Wheel_6` | Roues, qui tournent autour de X quand la mule roule. |
+| `drone` | `Prop_1` à `Prop_4` | Hélices, qui tournent pendant le vol du drone. |
+| `helipad` | `Windsock` | Pas encore animée. |
+| `solar-array` | `Panels` | Les trois panneaux, articulés le long de X à 0,8 m : ils se replient sur ordre, et brillent de sable après une tempête. |
+| `viper` | `Head` | Pas encore animée. La vipère n'apparaît près du camp que lorsqu'un serpent rôde. |
 
-The TV is loaded once and shared: the six copies reuse its geometry and textures.
-Renaming one of the nodes used by the viewer breaks it: `frontend/src/scene/cockpit.ts` and
-`frontend/src/scene/outdoor.ts` look them up by name.
+La télévision est chargée une fois et partagée : les six copies réutilisent sa géométrie et ses textures.
+Renommer l'un des nœuds utilisés par la vue la casse : `frontend/src/scene/cockpit.ts` et
+`frontend/src/scene/outdoor.ts` les cherchent par leur nom.
 
-## Exporting a model
+## Exporter un modèle
 
-1. Open the `.blend` of the group and select the root empty of the model with all its children.
-2. Move the root to the world origin for the export.
-3. File > Export > glTF 2.0, format glTF Binary, with "Selected Objects", "Apply Modifiers" and "+Y Up" ticked,
-   animations off.
-4. Save as `frontend/public/models/<model>.glb`, the name listed in `frontend/src/scene/assets.ts`.
+1. Ouvrir le `.blend` du groupe et sélectionner l'objet vide racine du modèle avec tous ses enfants.
+2. Placer la racine à l'origine du monde pour l'export.
+3. Fichier > Exporter > glTF 2.0, format glTF Binary, avec « Selected Objects », « Apply Modifiers » et « +Y Up »
+   cochés, animations désactivées.
+4. Enregistrer sous `frontend/public/models/<modèle>.glb`, le nom listé dans `frontend/src/scene/assets.ts`.
 
-A new model also needs an entry in `MODEL_NAMES`, and in `CAMP_LAYOUT` if it stands outdoors.
+Un nouveau modèle doit aussi être ajouté à `MODEL_NAMES`, et à `CAMP_LAYOUT` s'il est à l'extérieur.
 
-## The CRT TV and the Minitel
+## La télévision cathodique et le Minitel
 
-They come from Sketchfab downloads (see [CREDITS.md](CREDITS.md)), which are not kept in the repo: 30.7 MB for the TV
-and 10.5 MB for the Minitel. They were prepared in Blender, then exported as above with the image format set to WebP
-(quality 80):
+Ils viennent de téléchargements Sketchfab (voir [credits.md](credits.md)), qui ne sont pas gardés dans le dépôt :
+30,7 Mo pour la télévision et 10,5 Mo pour le Minitel. Ils ont été préparés dans Blender, puis exportés comme
+ci-dessus avec le format d'image réglé sur WebP (qualité 80) :
 
-1. Import the glTF and apply the transforms of the Sketchfab root nodes to the meshes, then delete the empties.
-2. TV: keep the first UV map, drop the specular map, scale the textures down to 1024 px. Minitel: delete the power
-   cord and its plug, decimate the keys to a quarter (Decimate modifier, ratio 0.25), give the keys their single shared
-   material, join everything into one mesh, scale the 2048 px textures down to 1024 px and the 1024 px ones to 512 px.
-3. Turn the front to -Y, put the origin at the centre of the footprint on the floor. The TV is scaled by 1.8, a
-   28-inch set of 0.71 m by 0.60 m. The Minitel is scaled to 0.27 m high.
-4. Add the `Screen` object, child of the root: a grid facing -Y with 0..1 UVs, 2 to 3 mm in front of the glass.
-   On the TV it is 16 by 12 cells following the curve of the tube, its corners pulled in a little so they stay inside
-   the bezel. On the Minitel it is a flat quad of 0.208 m by 0.151 m.
-5. Export to `crt-tv.glb` and `minitel.glb`: 0.15 MB and 0.53 MB.
+1. Importer le glTF et appliquer les transformations des nœuds racines Sketchfab aux maillages, puis supprimer les
+   objets vides.
+2. Télévision : garder la première carte UV, retirer la carte spéculaire, réduire les textures à 1024 px. Minitel :
+   supprimer le cordon d'alimentation et sa prise, réduire les touches au quart (modificateur Decimate, ratio 0,25),
+   donner aux touches leur matériau commun, tout joindre en un seul maillage, réduire les textures de 2048 px à
+   1024 px et celles de 1024 px à 512 px.
+3. Tourner l'avant vers -Y, placer l'origine au centre de l'emprise au sol. La télévision est agrandie de 1,8 : un
+   poste de 28 pouces de 0,71 m sur 0,60 m. Le Minitel est mis à 0,27 m de haut.
+4. Ajouter l'objet `Screen`, enfant de la racine : une grille tournée vers -Y avec des UV de 0 à 1, à 2 ou 3 mm
+   devant la vitre. Sur la télévision, c'est une grille de 16 sur 12 cellules qui suit la courbe du tube, ses coins
+   un peu rentrés pour rester dans le cadre. Sur le Minitel, c'est un quadrilatère plat de 0,208 m sur 0,151 m.
+5. Exporter vers `crt-tv.glb` et `minitel.glb` : 0,15 Mo et 0,53 Mo.
 
-`television-01` and `television-02` come from Poly Haven (CC0, glTF with 1024 px textures). They already face -Y with
-their origin on the floor, so they only need three steps:
+`television-01` et `television-02` viennent de Poly Haven (CC0, glTF avec des textures de 1024 px). Elles sont déjà
+tournées vers -Y avec leur origine au sol, il ne faut donc que trois étapes :
 
-1. Scale them to fill a shelf of the wall, 0.71 m wide and 0.60 m high: 1.18 for Television 01, 1.46 for
-   Television 02. Move them back so that their front stands where the front of `crt-tv` stands.
-2. Add the `Screen` object as above, 16 by 12 cells following the glass, 3 mm in front of it.
-3. Export with the image format set to WebP (quality 75): 0.27 MB and 0.20 MB.
+1. Les mettre à l'échelle pour remplir une case du mur, 0,71 m de large et 0,60 m de haut : 1,18 pour Television 01,
+   1,46 pour Television 02. Les reculer pour que leur façade soit là où se trouve celle de `crt-tv`.
+2. Ajouter l'objet `Screen` comme ci-dessus, 16 sur 12 cellules qui suivent la vitre, à 3 mm devant elle.
+3. Exporter avec le format d'image réglé sur WebP (qualité 75) : 0,27 Mo et 0,20 Mo.
 
-## Rocks and dead tree
+## Rochers et arbre mort
 
-The three rocks are [Poly Haven](https://polyhaven.com) scans of Namaqualand boulders (CC0), taken as glTF with 1k
-textures. Each one is prepared the same way in Blender:
+Les trois rochers sont des scans [Poly Haven](https://polyhaven.com) de blocs du Namaqualand (CC0), pris en glTF avec
+des textures 1k. Chacun est préparé de la même façon dans Blender :
 
-1. Import the glTF, apply the transforms, scale the rock to the size of the one it replaces (2.6 m, 1.9 m, 3.2 m
-   along its longest side).
-2. Decimate it (Decimate modifier, collapse) down to 600 to 800 triangles.
-3. Multiply the colour map by the occlusion channel of the ARM map, then drop the ARM map: the rock stays fully rough.
-   Scale the colour map down to 512 px and the normal map to 256 px.
-4. Centre the footprint on the origin and sink the rock by 6 % of its height, so that it sits in the sand.
-5. Export as above with the image format set to WebP (quality 78).
+1. Importer le glTF, appliquer les transformations, mettre le rocher à la taille de celui qu'il remplace (2,6 m,
+   1,9 m, 3,2 m sur son plus grand côté).
+2. Le réduire (modificateur Decimate, collapse) à 600 à 800 triangles.
+3. Multiplier la carte de couleur par le canal d'occlusion de la carte ARM, puis retirer la carte ARM : le rocher
+   reste entièrement rugueux. Réduire la carte de couleur à 512 px et la carte de normales à 256 px.
+4. Centrer l'emprise sur l'origine et enfoncer le rocher de 6 % de sa hauteur, pour qu'il repose dans le sable.
+5. Exporter comme ci-dessus avec le format d'image réglé sur WebP (qualité 78).
 
-`dead-acacia` is now a dead quiver tree, the tree of the Namib: the Poly Haven `dead_quiver_trunk` scan, scaled by
-1.15 and decimated to 500 triangles, crowned with our own forked branches (tapered cylinders forking in two three
-times), whose colour is baked into a 128 px texture. The file keeps its old name so the code does not change.
+`dead-acacia` est désormais un kokerboom mort, l'arbre du Namib : le scan Poly Haven `dead_quiver_trunk`, agrandi de
+1,15 et réduit à 500 triangles, couronné de nos propres branches fourchues (cylindres effilés qui se divisent en deux
+trois fois), dont la couleur est cuite dans une texture de 128 px. Le fichier garde son ancien nom pour que le code
+ne change pas.
 
-## Robots and camp equipment
+## Robots et équipement du camp
 
-The robots (`mule-qrx16`, `scout-ch2019`, `drone`) and the camp equipment (`tent-lab`, `solar-array`,
-`wind-turbine`, `antenna`, `weather-mast`, `water-tank`, `battery`, `helipad`) are our own, built in Blender by a
-Python script:
+Les robots (`mule-qrx16`, `scout-ch2019`, `drone`) et l'équipement du camp (`tent-lab`, `solar-array`,
+`wind-turbine`, `antenna`, `weather-mast`, `water-tank`, `battery`, `helipad`) sont les nôtres, construits dans
+Blender par un script Python :
 
-1. Shapes with bevelled edges (boxes, cylinders, revolved profiles for the tyres and rims, tubes for frames and
-   arms), smooth shaded by angle (40 degrees).
-2. One procedural material per surface (paint, rubber, steel, glass, lights): base colour with noise, grime in the
-   crevices (ambient occlusion), sand dust on the faces turned up, and a bump for tyre tread and panel lines.
-3. All meshes of a model unwrapped together (Smart UV Project) and baked with Cycles into one colour map and one
-   normal map: 512 px for the mule, the field lab, the solar array and the helipad, 256 px for the others. Only the
-   models with tread, panel lines or matting get a normal map. The materials then keep only these maps, with their
-   roughness and metalness as plain values, and an emission for the lights. Metalness stays at 0.35 at most: the
-   drone feed has no environment map, and a fully metallic surface would render almost black.
-4. Some carry Poly Haven props (CC0, see [CREDITS.md](CREDITS.md)), decimated and joined to their body with their
-   own 256 px colour and 128 px normal maps, their ARM map dropped: jerrycans and a crate on the mule, crates and a drum by the field lab, jerrycans by the water
-   tank, a generator by the batteries.
-5. Export as above, WebP quality 78.
+1. Des formes aux arêtes biseautées (boîtes, cylindres, profils de révolution pour les pneus et les jantes, tubes
+   pour les châssis et les bras), lissées selon l'angle (40 degrés).
+2. Un matériau procédural par surface (peinture, caoutchouc, acier, verre, feux) : couleur de base avec du bruit,
+   saleté dans les creux (occlusion ambiante), poussière de sable sur les faces tournées vers le haut, et du relief
+   pour les sculptures des pneus et les lignes des panneaux.
+3. Tous les maillages d'un modèle dépliés ensemble (Smart UV Project) et cuits avec Cycles dans une carte de couleur
+   et une carte de normales : 512 px pour la mule, le laboratoire de terrain, le champ solaire et l'héliport, 256 px
+   pour les autres. Seuls les modèles avec des sculptures, des lignes de panneaux ou un aspect mat ont une carte de
+   normales. Les matériaux ne gardent ensuite que ces cartes, avec leur rugosité et leur aspect métallique en valeurs
+   fixes, et une émission pour les feux. L'aspect métallique reste à 0,35 au plus : le flux du drone n'a pas de carte
+   d'environnement, et une surface entièrement métallique serait rendue presque noire.
+4. Certains portent des accessoires Poly Haven (CC0, voir [credits.md](credits.md)), réduits et joints à leur corps
+   avec leurs propres cartes de couleur de 256 px et de normales de 128 px, sans leur carte ARM : des jerricans et
+   une caisse sur la mule, des caisses et un fût près du laboratoire de terrain, des jerricans près de la citerne,
+   un groupe électrogène près des batteries.
+5. Exporter comme ci-dessus, WebP qualité 78.
 
-The helipad has three charging pads wired to a charger, where the drones land to recharge. The moving parts
-(wheels, propellers, sensor head, rotor, dish, anemometer, windsock) keep their pivot where the old
-models had it, so the viewer and its tests do not change.
+L'héliport a trois plots de recharge reliés à un chargeur, où les drones se posent pour se recharger. Les pièces
+mobiles (roues, hélices, tête du capteur, rotor, parabole, anémomètre, manche à air) gardent leur pivot là où les
+anciens modèles l'avaient, pour que la vue et ses tests ne changent pas.
 
-`viper` (a Peringuey's adder, its body swept along an S curve, dark blotches from a Voronoi pattern) is built the same
-way, with a 256 px colour map and no normal map.
+`viper` (une vipère de Peringuey, son corps balayé le long d'une courbe en S, des taches sombres tirées d'un motif de
+Voronoi) est construite de la même façon, avec une carte de couleur de 256 px et sans carte de normales.
 
-## Looking at the result
+## Voir le résultat
 
 ```sh
 cd frontend
@@ -127,4 +146,4 @@ npm install
 npm run dev
 ```
 
-Click the view to take the pointer and turn the head, press Escape to release it.
+Cliquer sur la vue pour prendre le pointeur et tourner la tête, appuyer sur Échap pour le relâcher.
