@@ -648,7 +648,11 @@ it("runs the mission clock: a day of watch in four and a half minutes, then the 
   expect(readouts.get('[data-hud="clock"]')?.textContent).toBe("12:30");
   expect(viewer.render).toHaveBeenLastCalledWith(135, expect.objectContaining({ day: 1, minute: 750 }));
 
-  frames[1](270000);
+  // The countdowns of the crises of the afternoon hold the clock some seconds more.
+  const day = () => readouts.get('[data-hud="day"]')?.textContent;
+  for (let second = 136; second <= 360 && day()?.startsWith("Jour 1"); second += 1) {
+    frames.at(-1)!(second * 1000);
+  }
   expect(readouts.get('[data-hud="day"]')?.textContent).toBe("Jour 2 / 4 · Désert du Namib");
   expect(readouts.get('[data-hud="clock"]')?.textContent).toBe("05:00");
 });

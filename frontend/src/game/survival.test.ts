@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { applyCommand } from "./commands";
 import { DAY_END, DAY_START, type MissionState, RAID_DAYS, startMission } from "./state";
 import { BODY_TEMPERATURE, HEAT_STROKE, isCooled, NIGHT_WATER, survive } from "./survival";
-import { tick } from "./tick";
+import { playThrough } from "./tick";
 
 const NOON = 12 * 60;
 const HOTTEST = 14 * 60;
@@ -108,7 +108,7 @@ describe("survival over the raid", () => {
   function raid(start: MissionState): MissionState {
     let state = start;
     for (let minute = 0; minute < RAID_DAYS * DAY && state.outcome === "running"; minute += 1) {
-      state = tick({ ...state, crises: [] }, 1);
+      state = playThrough({ ...state, crises: [] }, 1);
     }
     return state;
   }

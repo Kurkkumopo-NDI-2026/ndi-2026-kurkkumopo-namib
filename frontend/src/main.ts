@@ -10,7 +10,7 @@ import { runCountdown } from "./game/decisions";
 import { remembered } from "./game/projection";
 import { MISSION_MINUTES_PER_SECOND, startMission } from "./game/state";
 import { flySurvey } from "./game/survey";
-import { tick } from "./game/tick";
+import { playThrough } from "./game/tick";
 import { heedOrder, runVigilance } from "./game/vigilance";
 import { BROWSER_WIRES, createRemote } from "./mira/remote";
 import { crisisAnswer, nowLines } from "./mira/reply";
@@ -351,7 +351,7 @@ const frame = (milliseconds: number): void => {
   mission = runVigilance(mission, elapsed);
   mission = runCountdown(mission, elapsed);
   mission = flySurvey(mission, elapsed, viewer.sight);
-  mission = tick(mission, elapsed * MISSION_MINUTES_PER_SECOND);
+  mission = playThrough(mission, elapsed * MISSION_MINUTES_PER_SECOND);
   // MIRA stays quiet while she leads the visit.
   remote.advise(isRunning(tutorial) ? [] : suggestions(mission));
   const view = viewer.render(playSeconds, mission);
