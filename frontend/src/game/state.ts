@@ -132,6 +132,23 @@ export interface Crisis {
   readonly secondsLeft: number;
 }
 
+/** Who closed a crisis: the explorer, the countdown run out on him, or MIRA in his place. */
+export type DecidedBy = "explorer" | "timeout" | "mira";
+
+/** A crisis as it was closed, and with what. */
+export interface Decision {
+  readonly crisis: number;
+  readonly kind: CrisisKind;
+  readonly title: string;
+  readonly day: number;
+  readonly minute: number;
+  /** The option taken, by its index, with its label and its cost in words. */
+  readonly option: number;
+  readonly label: string;
+  readonly cost: string;
+  readonly by: DecidedBy;
+}
+
 /** Something announced before it happens, so that getting ready pays off. */
 export interface Forecast {
   readonly kind: CrisisKind;
@@ -247,6 +264,8 @@ export interface MissionState {
   readonly plannedDay: number;
   /** Crises opened so far, which numbers the next one. */
   readonly crisesOpened: number;
+  /** The last crises closed, oldest first. */
+  readonly decisions: readonly Decision[];
   readonly storm: Storm | null;
   readonly snake: Snake | null;
   readonly kit: KitCheck;
@@ -299,6 +318,7 @@ export function startMission(seed: number): MissionState {
     upcoming: [],
     plannedDay: 0,
     crisesOpened: 0,
+    decisions: [],
     storm: null,
     snake: null,
     kit: { day: 0, checked: [], faulty: null, level: 100, fixed: false, leavesAt: DAY_START },

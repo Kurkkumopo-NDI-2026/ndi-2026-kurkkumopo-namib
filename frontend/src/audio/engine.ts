@@ -3,7 +3,7 @@ import { type MissionState, startMission } from "../game/state";
 import { type Conversation, handOver, pressKey, speak, startConversation, tick, typingOf } from "../mira/conversation";
 import { SCREEN_PAGES } from "../scene/screens";
 import type { FocusTarget } from "../view/focus";
-import { cues, keyCue, type Moment, orderCue } from "./cues";
+import { type Alert, alarmPace, cues, keyCue, type Moment, orderCue } from "./cues";
 import { createPlayer, type Player, type SoundContext } from "./player";
 import { type CueId, RECIPES } from "./recipes";
 import { loadSettings, outputGain, type SoundKnob, type SoundSettings, saveSettings, type Store, turn } from "./settings";
@@ -17,6 +17,8 @@ export interface PageState {
   readonly paused: boolean;
   /** An order proposed by MIRA or the QG is shown. */
   readonly proposal: boolean;
+  /** The crisis waiting for an answer, or `null`. */
+  readonly alert: Alert | null;
 }
 
 /** The sound of the game, fed once per frame. */
@@ -54,6 +56,9 @@ export function createSound(open: () => SoundContext | null, store: Store): Soun
   let previous: Moment | null = null;
   let ordered = false;
   let nextBeat = 0;
+  /** The crisis waiting and whether it was looked at, as last heard, and when its alarm sounds again. */
+  let ringing = "";
+  let nextAlarm = 0;
 
   const play = (cue: CueId | null, share = 1): void => {
     if (player && cue) {
@@ -66,6 +71,24 @@ export function createSound(open: () => SoundContext | null, store: Store): Soun
     if (level > 0 && now >= nextBeat) {
       play("heartbeat", level);
       nextBeat = now + 60 / bpm;
+    }
+  };
+
+  /**
+   * The alarm of a crisis waiting, at its own pace. It first sounds as the crisis opens, and is first reminded of once
+   * looked at, a whole pace later.
+   */
+  const ring = (alert: Alert | null, paused: boolean): void => {
+    const key = alert ? `${alert.crisis} ${alert.acknowledged}` : "";
+    if (key !== ringing) {
+      ringing = key;
+      nextAlarm = alert ? now + alarmPace(alert).every : 0;
+      return;
+    }
+    if (alert && !paused && now >= nextAlarm) {
+      const { cue, every } = alarmPace(alert);
+      play(cue);
+      nextAlarm = now + every;
     }
   };
 
@@ -92,6 +115,7 @@ export function createSound(open: () => SoundContext | null, store: Store): Soun
         proposal: page.proposal,
         minitel: typingOf(minitel, seconds),
         ordered,
+        alert: page.alert,
       };
       const raised = previous ? cues(previous, moment) : [];
       previous = moment;
@@ -105,6 +129,7 @@ export function createSound(open: () => SoundContext | null, store: Store): Soun
         play(cue);
       }
       beat(scape.heart.level, scape.heart.bpm);
+      ring(page.alert, page.paused);
     },
     say(sentences) {
       minitel = speak(minitel, sentences, now);

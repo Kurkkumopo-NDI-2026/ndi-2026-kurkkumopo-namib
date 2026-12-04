@@ -1,13 +1,26 @@
 import { describe, expect, it } from "vitest";
 import { applyCommand } from "../game/commands";
 import { type Crisis, type MissionState, startMission } from "../game/state";
-import { cues, FAST_TICK_FROM, isRefused, keyCue, type Moment, orderCue, TICK_FROM } from "./cues";
+import {
+  ALARM_EVERY,
+  alarmPace,
+  cues,
+  FAST_TICK_FROM,
+  HURRIED_ALARM_EVERY,
+  isRefused,
+  keyCue,
+  type Moment,
+  orderCue,
+  REMINDER_EVERY,
+  TICK_FROM,
+} from "./cues";
 
 const MORNING = startMission(2019);
 const QUIET = { typed: 0, draft: 0, busy: false, waiting: false, checking: false };
 
 function moment(change: Partial<Moment> = {}): Moment {
-  return { mission: MORNING, focused: null, paused: false, proposal: false, minitel: QUIET, ordered: false, ...change };
+  const quiet = { mission: MORNING, focused: null, paused: false, proposal: false, minitel: QUIET, ordered: false };
+  return { ...quiet, alert: null, ...change };
 }
 
 function crisis(id: number, kind: Crisis["kind"], secondsLeft = 30): Crisis {
@@ -39,9 +52,9 @@ describe("cues of the page", () => {
 
   it("clicks as MIRA types, chirps as she starts, warbles while she waits, and checks presence", () => {
     expect(cues(moment(), moment({ minitel: { ...QUIET, typed: 3, busy: true } }))).toEqual(["miraKey", "modem"]);
-    expect(cues(moment({ minitel: { ...QUIET, busy: true } }), moment({ minitel: { ...QUIET, busy: true, typed: 1 } }))).toEqual([
-      "miraKey",
-    ]);
+    expect(
+      cues(moment({ minitel: { ...QUIET, busy: true } }), moment({ minitel: { ...QUIET, busy: true, typed: 1 } })),
+    ).toEqual(["miraKey"]);
     expect(cues(moment(), moment({ minitel: { ...QUIET, waiting: true } }))).toEqual(["thinking"]);
     expect(cues(moment(), moment({ minitel: { ...QUIET, checking: true } }))).toEqual(["presence"]);
   });
@@ -62,8 +75,10 @@ describe("cues of the mission", () => {
 
   it("chimes a crisis Stéphane closed in time, and fails one MIRA took over or that ran out", () => {
     const open = withMission({ crises: [crisis(1, "snake")], crisesOpened: 1 });
-    const closed = (reaction: { seconds: number; allowed: number }, takeover: MissionState["vigilance"]["takeover"] = null) =>
-      withMission({ crisesOpened: 1, vigilance: { ...MORNING.vigilance, reactions: [reaction], takeover } });
+    const closed = (
+      reaction: { seconds: number; allowed: number },
+      takeover: MissionState["vigilance"]["takeover"] = null,
+    ) => withMission({ crisesOpened: 1, vigilance: { ...MORNING.vigilance, reactions: [reaction], takeover } });
     expect(cues(open, closed({ seconds: 5, allowed: 30 }))).toEqual(["resolved"]);
     expect(cues(open, closed({ seconds: 30, allowed: 30 }))).toContain("failed");
     const takeover = { crisis: 1, title: "", option: "", level: "tired" as const };
@@ -79,6 +94,27 @@ describe("cues of the mission", () => {
     expect(cues(left(FAST_TICK_FROM - 0.4), left(FAST_TICK_FROM - 0.6))).toEqual(["tick"]);
     expect(cues(left(3.2), left(3.1))).toEqual([]);
     expect(cues(withMission({ crisesOpened: 1 }), left(9))).toEqual(["alarmKit"]);
+  });
+
+  it("leaves the last seconds to the alarm while no one has looked at the crisis", () => {
+    const alert = { crisis: 1, kind: "kit" as const, acknowledged: false, secondsLeft: 9 };
+    const left = (secondsLeft: number, acknowledged: boolean) => ({
+      ...withMission({ crises: [crisis(1, "kit", secondsLeft)], crisesOpened: 1 }),
+      alert: { ...alert, acknowledged, secondsLeft },
+    });
+    expect(cues(left(TICK_FROM + 0.5, false), left(TICK_FROM - 0.1, false))).toEqual([]);
+    expect(cues(left(TICK_FROM + 0.5, true), left(TICK_FROM - 0.1, true))).toEqual(["tick"]);
+  });
+
+  it("repeats the alarm of its kind until the crisis is looked at, faster at the end, then a soft reminder", () => {
+    const alert = { crisis: 1, kind: "sandstorm" as const, acknowledged: false, secondsLeft: 25 };
+    expect(alarmPace(alert)).toEqual({ cue: "beepSandstorm", every: ALARM_EVERY });
+    expect(alarmPace({ ...alert, kind: "snake", secondsLeft: TICK_FROM })).toEqual({
+      cue: "beepSnake",
+      every: HURRIED_ALARM_EVERY,
+    });
+    expect(alarmPace({ ...alert, kind: "kit" }).cue).toBe("beepKit");
+    expect(alarmPace({ ...alert, acknowledged: true })).toEqual({ cue: "reminder", every: REMINDER_EVERY });
   });
 
   it("gives a soft notice for a new forecast only", () => {

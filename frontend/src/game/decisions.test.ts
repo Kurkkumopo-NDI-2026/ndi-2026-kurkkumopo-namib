@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { decide, openCrisis, runCountdown, STORM_MINUTES } from "./decisions";
+import { DECISIONS_KEPT, decide, openCrisis, runCountdown, STORM_MINUTES } from "./decisions";
 import { KIT_CHECK_MINUTE, KIT_FIX_MINUTES } from "./kit";
 import { carryOn, keepAway, trackSnake } from "./snake";
 import { DAY_END, type MachineStatus, type MissionState, startMission } from "./state";
@@ -53,9 +53,9 @@ describe("snake crisis", () => {
   const snakeAt = (): MissionState => openCrisis({ ...startMission(2019), minute: 8 * 60 }, "snake");
   const closed = (): MissionState => ({ ...snakeAt(), crises: [] });
 
-  it("opens with three options and twenty seconds", () => {
+  it("opens with three options and thirty seconds", () => {
     const [crisis] = snakeAt().crises;
-    expect(crisis).toMatchObject({ kind: "snake", title: "CH2019 : SERPENT PRES DU CAMP", secondsLeft: 20 });
+    expect(crisis).toMatchObject({ kind: "snake", title: "CH2019 : SERPENT PRES DU CAMP", secondsLeft: 30 });
     expect(crisis.options.map(({ cost }) => cost)).toEqual([
       "Aucun risque, mais les robots restent au camp 60 min et leur travail s'arrête",
       "30 % de la batterie d'un drone au camp ; sans drone assez chargé, les robots restent exposés",
@@ -64,17 +64,17 @@ describe("snake crisis", () => {
   });
 
   it("keeps the robots away, sends a drone after it, or carries on", () => {
-    const vigilance = expect.anything();
-    expect(decide(snakeAt(), 1, 0)).toEqual({ ...keepAway(closed()), vigilance });
-    expect(decide(snakeAt(), 1, 1)).toEqual({ ...trackSnake(closed()), vigilance });
-    expect(runCountdown(snakeAt(), 20)).toEqual({ ...carryOn(closed()), vigilance });
+    const noted = { vigilance: expect.anything(), decisions: expect.anything() };
+    expect(decide(snakeAt(), 1, 0)).toEqual({ ...keepAway(closed()), ...noted });
+    expect(decide(snakeAt(), 1, 1)).toEqual({ ...trackSnake(closed()), ...noted });
+    expect(runCountdown(snakeAt(), 30)).toEqual({ ...carryOn(closed()), ...noted });
   });
 });
 
 describe("kit crisis", () => {
-  it("opens named after the faulty item, with two options and twenty seconds", () => {
+  it("opens named after the faulty item, with two options and thirty seconds", () => {
     const [crisis] = beaconLow().crises;
-    expect(crisis).toMatchObject({ kind: "kit", title: "BALISE : PILE A 34 %", secondsLeft: 20 });
+    expect(crisis).toMatchObject({ kind: "kit", title: "BALISE : PILE A 34 %", secondsLeft: 30 });
     expect(crisis.options.map(({ label }) => label)).toEqual(["REPARER AVANT LE DEPART", "PARTIR TEL QUEL"]);
     expect(crisis.options[1].cost).toBe("Le travail du jour avance 25 % moins vite");
   });
@@ -84,7 +84,11 @@ describe("kit crisis", () => {
     const left = decide(beaconLow(), 1, 1);
     expect(left.kit.fixed).toBe(false);
     expect(left.resources).toEqual(beaconLow().resources);
-    expect(runCountdown(beaconLow(), 20)).toEqual({ ...left, vigilance: expect.anything() });
+    expect(runCountdown(beaconLow(), 30)).toEqual({
+      ...left,
+      vigilance: expect.anything(),
+      decisions: expect.anything(),
+    });
   });
 });
 
@@ -121,7 +125,10 @@ describe("decide", () => {
   it("does not mend a damaged robot by luck", () => {
     for (let seed = 0; seed < 30; seed += 1) {
       const state = stormAt(seed);
-      const worn = { ...state, machines: { ...state.machines, scout: { ...state.machines.scout, status: "degraded" as const } } };
+      const worn = {
+        ...state,
+        machines: { ...state.machines, scout: { ...state.machines.scout, status: "degraded" as const } },
+      };
       expect(decide(worn, 1, CARRY_ON).machines.scout.status).not.toBe("ok");
     }
   });
@@ -145,6 +152,29 @@ describe("decide", () => {
     expect(state.vigilance.reactions).toEqual([{ seconds: 4.5, allowed: 30 }]);
   });
 
+  it("keeps what was taken, by whom, when, the last few only", () => {
+    const state = { ...stormAt(1), day: 2, minute: 600 };
+    expect(decide(state, 1, SAFE).decisions).toEqual([
+      {
+        crisis: 1,
+        kind: "sandstorm",
+        title: "Tempête de sable sur le camp",
+        day: 2,
+        minute: 600,
+        option: SAFE,
+        label: state.crises[0].options[SAFE].label,
+        cost: state.crises[0].options[SAFE].cost,
+        by: "explorer",
+      },
+    ]);
+    const full = {
+      ...state,
+      decisions: Array.from({ length: DECISIONS_KEPT }, () => decide(state, 1, SAFE).decisions[0]),
+    };
+    expect(decide(full, 1, CARRY_ON).decisions).toHaveLength(DECISIONS_KEPT);
+    expect(decide(full, 1, CARRY_ON).decisions.at(-1)?.option).toBe(CARRY_ON);
+  });
+
   it("changes nothing for an unknown crisis or option", () => {
     const state = stormAt(1);
     expect(decide(state, 9, SAFE)).toBe(state);
@@ -165,7 +195,7 @@ describe("runCountdown", () => {
     expect(state.vigilance.takeover).toBeNull();
     const late = stormAt(2019);
     const timedOut = { ...late, crises: late.crises.map((crisis) => ({ ...crisis, secondsLeft: 0 })) };
-    expect(state).toEqual(decide(timedOut, 1, CARRY_ON));
+    expect(state).toEqual(decide(timedOut, 1, CARRY_ON, "timeout"));
   });
 
   it("notes a countdown that ran out as a reaction that took all its seconds", () => {
@@ -184,6 +214,8 @@ describe("runCountdown", () => {
       option: "Tout mettre à l'abri : rappeler les robots, replier les panneaux, freiner les éoliennes",
       level: "tired",
     });
+    expect(state.decisions.map(({ option, by }) => ({ option, by }))).toEqual([{ option: 0, by: "mira" }]);
+    expect(runCountdown(stormAt(2019), 31).decisions.map(({ by }) => by)).toEqual(["timeout"]);
   });
 
   it("does not wait the full time for an unresponsive explorer", () => {

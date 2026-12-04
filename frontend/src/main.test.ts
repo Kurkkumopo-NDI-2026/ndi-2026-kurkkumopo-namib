@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { MissionState } from "./game/state";
+import type { Suggestion } from "./mira/suggestions";
 import { MODEL_NAMES } from "./scene/assets";
 import { advance, miraLines, TUTORIAL_START } from "./view/tutorial";
 
@@ -38,6 +39,9 @@ const setPixelRatio = vi.fn();
 const shadowMap = { enabled: false };
 
 vi.mock("./viewer", () => ({ createViewer }));
+/** MIRA's suggestions, set by each test: none unless it says otherwise. */
+const { suggest } = vi.hoisted(() => ({ suggest: vi.fn((_mission: MissionState): Suggestion[] => []) }));
+vi.mock("./mira/suggestions", async (original) => ({ ...(await original<object>()), suggest }));
 vi.mock("three", () => ({
   WebGLRenderer: class {
     setPixelRatio = setPixelRatio;
@@ -155,6 +159,7 @@ function fakePage() {
 beforeEach(() => {
   vi.resetModules();
   vi.clearAllMocks();
+  suggest.mockReturnValue([]);
   // Whatever the .env of the machine says, the game plays without a backend unless a test sets one.
   vi.stubEnv("VITE_BACKEND_URL", "");
 });
@@ -712,16 +717,61 @@ it("stops the clock on the kit check of the first morning, and lets its countdow
 
   frames[0](1000);
   frames[1](20000);
-  expect(shown()).toMatchObject({ day: 1, crises: [{ kind: "kit", secondsLeft: 20 }] });
+  expect(shown()).toMatchObject({ day: 1, crises: [{ kind: "kit", secondsLeft: 30 }] });
   const stopped = shown().minute;
 
   frames[2](30000);
-  expect(shown()).toMatchObject({ minute: stopped, crises: [{ secondsLeft: 10 }] });
+  expect(shown()).toMatchObject({ minute: stopped, crises: [{ secondsLeft: 20 }] });
 
-  frames[3](45000);
+  frames[3](55000);
   expect(shown().crises).toEqual([]);
   expect(shown().kit).toMatchObject({ day: 1, fixed: false });
   expect(shown().minute).toBeGreaterThan(stopped);
+});
+
+it("answers the crisis open with the number of an option typed on the Minitel", async () => {
+  const { frames, skipTutorial } = fakePage();
+  await import("./main");
+  skipTutorial();
+  const shown = () => viewer.render.mock.lastCall?.[1] as MissionState;
+  const hear = createViewer.mock.calls[0][4] as (text: string, claimed: boolean) => void;
+  frames[0](1000);
+  frames[1](20000);
+  expect(shown().crises).toHaveLength(1);
+  hear("3", false);
+  hear("1", false);
+  frames[2](20100);
+  expect(shown().crises).toEqual([]);
+  expect(shown().decisions.at(-1)).toMatchObject({ option: 0, by: "explorer" });
+});
+
+it("marks a crisis waiting on the HUD, blinking until Stéphane looks at it on the Minitel or Alerts", async () => {
+  const { frames, readouts, skipTutorial, pause, press } = fakePage();
+  await import("./main");
+  skipTutorial();
+  const mark = () => readouts.get("#alert") as unknown as { hidden: boolean; textContent: string; className: string };
+  frames[0](1000);
+  expect(mark()).toMatchObject({ hidden: true, textContent: "", className: "hud-alert" });
+  frames[1](20000);
+  expect(mark()).toMatchObject({
+    hidden: false,
+    textContent: "ALERTE · CONSULTE MIRA · 30 s",
+    className: "hud-alert waiting",
+  });
+  viewer.render.mockReturnValueOnce({ ...seatedFrame, focused: "Screen_Alerts" });
+  frames[2](21000);
+  expect(mark()).toMatchObject({ textContent: "Décide au Minitel ou aux Alertes · 29 s", className: "hud-alert" });
+  frames[3](22000);
+  expect(mark().className).toBe("hud-alert");
+  // A mission started again opens its own crises, not looked at yet.
+  pause();
+  press("Digit3", "3");
+  pause();
+  press("Digit2", "2");
+  frames[4](23000);
+  expect(mark().hidden).toBe(true);
+  frames[5](42000);
+  expect(mark().className).toBe("hud-alert waiting");
 });
 
 describe("the tutorial", () => {
@@ -845,6 +895,84 @@ describe("without a backend", () => {
     expect(viewer.say).not.toHaveBeenCalled();
     expect(readouts.get("[data-link]")).toMatchObject({ hidden: true, textContent: "" });
     expect(readouts.get("#proposal")).toMatchObject({ hidden: true });
+  });
+});
+
+describe("MIRA's suggestions", () => {
+  const LAB: Suggestion = {
+    id: "energy-lab",
+    priority: "urgent",
+    text: "Le labo boit pour rien : mets-le en veille.",
+    command: { type: "standby", device: "lab", standby: true },
+    hint: "",
+    effect: [],
+    crisis: null,
+  };
+  const DRONE: Suggestion = {
+    ...LAB,
+    id: "objective-drone",
+    priority: "useful",
+    text: "La dune 7 attend.",
+    command: null,
+    hint: "Ouvre la vue drone.",
+  };
+  const text = (readouts: Map<string, { textContent: string }>, field: string) =>
+    readouts.get(`[data-proposal="${field}"]`)?.textContent;
+
+  it("stay silent during the visit, then come on the panel and the Minitel, accepted with O on any screen", async () => {
+    suggest.mockReturnValue([LAB]);
+    const { frames, readouts, start, pause, press, answers } = fakePage();
+    await import("./main");
+    const shown = () => viewer.render.mock.lastCall?.[1] as MissionState;
+    start();
+    frames[0](1000);
+    expect(readouts.get("#proposal")).toMatchObject({ hidden: true });
+    expect(viewer.say).not.toHaveBeenCalledWith(["LE LABO BOIT POUR RIEN : METS-LE EN VEILLE."]);
+
+    pause();
+    press("Digit2", "2");
+    frames[1](2000);
+    expect(viewer.say).toHaveBeenCalledWith(["LE LABO BOIT POUR RIEN : METS-LE EN VEILLE."]);
+    // A proposal shows from the next frame on.
+    expect(readouts.get("#proposal")).toMatchObject({ hidden: true });
+    frames[2](2100);
+    expect(readouts.get("#proposal")).toMatchObject({ hidden: false });
+    expect(text(readouts, "source")).toBe("MIRA · urgent");
+    expect(text(readouts, "order")).toBe("Mettre le labo en veille");
+    expect(text(readouts, "reason")).toBe("Le labo boit pour rien : mets-le en veille.");
+    expect(readouts.get('[data-proposal="keys"]')).toMatchObject({ hidden: false });
+    expect(answers.map(({ hidden }) => hidden)).toEqual([false, false]);
+
+    viewer.render.mockReturnValueOnce({ ...seatedFrame, focused: "Screen_Alerts" });
+    frames[3](2500);
+    press("KeyO", "o");
+    frames[4](3000);
+    expect(shown().devices.lab.standby).toBe(true);
+  });
+
+  it("show what to do without an order as a hint, with nothing to accept", async () => {
+    suggest.mockReturnValue([DRONE]);
+    const { frames, readouts, skipTutorial, answers } = fakePage();
+    await import("./main");
+    skipTutorial();
+    frames[0](1000);
+    expect(readouts.get("#proposal")).toMatchObject({ hidden: false });
+    expect(text(readouts, "source")).toBe("MIRA conseille");
+    expect(text(readouts, "order")).toBe("La dune 7 attend.");
+    expect(text(readouts, "reason")).toBe("Ouvre la vue drone.");
+    expect(readouts.get('[data-proposal="keys"]')).toMatchObject({ hidden: true, textContent: "" });
+    expect(answers.map(({ hidden }) => hidden)).toEqual([true, true]);
+  });
+
+  it("say what to do now on coming back to the Minitel once the visit is over", async () => {
+    suggest.mockReturnValue([DRONE]);
+    const { frames, skipTutorial } = fakePage();
+    await import("./main");
+    skipTutorial();
+    frames[0](1000);
+    viewer.render.mockReturnValueOnce({ ...seatedFrame, focused: "Screen_Minitel" });
+    frames[1](1100);
+    expect(viewer.say).toHaveBeenLastCalledWith(["MAINTENANT : LA DUNE 7 ATTEND.", "OUVRE LA VUE DRONE."]);
   });
 });
 

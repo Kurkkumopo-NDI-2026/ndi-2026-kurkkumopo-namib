@@ -331,13 +331,38 @@ body {
 }
 
 /* An order MIRA or the QG proposes: in sight on every monitor too, its buttons take the cursor when it is free. */
+.hud-alert {
+  position: absolute;
+  top: var(--hud-margin);
+  left: 50%;
+  margin: 0;
+  padding: 8px 18px;
+  transform: translateX(-50%);
+  border: 1px solid #ff5a3c;
+  background: rgb(60 8 0 / 70%);
+  color: #ffb199;
+  font-weight: bold;
+  letter-spacing: 0.08em;
+}
+
+.hud-alert.waiting {
+  animation: alert-blink 0.8s steps(1) infinite;
+}
+
+@keyframes alert-blink {
+  50% {
+    color: #fff;
+    background: rgb(200 30 0 / 85%);
+  }
+}
+
 .hud-proposal {
   position: absolute;
   right: var(--hud-margin);
   bottom: var(--hud-margin);
   grid-template-columns: 1fr 1fr;
   gap: 6px 10px;
-  width: 320px;
+  width: 360px;
   box-sizing: border-box;
   padding: 12px 18px 14px;
   border: 1px solid var(--holo);
@@ -360,6 +385,13 @@ body {
   margin: 2px 0;
   color: #eafcff;
   font-size: 16px;
+}
+
+/* Why MIRA brings it up, or what to do when there is nothing to accept. */
+.hud-proposal .hud-proposal-reason {
+  color: var(--holo);
+  font-size: 13px;
+  line-height: 1.35;
 }
 
 /* What the order would change by tonight, projected by MIRA: one line, sometimes two. */

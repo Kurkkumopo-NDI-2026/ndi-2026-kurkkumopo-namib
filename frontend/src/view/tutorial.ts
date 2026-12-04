@@ -88,8 +88,10 @@ const STEPS: readonly Step[] = [
 
 /** Said at the end of the visit, done or skipped: the console stays the place to come back to. */
 const COME_BACK = "EN CAS DE DOUTE, REVIENS ME VOIR.";
-const FINISHED = ["VISITE TERMINEE. LE RAID COMMENCE.", COME_BACK, "BONNE ROUTE, STEPHANE."];
-const SKIPPED = ["VISITE PASSEE. LE RAID COMMENCE.", COME_BACK];
+/** How to answer what MIRA suggests from now on, unasked. */
+const ANSWER_HER = "JE CONSEILLE. O : OUI. N : NON.";
+const FINISHED = ["VISITE TERMINEE. LE RAID COMMENCE.", COME_BACK, ANSWER_HER, "BONNE ROUTE, STEPHANE."];
+const SKIPPED = ["VISITE PASSEE. LE RAID COMMENCE.", COME_BACK, ANSWER_HER];
 
 /** How far the player is in the tutorial: the rank of the current step, or past the last one when done. */
 export interface Tutorial {

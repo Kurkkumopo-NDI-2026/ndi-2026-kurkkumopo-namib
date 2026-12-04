@@ -95,6 +95,7 @@ describe("miraLines", () => {
     expect(miraLines(advance(TUTORIAL_START, { kind: "skip" }))).toEqual([
       "VISITE PASSEE. LE RAID COMMENCE.",
       "EN CAS DE DOUTE, REVIENS ME VOIR.",
+      "JE CONSEILLE. O : OUI. N : NON.",
     ]);
   });
 

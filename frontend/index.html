@@ -44,14 +44,16 @@
         <output data-ending="score"></output>
         <p data-run-record></p>
       </section>
-      <section id="proposal" class="hud-proposal" aria-label="Ordre proposé" aria-live="polite" hidden>
-        <small data-proposal="source"></small>
+      <p id="alert" class="hud-alert" role="alert" hidden></p>
+      <section id="proposal" class="hud-proposal" aria-label="MIRA" aria-live="polite" hidden>
+        <small data-proposal="source">MIRA</small>
         <p data-proposal="order"></p>
+        <p data-proposal="reason" class="hud-proposal-reason"></p>
         <small data-proposal="effect" class="hud-proposal-effect"></small>
         <small data-proposal="time"></small>
-        <button type="button" data-proposal-answer="yes">1 · Accepter</button>
-        <button type="button" data-proposal-answer="no">2 · Refuser</button>
-        <small>Touches 1 et 2 au poste, sans écran ouvert</small>
+        <button type="button" data-proposal-answer="yes">O · Accepter</button>
+        <button type="button" data-proposal-answer="no">N · Refuser</button>
+        <small data-proposal="keys"></small>
       </section>
       <section id="pause" class="hud-panel hud-pause" aria-label="Menu">
         <h2 data-pause-title>Raid Dune 7</h2>
