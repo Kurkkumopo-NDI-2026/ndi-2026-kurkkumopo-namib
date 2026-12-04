@@ -1,3 +1,5 @@
+import type { ZoneId } from "./zones";
+
 /** Days of the raid, as in the brief of the mission: four days out of the camp. */
 export const RAID_DAYS = 4;
 /** The watch starts before dawn and ends after dusk, in minutes of the day. */
@@ -180,7 +182,17 @@ export interface VigilanceRecord {
 /** A position of the stick on one axis: -1 back or left, 0 neutral, 1 forward or right. */
 export type Stick = -1 | 0 | 1;
 
-/** The drone that maps Dune 7, as flown by the explorer or by MIRA. */
+/**
+ * Who flies the survey drone in the explorer's place, and what for: MIRA mapping by herself once the stick was left
+ * alone, mapping asked by the explorer, a trip to a zone, or station kept behind a machine out at work.
+ */
+export type Autopilot =
+  | { readonly mode: "mira" }
+  | { readonly mode: "map" }
+  | { readonly mode: "goto"; readonly zone: ZoneId }
+  | { readonly mode: "follow"; readonly machine: MachineId };
+
+/** The drone that maps Dune 7, as flown by the explorer or by the autopilot. */
 export interface Survey {
   /** Drone this flight belongs to, null when none flies. Another one starts from the helisurface. */
   readonly drone: MachineId | null;
@@ -189,15 +201,18 @@ export interface Survey {
   readonly z: number;
   /** Radians from +x towards +z: forward is (cos, sin) on (x, z). */
   readonly heading: number;
-  /** The stick as last set by the explorer: turn right is 1, forward is 1. */
-  readonly turn: Stick;
+  /** Height above the sand under the drone, in metres. */
+  readonly altitude: number;
+  /** The stick as last set by the explorer: forward, right and up are 1. */
   readonly thrust: Stick;
+  readonly strafe: Stick;
+  readonly climb: Stick;
   /** Real seconds the stick has been left neutral during this flight. */
   readonly idle: number;
   /** Indices of the cells of Dune 7 mapped so far, in the order they were. */
   readonly mapped: readonly number[];
-  /** MIRA flies the drone while the explorer leaves the stick alone. */
-  readonly autopilot: boolean;
+  /** Who flies in the explorer's place, null while the stick is his. */
+  readonly autopilot: Autopilot | null;
 }
 
 export type Outcome = "running" | "won" | "lost";
@@ -286,6 +301,18 @@ export function startMission(seed: number): MissionState {
     kit: { day: 0, checked: [], faulty: null, level: 100, fixed: false, leavesAt: DAY_START },
     objectives: OBJECTIVES,
     vigilance: { reactions: [], idleSeconds: 0, takeover: null },
-    survey: { drone: null, x: 0, z: 0, heading: 0, turn: 0, thrust: 0, idle: 0, mapped: [], autopilot: false },
+    survey: {
+      drone: null,
+      x: 0,
+      z: 0,
+      heading: 0,
+      altitude: 0,
+      thrust: 0,
+      strafe: 0,
+      climb: 0,
+      idle: 0,
+      mapped: [],
+      autopilot: null,
+    },
   };
 }

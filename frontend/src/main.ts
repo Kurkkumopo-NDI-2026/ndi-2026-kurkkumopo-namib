@@ -256,7 +256,7 @@ const frame = (milliseconds: number): void => {
   const elapsed = isRunning(tutorial) ? 0 : played;
   mission = runVigilance(mission, elapsed);
   mission = runCountdown(mission, elapsed);
-  mission = flySurvey(mission, elapsed);
+  mission = flySurvey(mission, elapsed, viewer.sight);
   mission = tick(mission, elapsed * MISSION_MINUTES_PER_SECOND);
   const view = viewer.render(playSeconds, mission);
   if (!isPaused(pause) && view.focused !== focused) {

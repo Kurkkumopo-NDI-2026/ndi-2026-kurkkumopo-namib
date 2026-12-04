@@ -23,6 +23,7 @@ const seatedFrame = { glitch: 0, focused: null as string | null, aim: "" };
 const viewer = {
   render: vi.fn((_seconds: number, _mission: { day: number; minute: number }) => seatedFrame),
   look: vi.fn(),
+  sight: vi.fn(() => null),
   resize: vi.fn(),
   click: vi.fn(),
   leave: vi.fn(),
@@ -201,12 +202,12 @@ it("flies the survey drone on each frame, as the stick was set", async () => {
   const shown = () => viewer.render.mock.lastCall?.[1] as MissionState;
 
   const dispatch = createViewer.mock.calls[0][3] as (command: unknown) => void;
-  dispatch({ type: "steer", turn: 0, thrust: 1 });
+  dispatch({ type: "steer", thrust: 1, strafe: 0, climb: 0, yaw: 0 });
   frames[0](2000);
   expect(shown().survey.drone).toBeNull();
   skipTutorial();
   frames[1](4000);
-  expect(shown().survey).toMatchObject({ drone: "drone1", turn: 0, thrust: 1 });
+  expect(shown().survey).toMatchObject({ drone: "drone1", strafe: 0, thrust: 1 });
   expect(Math.hypot(shown().survey.x - 14, shown().survey.z - 5)).toBeCloseTo(7);
 });
 
@@ -711,11 +712,12 @@ describe("the tutorial", () => {
     expect(viewer.say).toHaveBeenLastCalledWith(miraLines({ step: 3, skipped: false }));
     dispatch({ type: "standby", device: "lab", standby: true });
     dispatch({ type: "deploy", machine: "mule", deployed: true });
+    dispatch({ type: "steer", thrust: 1, strafe: 0, climb: 0, yaw: 0 });
     viewing("Screen_Alerts");
     frames[4](4000);
     hear("ETAT");
     hear("POURQUOI");
-    expect(viewer.say).toHaveBeenLastCalledWith(miraLines({ step: 8, skipped: false }));
+    expect(viewer.say).toHaveBeenLastCalledWith(miraLines({ step: 9, skipped: false }));
     expect(shown()).toMatchObject({ minute: 300, devices: { lab: { standby: true } } });
 
     frames[5](14000);
@@ -741,15 +743,15 @@ describe("the tutorial", () => {
     viewing(null);
     frames[1](1000);
     expect(panel).toMatchObject({ hidden: false });
-    expect(items).toHaveLength(8);
+    expect(items).toHaveLength(9);
     expect(items.slice(0, 3)).toMatchObject([
       { textContent: "Quitter le Minitel", className: "done" },
       { textContent: "Ouvrir une TV", className: "current" },
       { className: "todo" },
     ]);
     expect(guide).toMatchObject({ hidden: false });
-    expect(marks.map(({ className }) => className)).toEqual(["done", "current", ...Array(6).fill("todo")]);
-    expect(readouts.get('[data-guide="heading"]')?.textContent).toBe("Étape 2 / 8 · Ouvrir une TV");
+    expect(marks.map(({ className }) => className)).toEqual(["done", "current", ...Array(7).fill("todo")]);
+    expect(readouts.get('[data-guide="heading"]')?.textContent).toBe("Étape 2 / 9 · Ouvrir une TV");
     expect(readouts.get('[data-guide="action"]')?.textContent).toContain("Check-list");
 
     pause();

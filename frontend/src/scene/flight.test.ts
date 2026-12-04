@@ -6,16 +6,18 @@ import {
   LEVEL,
   sceneHeading,
   stepAttitude,
-  SURVEY_HEIGHT,
 } from "./flight";
+import { ALTITUDE } from "../game/survey";
+import type { SurveyPoint } from "./flight";
 import type { Motion } from "./routes";
 import { heightAt } from "./terrain";
 
 const pad: Motion = { x: 11.4, y: 0.12, z: 8.8, heading: 0, travelled: 0 };
+const SURVEY_HEIGHT = ALTITUDE.cruise;
 const cruising: Motion = { x: 0, y: SURVEY_HEIGHT, z: 0, heading: 0, travelled: 0 };
 
 /** The motion some seconds later, one frame at a time, the goal kept where it is. */
-function chase(from: Motion, goal: { x: number; z: number; heading: number }, seconds: number): Motion {
+function chase(from: Motion, goal: SurveyPoint, seconds: number): Motion {
   let motion = from;
   for (let frame = 0; frame < seconds * 30; frame += 1) {
     motion = followSurvey(motion, goal, 1 / 30);
@@ -39,11 +41,11 @@ describe("airborne", () => {
 });
 
 describe("followSurvey", () => {
-  const launch = { x: 14, z: 5, heading: -0.9 };
+  const launch = { x: 14, z: 5, heading: -0.9, altitude: SURVEY_HEIGHT };
 
   it("climbs straight up from the pad before moving away", () => {
     const lifting = followSurvey(pad, launch, 0.2);
-    expect(lifting.y).toBeCloseTo(0.72);
+    expect(lifting.y).toBeCloseTo(0.92);
     expect([lifting.x, lifting.z, lifting.heading]).toEqual([pad.x, pad.z, pad.heading]);
   });
 
@@ -60,7 +62,7 @@ describe("followSurvey", () => {
     const steps: number[] = [];
     let motion: Motion = { ...cruising, heading: sceneHeading(0) };
     for (let frame = 1; frame <= 60; frame += 1) {
-      const goal = { x: Math.min(frame, 30) * 0.1 * 3.5, z: 0, heading: 0 };
+      const goal = { x: Math.min(frame, 30) * 0.1 * 3.5, z: 0, heading: 0, altitude: SURVEY_HEIGHT };
       const next = followSurvey(motion, goal, 0.1);
       steps.push(next.x - motion.x);
       motion = next;
@@ -74,13 +76,25 @@ describe("followSurvey", () => {
   });
 
   it("never lags far behind the game position", () => {
-    const far = followSurvey(cruising, { x: 30, z: 0, heading: 0 }, 0.01);
+    const far = followSurvey(cruising, { x: 30, z: 0, heading: 0, altitude: SURVEY_HEIGHT }, 0.01);
     expect(far.x).toBeCloseTo(22);
   });
 
   it("turns the short way round", () => {
-    const turned = chase({ ...cruising, heading: 3 }, { x: 0, z: 0, heading: sceneHeading(-3) }, 5);
+    const turned = chase({ ...cruising, heading: 3 }, { x: 0, z: 0, heading: sceneHeading(-3), altitude: SURVEY_HEIGHT }, 5);
     expect(Math.cos(turned.heading - -3)).toBeCloseTo(1);
+  });
+
+  it("turns to the heading of the game within a fifth of a second, as the mouse turns it", () => {
+    const turned = chase(cruising, { x: 0, z: 0, heading: Math.PI / 2 - 0.5, altitude: SURVEY_HEIGHT }, 0.2);
+    expect(turned.heading).toBeGreaterThan(0.45);
+  });
+
+  it("climbs and comes down to the height the game says, over the sand under it", () => {
+    const high = chase(cruising, { x: 0, z: 0, heading: Math.PI / 2, altitude: 30 }, 6);
+    expect(high.y).toBeCloseTo(heightAt(0, 0) + 30);
+    const low = chase(high, { x: 0, z: 0, heading: Math.PI / 2, altitude: ALTITUDE.floor }, 10);
+    expect(low.y).toBeCloseTo(heightAt(0, 0) + ALTITUDE.floor);
   });
 });
 
@@ -103,6 +117,14 @@ describe("stepAttitude", () => {
       settled = stepAttitude(settled, still, { ...still, heading: -1 }, 0.1);
     }
     expect(settled.roll).toBeCloseTo(0.45);
+  });
+
+  it("banks into a sideways slide, right wing down to the right", () => {
+    const right = stepAttitude(LEVEL, still, { ...still, x: -0.3 }, 0.1);
+    expect(right.roll).toBeGreaterThan(0);
+    expect(right.speed).toBeCloseTo(0);
+    const left = stepAttitude(LEVEL, { ...still, heading: Math.PI / 2 }, { ...still, z: -0.3, heading: Math.PI / 2 }, 0.1);
+    expect(left.roll).toBeLessThan(0);
   });
 
   it("dips the nose as it speeds up forward, and measures its speed along its heading", () => {

@@ -121,11 +121,19 @@ describe("the camera of a drone", () => {
     expect(look.z).toBeCloseTo(0);
   });
 
-  it("banks and pitches with the body, rigidly", () => {
-    const banked = onboardView({ ...level, roll: 0.3 });
-    expect(Math.abs(up(banked).x)).toBeGreaterThan(0.2);
-    const dipped = forward(onboardView({ ...level, pitch: 0.2 }));
-    expect(dipped.y).toBeLessThan(forward(onboardView(level)).y);
+  it("keeps the horizon level, whatever the body does", () => {
+    for (const heading of [0, 1, -2.5]) {
+      const leaning: Drawn = { ...level, heading, roll: 0.3, pitch: 0.2 };
+      const view = onboardView(leaning);
+      const right = new Vector3(1, 0, 0).applyQuaternion(view.quaternion);
+      expect(right.y).toBeCloseTo(0);
+      expect(up(view).y).toBeGreaterThan(0.5);
+    }
+  });
+
+  it("tilts down as its gimbal is set, from straight ahead to straight down", () => {
+    expect(forward(onboardView(level, 0)).y).toBeCloseTo(0);
+    expect(forward(onboardView(level, Math.PI / 2)).y).toBeCloseTo(-1);
   });
 
   it("looks nearly level across the pad while the drone is on it, down once it has taken off", () => {
@@ -133,5 +141,7 @@ describe("the camera of a drone", () => {
     expect(gimbalTilt(-1)).toBeCloseTo(0.05);
     expect(gimbalTilt(1.5)).toBeGreaterThan(0.05);
     expect(gimbalTilt(10)).toBeCloseTo((35 * Math.PI) / 180);
+    expect(gimbalTilt(10, 1.2)).toBeCloseTo(1.2);
+    expect(gimbalTilt(1.5, 1.2)).toBeCloseTo(0.625);
   });
 });

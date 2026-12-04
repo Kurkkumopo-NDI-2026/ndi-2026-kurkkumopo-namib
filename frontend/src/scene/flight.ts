@@ -1,18 +1,19 @@
 import type { Motion, Pose } from "./routes";
 import { heightAt } from "./terrain";
 
-/** Height the survey drone keeps above the sand under it, low enough for its camera to read the cells. */
-export const SURVEY_HEIGHT = 12;
-/** Metres per second the survey drone climbs or comes down at. */
-const CLIMB_SPEED = 3;
+/** Metres per second the model of the survey drone climbs or comes down at: a little faster than the game, to keep up. */
+const CLIMB_SPEED = 4;
 /** Height above the sand a drone climbs to, straight up, before it moves away from its pad. */
 const LIFT_OFF = 1.5;
 /** How quickly the model catches up with where the game says the drone is: e-fold per 1/FOLLOW second. */
 const FOLLOW = 2.5;
+/** How quickly it turns to the heading of the game: quick, as the mouse turns it, smooth all the same. */
+const TURN_FOLLOW = 12;
 /** Farthest the model may lag behind the game position, in metres. */
 const MAX_LAG = 8;
-/** Radians of roll per radian per second of turn, and the steepest bank. */
+/** Radians of roll per radian per second of turn, per metre per second of sideways speed, and the steepest bank. */
 const BANK = 0.35;
+const SLIDE_BANK = 0.08;
 const MAX_BANK = 0.45;
 /** Radians of nose-down pitch per metre per second squared of forward acceleration, and per metre per second of speed. */
 const TILT_PER_ACCEL = 0.08;
@@ -33,11 +34,12 @@ export interface Attitude {
 
 export const LEVEL: Attitude = { roll: 0, pitch: 0, speed: 0 };
 
-/** Where the game puts the survey drone: in the frame of the zones, heading from +x towards +z. */
+/** Where the game puts the survey drone: in the frame of the zones, heading from +x towards +z, height above the sand. */
 export interface SurveyPoint {
   readonly x: number;
   readonly z: number;
   readonly heading: number;
+  readonly altitude: number;
 }
 
 /** Angle from -π to π. */
@@ -65,15 +67,16 @@ export function airborne(pose: Pose): boolean {
 }
 
 /**
- * Moves the model of the survey drone for some real seconds towards where the game says it is, at the survey
- * height over the sand. Off its pad it climbs straight up first; then it eases after the game position, so that
- * its speed builds up and dies down, never lagging more than a few metres behind.
+ * Moves the model of the survey drone for some real seconds towards where the game says it is, at the height over
+ * the sand the game says. Off its pad it climbs straight up first; then it eases after the game position, so that
+ * its speed builds up and dies down, never lagging more than a few metres behind, and turns quickly to its heading.
  */
 export function followSurvey(from: Motion, goal: SurveyPoint, seconds: number): Motion {
   const ground = Math.max(heightAt(from.x, from.z), heightAt(goal.x, goal.z));
-  const y = approach(from.y, ground + SURVEY_HEIGHT, CLIMB_SPEED * seconds);
+  const y = approach(from.y, ground + goal.altitude, CLIMB_SPEED * seconds);
   const lifted = from.y - heightAt(from.x, from.z) >= LIFT_OFF;
   const share = lifted ? 1 - Math.exp(-FOLLOW * seconds) : 0;
+  const turn = lifted ? 1 - Math.exp(-TURN_FOLLOW * seconds) : 0;
   let x = from.x + (goal.x - from.x) * share;
   let z = from.z + (goal.z - from.z) * share;
   const lag = Math.hypot(goal.x - x, goal.z - z);
@@ -81,24 +84,27 @@ export function followSurvey(from: Motion, goal: SurveyPoint, seconds: number): 
     x = goal.x + ((x - goal.x) * MAX_LAG) / lag;
     z = goal.z + ((z - goal.z) * MAX_LAG) / lag;
   }
-  const heading = wrap(from.heading + wrap(sceneHeading(goal.heading) - from.heading) * share);
+  const heading = wrap(from.heading + wrap(sceneHeading(goal.heading) - from.heading) * turn);
   return { x, y, z, heading, travelled: from.travelled + Math.hypot(x - from.x, z - from.z) };
 }
 
 /**
  * The attitude of a flying machine after it moved from one pose to the next in some real seconds: it banks into
- * its turns and dips its nose as it speeds up forward, settling smoothly rather than snapping.
+ * its turns and into a sideways slide, and dips its nose as it speeds up forward, settling smoothly rather than
+ * snapping.
  */
 export function stepAttitude(attitude: Attitude, before: Pose, after: Pose, seconds: number): Attitude {
   if (seconds <= 0) {
     return attitude;
   }
   const turnRate = wrap(after.heading - before.heading) / seconds;
-  const forward = (after.x - before.x) * Math.sin(after.heading) + (after.z - before.z) * Math.cos(after.heading);
-  const speed = forward / seconds;
+  const [dx, dz] = [after.x - before.x, after.z - before.z];
+  const speed = (dx * Math.sin(after.heading) + dz * Math.cos(after.heading)) / seconds;
+  // Right of a heading of the scene: -x when it looks towards +z.
+  const slide = (dz * Math.sin(after.heading) - dx * Math.cos(after.heading)) / seconds;
   const acceleration = (speed - attitude.speed) / seconds;
   const share = 1 - Math.exp(-EASE * seconds);
-  const roll = clamp(-turnRate * BANK, MAX_BANK);
+  const roll = clamp(-turnRate * BANK + slide * SLIDE_BANK, MAX_BANK);
   const pitch = clamp(acceleration * TILT_PER_ACCEL + speed * TILT_PER_SPEED, MAX_TILT);
   return {
     roll: attitude.roll + (roll - attitude.roll) * share,

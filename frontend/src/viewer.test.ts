@@ -13,7 +13,9 @@ import { fakeModels } from "./scene/testModels";
 import { LOOK_LIMITS } from "./view/look";
 import { createViewer, type Renderer } from "./viewer";
 import type { Command } from "./game/commands";
+import { applyCommand } from "./game/commands";
 import { type MissionState, startMission } from "./game/state";
+import { flySurvey } from "./game/survey";
 import { MAST_EYE } from "./scene/drone";
 
 interface Pass {
@@ -530,7 +532,9 @@ describe("the cameras of the drone screen", () => {
   it("shows the camera of drone 1 at first, as it flies the survey, and the keys that work", () => {
     const { texts, feedCamera } = setupDrone();
     expect(texts).toContain("CAMERA DRONE 1 · EN VOL VERS LA DUNE 7");
-    expect(texts).toContain("1 MAT  [2 DRONE 1]  3 DRONE 2 · V JOUR · ZQSD PILOTER");
+    expect(texts).toContain("1 MAT  [2 DRONE 1]  3 DRONE 2 · V JOUR");
+    expect(texts).toContain("G ALLER · F SUIVRE · C CARTO · X STOP · ESPACE/MAJ : HAUT/BAS");
+    expect(texts).toContain("TU PILOTES · SOURIS : CAP · ZQSD : AVANCER");
     expect(texts).toContain("BATT 100 %");
     expect(feedCamera().near).toBeLessThan(0.5);
   });
@@ -649,10 +653,10 @@ describe("steering the survey drone from its camera", () => {
     viewer.release("KeyW");
     viewer.release("KeyA");
     expect(orders).toEqual([
-      { type: "steer", turn: 0, thrust: 1 },
-      { type: "steer", turn: -1, thrust: 1 },
-      { type: "steer", turn: -1, thrust: 0 },
-      { type: "steer", turn: 0, thrust: 0 },
+      { type: "steer", thrust: 1, strafe: 0, climb: 0, yaw: 0 },
+      { type: "steer", thrust: 1, strafe: -1, climb: 0, yaw: 0 },
+      { type: "steer", thrust: 0, strafe: -1, climb: 0, yaw: 0 },
+      { type: "steer", thrust: 0, strafe: 0, climb: 0, yaw: 0 },
     ]);
   });
 
@@ -660,7 +664,7 @@ describe("steering the survey drone from its camera", () => {
     const { viewer, orders } = setupSteer();
     viewer.type("ArrowRight", "ArrowRight");
     viewer.leave();
-    expect(orders.at(-1)).toEqual({ type: "steer", turn: 0, thrust: 0 });
+    expect(orders.at(-1)).toEqual({ type: "steer", thrust: 0, strafe: 0, climb: 0, yaw: 0 });
     expect(viewer.type("ArrowUp", "ArrowUp")).toBe(false);
     viewer.release("ArrowRight");
     expect(orders).toHaveLength(2);
@@ -670,7 +674,7 @@ describe("steering the survey drone from its camera", () => {
     const { viewer, orders } = setupSteer();
     viewer.type("s", "KeyS");
     viewer.type("1", "Digit1");
-    expect(orders.at(-1)).toEqual({ type: "steer", turn: 0, thrust: 0 });
+    expect(orders.at(-1)).toEqual({ type: "steer", thrust: 0, strafe: 0, climb: 0, yaw: 0 });
     expect(viewer.type("s", "KeyS")).toBe(false);
     expect(orders).toHaveLength(2);
   });
@@ -679,6 +683,161 @@ describe("steering the survey drone from its camera", () => {
     const { viewer, orders } = setupSteer();
     viewer.type("d", "KeyD");
     viewer.render(6, { ...mission, machines: { ...mission.machines, drone1: { ...mission.machines.drone1, deployed: false } } });
-    expect(orders.at(-1)).toEqual({ type: "steer", turn: 0, thrust: 0 });
+    expect(orders.at(-1)).toEqual({ type: "steer", thrust: 0, strafe: 0, climb: 0, yaw: 0 });
+  });
+
+  it("turns the drone with the mouse across, in one order per frame at most, and never the head", () => {
+    const { viewer, orders, passes } = setupSteer();
+    const eye = () => (passes.filter((pass) => pass.target === "screen").at(-1)?.camera as PerspectiveCamera).quaternion.clone();
+    const before = eye();
+    viewer.look(40, 0);
+    viewer.look(60, 0);
+    expect(orders).toEqual([]);
+    viewer.render(5.1, mission);
+    expect(orders).toHaveLength(1);
+    expect(orders[0]).toMatchObject({ type: "steer", thrust: 0, strafe: 0, climb: 0 });
+    expect((orders[0] as { yaw: number }).yaw).toBeCloseTo(0.25);
+    viewer.render(5.2, mission);
+    expect(orders).toHaveLength(1);
+    expect(eye().equals(before)).toBe(true);
+  });
+
+  it("sends the turn with the stick as held", () => {
+    const { viewer, orders } = setupSteer();
+    viewer.type("z", "KeyW");
+    viewer.look(-10, 0);
+    viewer.render(5.1, mission);
+    expect(orders.at(-1)).toMatchObject({ type: "steer", thrust: 1, strafe: 0, climb: 0 });
+    expect((orders.at(-1) as { yaw: number }).yaw).toBeCloseTo(-0.025);
+  });
+
+  it("leaves the drone to its autopilot for a slight move of the mouse, and takes it back for a deliberate one", () => {
+    const { viewer, orders } = setupSteer();
+    const flown = { ...mission, survey: { ...mission.survey, autopilot: { mode: "mira" as const } } };
+    viewer.look(4, 0);
+    viewer.render(5.1, flown);
+    expect(orders).toEqual([]);
+    viewer.look(-12, 0);
+    viewer.render(5.2, flown);
+    expect(orders).toHaveLength(1);
+  });
+
+  it("tilts the camera of the drone with the mouse up and down, from straight ahead to straight down", () => {
+    const { viewer, orders, passes } = setupSteer();
+    const feedLook = () => {
+      for (let seconds = 5.25; seconds <= 9; seconds += 0.25) {
+        viewer.render(seconds, mission);
+      }
+      const camera = passes.filter((pass) => pass.target === "target 768x576").at(-1)?.camera as PerspectiveCamera;
+      return camera.getWorldDirection(new Vector3());
+    };
+    viewer.look(0, 100000);
+    expect(feedLook().y).toBeCloseTo(-1);
+    viewer.look(0, -100000);
+    expect(feedLook().y).toBeCloseTo(0);
+    expect(orders).toEqual([]);
+  });
+
+  it("takes no mouse movement on another camera, nor on another monitor", () => {
+    const { viewer, orders } = setupSteer();
+    viewer.type("1", "Digit1");
+    viewer.look(100, 0);
+    viewer.render(6, mission);
+    expect(orders).toEqual([]);
+  });
+
+  it("tells where it sees a machine, its heading as the survey counts it", () => {
+    const { viewer } = setupSteer();
+    const pad = viewer.sight("drone2");
+    expect(pad).toMatchObject({ x: 16.6, z: 8.8 });
+    expect(pad?.heading).toBeCloseTo(Math.PI / 2);
   });
 });
+
+describe("the autopilot from the drone screen", () => {
+  function setupPilot() {
+    const texts: string[] = [];
+    const fake = fakeRenderer();
+    const orders: Command[] = [];
+    const viewer = createViewer(wall(), fake.renderer, () => fakeCanvas(texts), (command) => orders.push(command), () => undefined);
+    viewer.resize(1600, 900);
+    viewer.render(0, mission);
+    viewer.click(0, 0);
+    viewer.render(5, mission);
+    return { viewer, texts, orders };
+  }
+
+  it("opens the list of the zones on G, flies to the one picked by its digit instead of switching camera", () => {
+    const { viewer, texts, orders } = setupPilot();
+    expect(viewer.type("g", "KeyG")).toBe(true);
+    viewer.render(5.1, mission);
+    expect(texts).toEqual(expect.arrayContaining(["ALLER A :", "1 DUNE 7", "CHIFFRE : CHOISIR · ECHAP : FERMER"]));
+    expect(viewer.type("&", "Digit1")).toBe(true);
+    expect(orders).toEqual([{ type: "autopilot", autopilot: { mode: "goto", zone: "dune7" } }]);
+    expect(viewer.type("&", "Digit1")).toBe(true);
+    viewer.render(5.2, mission);
+    expect(texts.filter((text) => text.startsWith("CAMERA")).at(-1)).toBe("CAMERA DU MAT · CAMP");
+  });
+
+  it("hands the stick to the autopilot without a release of a held key taking it back", () => {
+    const { viewer, orders } = setupPilot();
+    viewer.type("z", "KeyW");
+    viewer.type("c", "KeyC");
+    viewer.release("KeyW");
+    expect(orders).toEqual([
+      { type: "steer", thrust: 1, strafe: 0, climb: 0, yaw: 0 },
+      { type: "autopilot", autopilot: { mode: "map" } },
+    ]);
+    viewer.type("x", "KeyX");
+    expect(orders.at(-1)).toEqual({ type: "autopilot", autopilot: null });
+  });
+
+  it("lists the machines out on F, and closes a list on Escape or on its letter", () => {
+    const { viewer, texts, orders } = setupPilot();
+    viewer.type("f", "KeyF");
+    viewer.render(5.1, mission);
+    expect(texts).toEqual(expect.arrayContaining(["SUIVRE :", "1 CH2019"]));
+    expect(viewer.type("Escape", "Escape")).toBe(true);
+    expect(viewer.type("Escape", "Escape")).toBe(false);
+    viewer.type("f", "KeyF");
+    viewer.type("f", "KeyF");
+    viewer.type("1", "Digit1");
+    expect(orders).toEqual([]);
+  });
+
+  it("closes its list on leaving the screen, and takes no key of the autopilot on another camera", () => {
+    const { viewer, orders } = setupPilot();
+    viewer.type("g", "KeyG");
+    viewer.leave();
+    viewer.render(5.1, mission);
+    viewer.click(0, 0);
+    viewer.render(10, mission);
+    viewer.type("1", "Digit1");
+    expect(orders).toEqual([]);
+    expect(viewer.type("g", "KeyG")).toBe(false);
+    expect(viewer.type("c", "KeyC")).toBe(false);
+  });
+
+  it("points at Dune 7 with its distance on the camera of the survey drone, and draws the radar", () => {
+    const { viewer, texts } = setupPilot();
+    viewer.render(5.1, mission);
+    expect(texts.some((text) => /^DUNE 7 · \d+ M$/.test(text))).toBe(true);
+    expect(texts).toEqual(expect.arrayContaining(["N", "50 M", "CH2019"]));
+    const going = applyCommand(flySurvey(mission, 0.01), { type: "autopilot", autopilot: { mode: "goto", zone: "camp" } });
+    viewer.render(5.2, going);
+    expect(texts.some((text) => text.startsWith("CAMP · "))).toBe(true);
+  });
+
+  it("draws neither pointer nor radar on the mast camera, and only the radar on the other drone", () => {
+    const { viewer, texts } = setupPilot();
+    viewer.type("1", "Digit1");
+    texts.length = 0;
+    viewer.render(5.1, mission);
+    expect(texts).not.toContain("50 M");
+    viewer.type("3", "Digit3");
+    viewer.render(5.2, mission);
+    expect(texts).toContain("50 M");
+    expect(texts.some((text) => text.startsWith("DUNE 7 · "))).toBe(false);
+  });
+});
+

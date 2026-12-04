@@ -26,7 +26,10 @@ const SEVERITY: Readonly<Record<MachineStatus, number>> = { ok: 0, degraded: 1, 
 
 /** How a kind of machine uses and takes its charge. */
 interface Profile {
-  /** Battery points used per mission minute while out: a drone flies a morning, a robot most of a day. */
+  /**
+   * Battery points used per mission minute while out: a drone flies about two real minutes before it turns home,
+   * long enough to map Dune 7 in one flight with some margin; a robot works most of a day.
+   */
   readonly drain: number;
   /** Battery points taken per mission minute on its running charger. */
   readonly recharge: number;
@@ -37,7 +40,7 @@ interface Profile {
   readonly heatProne: boolean;
 }
 
-const DRONE: Profile = { drain: 1 / 3, recharge: 1, charger: "droneCharger", returnsAlone: true, heatProne: false };
+const DRONE: Profile = { drain: 1 / 5, recharge: 1, charger: "droneCharger", returnsAlone: true, heatProne: false };
 const ROBOT: Profile = { drain: 1 / 7, recharge: 0.5, charger: "robotCharger", returnsAlone: false, heatProne: true };
 const PROFILES: Readonly<Record<MachineId, Profile>> = { mule: ROBOT, scout: ROBOT, drone1: DRONE, drone2: DRONE };
 
