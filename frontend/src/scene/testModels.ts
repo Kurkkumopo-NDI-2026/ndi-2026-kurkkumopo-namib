@@ -1,6 +1,6 @@
 import { BoxGeometry, Group, Mesh, MeshStandardMaterial, type Object3D } from "three";
 import { MODEL_NAMES, type ModelName } from "./assets";
-import { SCREEN_NAMES } from "./screens";
+import { MOUNTED_SCREENS } from "./screens";
 
 /** Node names the viewer relies on, per model, as exported from Blender. */
 const PARTS: Partial<Record<ModelName, readonly string[]>> = {
@@ -18,7 +18,7 @@ const PARTS: Partial<Record<ModelName, readonly string[]>> = {
 };
 
 /** Empties of the cockpit where the viewer sets the TVs and the Minitel. */
-const MOUNTS = SCREEN_NAMES.map((name) => name.replace("Screen_", "Mount_"));
+const MOUNTS = MOUNTED_SCREENS.map((name) => name.replace("Screen_", "Mount_"));
 
 function box(name: string): Mesh {
   const mesh = new Mesh(new BoxGeometry(1, 2, 1), new MeshStandardMaterial());

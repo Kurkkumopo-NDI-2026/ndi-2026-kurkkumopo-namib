@@ -42,9 +42,9 @@ describe("screen labels", () => {
 });
 
 describe("screen pages", () => {
-  it("shows the mission live on every monitor but the drone feed and the Minitel", () => {
+  it("shows the mission as pages on every monitor but the drone feed, the Minitel and the map", () => {
     const others = SCREEN_NAMES.filter((name) => !(LIVE_SCREENS as readonly string[]).includes(name));
-    expect(others).toEqual(["Screen_Drone", "Screen_Minitel"]);
+    expect(others).toEqual(["Screen_Drone", "Screen_Minitel", "Screen_Map"]);
   });
 
   it("keeps every line of the Minitel page short enough for the tube", () => {

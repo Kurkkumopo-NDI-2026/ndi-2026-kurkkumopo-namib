@@ -11,7 +11,7 @@ import {
   Vector3,
 } from "three";
 import type { ModelName } from "./assets";
-import { SCREEN_NAMES, type ScreenName } from "./screens";
+import { MOUNTED_SCREENS, type MountedScreen, type ScreenName } from "./screens";
 
 const SEAT_NAME = "Seat_Camera";
 /** The glass of the TV and Minitel models. */
@@ -21,7 +21,7 @@ const DEVICE_GLASS = "Screen";
  * The device behind each picture. The wall mixes three TV models, like a post fitted out with what was at hand.
  * The dark set fills the middle column: the metal ones glare right under the light of the wall.
  */
-export const SCREEN_DEVICES: Readonly<Record<ScreenName, ModelName>> = {
+export const SCREEN_DEVICES: Readonly<Record<MountedScreen, ModelName>> = {
   Screen_Drone: "crt-tv",
   Screen_Checklist: "television-01",
   Screen_Metrics: "television-02",
@@ -31,7 +31,7 @@ export const SCREEN_DEVICES: Readonly<Record<ScreenName, ModelName>> = {
   Screen_Aux_2: "television-01",
 };
 
-export type ScreenMaterials = Readonly<Record<ScreenName, Material>>;
+export type ScreenMaterials = Readonly<Record<MountedScreen, Material>>;
 
 /** A node of a model, by name. */
 export function findNode(model: Object3D, name: string): Object3D {
@@ -48,7 +48,7 @@ export function findNode(model: Object3D, name: string): Object3D {
  * device takes the name of its monitor, `Mount_Drone` getting `Screen_Drone`.
  */
 export function mountDevices(cockpit: Object3D, pick: (model: ModelName) => Object3D): void {
-  for (const name of SCREEN_NAMES) {
+  for (const name of MOUNTED_SCREENS) {
     const mount = findNode(cockpit, name.replace("Screen_", "Mount_"));
     const device = pick(SCREEN_DEVICES[name]);
     findNode(device, DEVICE_GLASS).name = name;
@@ -65,9 +65,9 @@ export function findScreen(cockpit: Object3D, name: ScreenName): Mesh {
   return glass;
 }
 
-/** Puts a picture on the glass of every monitor. */
+/** Puts a picture on the glass of every monitor on a mount. */
 export function fitScreens(cockpit: Object3D, materials: ScreenMaterials): void {
-  for (const name of SCREEN_NAMES) {
+  for (const name of MOUNTED_SCREENS) {
     findScreen(cockpit, name).material = materials[name];
   }
 }

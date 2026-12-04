@@ -11,7 +11,7 @@ import {
   seatPosition,
 } from "./cockpit";
 import type { ModelName } from "./assets";
-import { SCREEN_NAMES } from "./screens";
+import { MOUNTED_SCREENS } from "./screens";
 import { fakeModels } from "./testModels";
 
 /** The fake cockpit and a picker of fresh copies of the fake devices. */
@@ -28,14 +28,14 @@ function fakeCockpit(): Object3D {
 }
 
 function fakeMaterials(): ScreenMaterials {
-  const entries = SCREEN_NAMES.map((name): [string, Material] => [name, new MeshBasicMaterial({ name })]);
+  const entries = MOUNTED_SCREENS.map((name): [string, Material] => [name, new MeshBasicMaterial({ name })]);
   return Object.fromEntries(entries) as ScreenMaterials;
 }
 
 describe("mountDevices", () => {
   it("sets the device of every monitor on its mount", () => {
     const cockpit = fakeCockpit();
-    for (const name of SCREEN_NAMES) {
+    for (const name of MOUNTED_SCREENS) {
       const device = cockpit.getObjectByName(name)?.parent;
       expect(device?.parent?.name).toBe(name.replace("Screen_", "Mount_"));
       expect(device?.name).toBe(SCREEN_DEVICES[name]);
@@ -44,7 +44,7 @@ describe("mountDevices", () => {
 
   it("puts the Minitel on the desk and mixes the three TV models on the wall", () => {
     expect(SCREEN_DEVICES.Screen_Minitel).toBe("minitel");
-    const wall = SCREEN_NAMES.filter((name) => name !== "Screen_Minitel").map((name) => SCREEN_DEVICES[name]);
+    const wall = MOUNTED_SCREENS.filter((name) => name !== "Screen_Minitel").map((name) => SCREEN_DEVICES[name]);
     expect(new Set(wall)).toEqual(new Set(["crt-tv", "television-01", "television-02"]));
   });
 
@@ -75,7 +75,7 @@ describe("fitScreens", () => {
     const cockpit = fakeCockpit();
     const materials = fakeMaterials();
     fitScreens(cockpit, materials);
-    for (const name of SCREEN_NAMES) {
+    for (const name of MOUNTED_SCREENS) {
       expect((cockpit.getObjectByName(name) as Mesh).material).toBe(materials[name]);
     }
   });

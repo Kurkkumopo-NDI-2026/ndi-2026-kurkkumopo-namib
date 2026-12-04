@@ -19,6 +19,8 @@ import { createFeedOverlay } from "./scene/feedOverlay";
 import { createGlitchPass, setGlitch } from "./scene/glitch";
 import { buildHolograms, hologramViewport, spinHolograms } from "./scene/hologram";
 import { createLiveMonitor } from "./scene/liveMonitor";
+import { buildMapConsole } from "./scene/mapConsole";
+import { createMapMonitor } from "./scene/mapMonitor";
 import { createMinitel } from "./scene/minitel";
 import { buildOutdoor, type Models, pickModel } from "./scene/outdoor";
 import { LIVE_SCREENS, SCREEN_LABELS, SCREEN_NAMES, type ScreenName, type ToolScreen } from "./scene/screens";
@@ -143,7 +145,9 @@ export function createViewer(
     ...monitors.map(({ name, texture }): [ToolScreen, ShaderMaterial] => [name, createCrtMaterial(texture, TOOL_SCREEN)]),
   ];
   const droneScreen = createCrtMaterial(feed.texture, DRONE_FEED);
-  const screens = [droneScreen, ...tools.map(([, material]) => material)];
+  const map = createMapMonitor(makeCanvas());
+  const mapScreen = createCrtMaterial(map.texture, TOOL_SCREEN);
+  const screens = [droneScreen, mapScreen, ...tools.map(([, material]) => material)];
 
   const cockpit = pickModel(models, "cockpit");
   mountDevices(cockpit, (model) => pickModel(models, model));
@@ -151,6 +155,7 @@ export function createViewer(
     Screen_Drone: droneScreen,
     ...(Object.fromEntries(tools) as Record<ToolScreen, ShaderMaterial>),
   });
+  buildMapConsole(cockpit, mapScreen);
   const board = buildSwitchboard(cockpit, makeCanvas);
   const room = buildCockpitScene(cockpit);
   const glasses = SCREEN_NAMES.map((name) => findScreen(cockpit, name));
@@ -304,6 +309,7 @@ export function createViewer(
       const glitch = glitchAmount(focus, now);
 
       outdoor.animate(seconds, mission);
+      map.update(mission, outdoor.poseOf);
       shot = flyDrone(drone, shot, wantedShot(seconds), elapsed);
       overlay.show(feedCaption(mission, followed(seconds)), subjectKeys(subject));
       spinHolograms(holograms, seconds);
