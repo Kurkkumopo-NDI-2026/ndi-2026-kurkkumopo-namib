@@ -44,6 +44,13 @@ export const NO_PROPOSALS: Proposals = { shown: null, waiting: [] };
 
 /** Seconds of play a proposal stays shown before it counts as refused. */
 export const PROPOSAL_SECONDS = 20;
+/** Seconds of play a question with several answers stays shown: long enough to read them and type a number. */
+export const CHOICE_SECONDS = 60;
+
+/** Seconds of play a proposal of its kind stays shown. */
+export function secondsOf(proposal: Proposal): number {
+  return proposal.choices ? CHOICE_SECONDS : PROPOSAL_SECONDS;
+}
 /** Most proposals at once, the one shown included. */
 export const MOST_PROPOSALS = 4;
 
@@ -91,9 +98,9 @@ function nextReady(waiting: readonly Waiting[], now: number): Waiting | null {
     .reduce<Waiting | null>((first, next) => (first === null || isBefore(next, first) ? next : first), null);
 }
 
-/** Until when a proposal shows: as long as its crisis waits, or PROPOSAL_SECONDS. */
+/** Until when a proposal shows: as long as its crisis waits, or the seconds of its kind. */
 function shownUntil(proposal: Proposal, now: number): number {
-  return (proposal.advice?.crisis ?? null) === null ? now + PROPOSAL_SECONDS : Infinity;
+  return (proposal.advice?.crisis ?? null) === null ? now + secondsOf(proposal) : Infinity;
 }
 
 /** The proposal shown goes back to wait for its turn, from a time: it shows again later, for its whole time. */
