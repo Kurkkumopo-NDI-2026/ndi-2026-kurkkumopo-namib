@@ -121,6 +121,8 @@ export interface MissionState {
   readonly explorer: Explorer;
   readonly camp: Camp;
   readonly devices: Readonly<Record<DeviceId, Device>>;
+  /** Devices MIRA put on standby by herself for lack of energy, in the order she shed them. */
+  readonly shed: readonly DeviceId[];
   readonly machines: Readonly<Record<MachineId, Machine>>;
   /** Open crises, oldest first. Never more than two. */
   readonly crises: readonly Crisis[];
@@ -162,6 +164,7 @@ export function startMission(seed: number): MissionState {
     explorer: { hydration: 100, temperature: 37 },
     camp: { panelsFolded: false, turbinesBraked: false, turbinesBroken: false, generatorOn: false },
     devices: DEVICES,
+    shed: [],
     machines: MACHINES,
     crises: [],
     forecasts: [],

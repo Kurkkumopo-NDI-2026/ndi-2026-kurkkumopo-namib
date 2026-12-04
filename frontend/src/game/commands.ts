@@ -18,8 +18,10 @@ export function applyCommand(state: MissionState, command: Command): MissionStat
   }
   switch (command.type) {
     case "standby": {
+      // Once the player switches a device, it is no longer one MIRA shed.
       const device = { ...state.devices[command.device], standby: command.standby };
-      return { ...state, devices: { ...state.devices, [command.device]: device } };
+      const shed = state.shed.filter((id) => id !== command.device);
+      return { ...state, devices: { ...state.devices, [command.device]: device }, shed };
     }
     case "foldPanels":
       return { ...state, camp: { ...state.camp, panelsFolded: command.folded } };

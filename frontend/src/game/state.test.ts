@@ -35,6 +35,10 @@ describe("startMission", () => {
     expect(camp).toEqual({ panelsFolded: false, turbinesBraked: false, turbinesBroken: false, generatorOn: false });
   });
 
+  it("starts with nothing shed by MIRA", () => {
+    expect(startMission(1).shed).toEqual([]);
+  });
+
   it("starts without a crisis and with an objective for every day", () => {
     const { crises, forecasts, objectives } = startMission(1);
     expect(crises).toEqual([]);
