@@ -331,6 +331,31 @@ body {
 }
 
 /* An order MIRA or the QG proposes: in sight on every monitor too, its buttons take the cursor when it is free. */
+.hud-alert {
+  position: absolute;
+  top: var(--hud-margin);
+  left: 50%;
+  margin: 0;
+  padding: 8px 18px;
+  transform: translateX(-50%);
+  border: 1px solid #ff5a3c;
+  background: rgb(60 8 0 / 70%);
+  color: #ffb199;
+  font-weight: bold;
+  letter-spacing: 0.08em;
+}
+
+.hud-alert.waiting {
+  animation: alert-blink 0.8s steps(1) infinite;
+}
+
+@keyframes alert-blink {
+  50% {
+    color: #fff;
+    background: rgb(200 30 0 / 85%);
+  }
+}
+
 .hud-proposal {
   position: absolute;
   right: var(--hud-margin);

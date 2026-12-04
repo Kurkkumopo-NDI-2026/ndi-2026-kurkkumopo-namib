@@ -745,6 +745,35 @@ it("answers the crisis open with the number of an option typed on the Minitel", 
   expect(shown().decisions.at(-1)).toMatchObject({ option: 0, by: "explorer" });
 });
 
+it("marks a crisis waiting on the HUD, blinking until Stéphane looks at it on the Minitel or Alerts", async () => {
+  const { frames, readouts, skipTutorial, pause, press } = fakePage();
+  await import("./main");
+  skipTutorial();
+  const mark = () => readouts.get("#alert") as unknown as { hidden: boolean; textContent: string; className: string };
+  frames[0](1000);
+  expect(mark()).toMatchObject({ hidden: true, textContent: "", className: "hud-alert" });
+  frames[1](20000);
+  expect(mark()).toMatchObject({
+    hidden: false,
+    textContent: "ALERTE · CONSULTE MIRA · 30 s",
+    className: "hud-alert waiting",
+  });
+  viewer.render.mockReturnValueOnce({ ...seatedFrame, focused: "Screen_Alerts" });
+  frames[2](21000);
+  expect(mark()).toMatchObject({ textContent: "Décide au Minitel ou aux Alertes · 29 s", className: "hud-alert" });
+  frames[3](22000);
+  expect(mark().className).toBe("hud-alert");
+  // A mission started again opens its own crises, not looked at yet.
+  pause();
+  press("Digit3", "3");
+  pause();
+  press("Digit2", "2");
+  frames[4](23000);
+  expect(mark().hidden).toBe(true);
+  frames[5](42000);
+  expect(mark().className).toBe("hud-alert waiting");
+});
+
 describe("the tutorial", () => {
   const shown = () => viewer.render.mock.lastCall?.[1] as MissionState;
   const viewing = (focused: string | null) => viewer.render.mockReturnValueOnce({ ...seatedFrame, focused });

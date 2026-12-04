@@ -1,6 +1,7 @@
 import "./style.css";
 import { WebGLRenderer } from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
+import type { Alert } from "./audio/cues";
 import { createSound, MUTE_CODE } from "./audio/engine";
 import { browserContext } from "./audio/player";
 import { browserStore, type SoundKnob } from "./audio/settings";
@@ -143,6 +144,7 @@ const choose = (choice: PauseChoice): void => {
   } else if (choice === "restart") {
     mission = startMission(DEMO_SEED);
     remote.restart();
+    looked = 0;
     openTutorial();
   }
   remote.start();
@@ -272,6 +274,27 @@ const showPause = (): void => {
     button.textContent = `${key} · ${label}`;
   }
 };
+/** The mark of a crisis waiting, for whoever plays without sound. */
+const alertMark = document.querySelector<HTMLElement>("#alert")!;
+/** The last crisis Stéphane looked at, on the Minitel or the Alerts screen: its alarm then quiets down. */
+let looked = 0;
+const LOOKOUTS: ReadonlySet<string | null> = new Set(["Screen_Minitel", "Screen_Alerts"]);
+/** The crisis waiting for an answer as the sound and the mark see it, once the screen in view is taken into account. */
+const alertOf = (seen: string | null): Alert | null => {
+  const crisis = mission.crises.at(0);
+  if (!crisis) {
+    return null;
+  }
+  looked = LOOKOUTS.has(seen) ? Math.max(looked, crisis.id) : looked;
+  const { id, kind, secondsLeft } = crisis;
+  return { crisis: id, kind, acknowledged: looked >= id, secondsLeft };
+};
+const showAlert = (alert: Alert | null): void => {
+  alertMark.hidden = alert === null;
+  const what = alert?.acknowledged ? "Décide au Minitel ou aux Alertes" : "ALERTE · CONSULTE MIRA";
+  alertMark.textContent = alert ? `${what} · ${Math.ceil(alert.secondsLeft)} s` : "";
+  alertMark.className = alert?.acknowledged === false ? "hud-alert waiting" : "hud-alert";
+};
 const proposalBox = document.querySelector<HTMLElement>("#proposal")!;
 const proposalTexts = (["source", "order", "reason", "effect", "time", "keys"] as const).map(
   (field) => [field, document.querySelector<HTMLElement>(`[data-proposal="${field}"]`)!] as const,
@@ -326,13 +349,15 @@ const frame = (milliseconds: number): void => {
   // MIRA stays quiet while she leads the visit.
   remote.advise(isRunning(tutorial) ? [] : suggestions(mission));
   const view = viewer.render(playSeconds, mission);
-  sound.hear(playSeconds, mission, view, { paused: isPaused(pause), proposal: remote.panel().shown });
+  const alert = alertOf(view.focused);
+  showAlert(alert);
+  sound.hear(playSeconds, mission, view, { paused: isPaused(pause), proposal: remote.panel().shown, alert });
   if (!isPaused(pause) && view.focused !== focused) {
     focused = view.focused;
     learn({ kind: "view", view: focused });
     // Back on the Minitel, MIRA says at once what to do now.
     if (focused === "Screen_Minitel" && !isRunning(tutorial)) {
-      viewer.say(nowLines(suggestions(mission)));
+      say(nowLines(suggestions(mission)));
     }
   }
   document.body.style.setProperty("--glitch", view.glitch.toFixed(3));
