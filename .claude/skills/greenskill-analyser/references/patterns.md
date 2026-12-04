@@ -63,7 +63,10 @@ G() { grep -rnE --include='*.ts' --include='*.tsx' --include='*.js' --include='*
 | JS animation running while the tab is hidden | CPU/GPU | `requestAnimationFrame`, stop on `visibilitychange` |
 | several web fonts / not subset | bytes | system font or subset `woff2` |
 
-Front measurement: build size (`du -sh frontend/dist`, `ls -l frontend/dist/assets`) before/after.
+| static server without compression or cache headers (e.g. default nginx: `#gzip on;`) | every visit downloads everything raw | `gzip on` + `gzip_types`, long `Cache-Control: immutable` on hashed assets, `no-cache` + ETag elsewhere |
+| text rewritten into the DOM every frame (`textContent`, CSS variables on `body`) even when unchanged | style recalculation every frame | write only when the value changes (measure in the browser first) |
+
+Front measurement: build size (`du -sh frontend/dist`, `ls -l frontend/dist/assets`) before/after, and bytes actually served: `curl -s -o /dev/null -w '%{size_download}' -H 'Accept-Encoding: gzip' <url>` on the running image, summed over the page and its assets.
 
 ## Infra / build
 

@@ -20,11 +20,13 @@ Scripts live in `scripts/` (bash + jq, nothing to install). `SKILL_DIR` = the fo
 
 A CPU profile shows where time goes. It needs a scenario that exercises the code:
 
-- the existing tests: `NODE_OPTIONS="--cpu-prof --cpu-prof-dir=$PROF" npm test`;
-- or a scenario script written **in the scratchpad, never in the repo** (e.g. for a Hono API: `npm run build`, then import `dist/app.js` and call `app.request("/api/...")` in a loop), run with `node --cpu-prof --cpu-prof-dir=$PROF scenario.mjs`.
+- prefer a scenario script written **in the scratchpad, never in the repo**, that runs the real hot path many times (e.g. a game loop: every frame of a whole game; a Hono API: `npm run build`, then import `dist/app.js` and call `app.request("/api/...")` in a loop). TypeScript sources with extension-less imports: bundle the scenario first with the project's bundler, e.g. `npx rolldown scenario.ts --platform node --format esm -o scenario.mjs`. Run it with `node --cpu-prof --cpu-prof-dir=$PROF scenario.mjs`;
+- profiling the test suite (`NODE_OPTIONS="--cpu-prof ..." npm test`) mostly shows the test tooling (vite, rolldown, npm): Vitest workers do not write their profile. Use it only as a last resort.
 
 Then: `bash $SKILL_DIR/scripts/hotspots.sh $PROF 15`
 → functions sorted by self CPU time. `(garbage collector)` near the top = memory churn (allocations in a loop).
+
+Shell scripts you write for measurements: run them with `bash`. zsh does not split `$var` into words, so `for u in $urls` loops once.
 
 Caution: a CPU profile does not see I/O or network wait. Look for I/O patterns (step 3) everywhere in scope, hot or not: a network call in a loop also costs on the remote server.
 
