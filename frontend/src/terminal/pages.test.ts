@@ -64,7 +64,7 @@ describe("screenPage", () => {
   it("tells what each screen lets you do", () => {
     const game = playing();
     expect(screenPage(game, "minitel", PLAIN).join("\n")).toContain(`curl -d "msg=etat" ${URL}/minitel`);
-    expect(screenPage(game, "pupitre", PLAIN).join("\n")).toContain(`curl -d commande=groupe ${URL}/pupitre`);
+    expect(screenPage(game, "pupitre", PLAIN).join("\n")).toContain(`curl -d commande=<commande> ${URL}/pupitre`);
     expect(screenPage(game, "drone", PLAIN).join("\n")).toContain(`curl -d vision ${URL}/drone`);
     expect(screenPage(game, "alertes", PLAIN).join("\n")).not.toContain("Choisir 1-3");
     expect(screenPage(withCrisis(), "alertes", PLAIN).join("\n")).toContain("Choisir 1-3");

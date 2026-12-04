@@ -1,6 +1,6 @@
 import { CAMERAS } from "../view/feed";
 import type { Game, Result } from "./game";
-import { homePage } from "./home";
+import { helpPage, homePage } from "./home";
 import { type PageContext, ROUTES, SCREEN_ROUTES, screenPage, seatPage } from "./pages";
 
 export interface Visit {
@@ -87,7 +87,7 @@ function focus(game: Game, route: string): void {
 }
 
 function lost(route: string, context: PageContext): string[] {
-  return [`Pas d'écran « /${route} ».`, `Écrans : ${ROUTES.join(" ")}`, `Accueil : curl ${context.url}`, ""];
+  return [`Pas d'écran « /${route} ».`, `Écrans : ${ROUTES.join(" ")}`, `Accueil : curl ${context.url}`, `Aide : curl ${context.url}/aide`, ""];
 }
 
 export function respond(game: Game, visit: Visit, context: PageContext): Reply {
@@ -95,6 +95,9 @@ export function respond(game: Game, visit: Visit, context: PageContext): Reply {
   if (route === "") {
     focus(game, route);
     return { status: 200, lines: homePage(game, context) };
+  }
+  if (route === "aide") {
+    return { status: 200, lines: helpPage(context) };
   }
   const seat = SEAT_ACTIONS[route];
   if (seat) {

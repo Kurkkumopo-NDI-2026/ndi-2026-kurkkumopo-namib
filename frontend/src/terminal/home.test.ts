@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { Game } from "./game";
-import { homePage, welcome } from "./home";
+import { helpPage, homePage, welcome } from "./home";
 
 const PLAIN = { url: "https://mirage.test", color: false };
 
@@ -30,5 +30,18 @@ describe("homePage", () => {
   it("opens on the welcome, then the seat with its notice", () => {
     const lines = homePage(new Game(), PLAIN, { ok: true, text: "Bienvenue" });
     expect(lines.indexOf(" COMMANDES")).toBeLessThan(lines.findIndex((line) => line.includes("Bienvenue")));
+  });
+});
+
+describe("helpPage", () => {
+  it("lists every command by what it does, in 80 columns", () => {
+    const lines = helpPage(PLAIN);
+    expect(lines).toContain(" LIRE UN ÉCRAN");
+    expect(lines.some((line) => line.endsWith("curl -d pilote=p https://mirage.test/drone"))).toBe(true);
+    expect(Math.max(...lines.map((line) => [...line].length))).toBeLessThanOrEqual(80);
+  });
+
+  it("colours its titles and commands when asked", () => {
+    expect(helpPage({ ...PLAIN, color: true }).join("\n")).toContain("\u001b[38;5;117mcurl");
   });
 });
