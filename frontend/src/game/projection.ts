@@ -5,6 +5,7 @@ import {
   type Crisis,
   type CrisisKind,
   DAY_END,
+  DEVICE_IDS,
   type DeviceId,
   type Forecast,
   type LossReason,
@@ -229,4 +230,42 @@ export function expectedEnergy({ calm, forecast }: Projection): number {
     return calm.energy;
   }
   return forecast.probability * forecast.outlook.energy + (1 - forecast.probability) * calm.energy;
+}
+
+/** Mission minutes a remembered result is kept, while nothing the player controls changes. */
+export const KEEP_MINUTES = 5;
+
+/** What a projection depends on beyond the slow drift of the stores, coarse enough to stay the same for a few frames. */
+function stateKey(state: MissionState): string {
+  return JSON.stringify([
+    state.day,
+    Math.floor(state.minute / KEEP_MINUTES),
+    state.outcome,
+    state.crises.map(({ id }) => id),
+    state.forecasts,
+    state.storm,
+    state.snake,
+    state.kit.fixed,
+    state.camp,
+    state.shed,
+    DEVICE_IDS.map((id) => state.devices[id].standby),
+    MACHINE_IDS.map((id) => [state.machines[id].deployed, state.machines[id].status]),
+  ]);
+}
+
+/**
+ * Remembers the last result of a computation on the mission, such as a projection shown on a screen painted every
+ * frame: it runs again once the clock has moved on by KEEP_MINUTES or a control has changed.
+ */
+export function remembered<T>(compute: (state: MissionState) => T): (state: MissionState) => T {
+  let key: string | null = null;
+  let value: T;
+  return (state) => {
+    const next = stateKey(state);
+    if (next !== key) {
+      key = next;
+      value = compute(state);
+    }
+    return value;
+  };
 }

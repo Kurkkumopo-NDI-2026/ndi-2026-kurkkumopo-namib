@@ -54,9 +54,9 @@ function when(outlook: Outlook): string {
   return outlook.minute >= DUSK ? "CE SOIR" : `A ${formatClock(outlook.minute)}`;
 }
 
-function riskText({ risk }: Outlook): string | null {
+function riskText({ risk }: Outlook, head = "RISQUE :"): string | null {
   const parts = [...risk.machines.map((id) => MACHINE_NAMES[id]), ...(risk.panels ? ["PANNEAUX"] : [])];
-  return parts.length > 0 ? `RISQUE : ${parts.join(", ")}` : null;
+  return parts.length > 0 ? `${head} ${parts.join(", ")}` : null;
 }
 
 /** Where a machine ends up: broken down, out with its charge, or back at the camp. */
@@ -76,7 +76,8 @@ function sameFate(one: Outlook, other: Outlook, id: MachineId): boolean {
 
 function energyLine(outlook: Outlook): string {
   const { low, minute } = outlook;
-  const lowest = low.minute < minute ? `, MINI ${kwh(low.energy)} A ${formatClock(low.minute)}` : "";
+  const dips = low.minute < minute && low.energy < outlook.energy - ENERGY_STEP;
+  const lowest = dips ? `, MINI ${kwh(low.energy)} A ${formatClock(low.minute)}` : "";
   return `ENERGIE ${when(outlook)} ${kwh(outlook.energy)} KWH${lowest}.`;
 }
 
@@ -220,34 +221,57 @@ export function comparisonLines(label: string, comparison: Comparison): string[]
   ];
 }
 
+/** How the short forms name things: roomy on the panel of a proposal, tight on a tube. */
+interface Terms {
+  readonly objective: string;
+  readonly shedding: string;
+  readonly down: string;
+  readonly risk: string;
+  readonly danger: string;
+}
+
+const PANEL_TERMS: Terms = {
+  objective: "OBJECTIF",
+  shedding: "DELESTAGE A",
+  down: "PANNE :",
+  risk: "RISQUE :",
+  danger: "STEPHANE EN DANGER",
+};
+const TUBE_TERMS: Terms = { objective: "OBJ", shedding: "COUPE", down: "PANNE", risk: "RISQUE", danger: "DANGER" };
+
 /** The change of the objective of the day, in points, or `null` when it does not change. */
-function objectiveDelta(without: Outlook, withOrder: Outlook): string | null {
+function objectiveDelta(without: Outlook, withOrder: Outlook, terms: Terms): string | null {
   if (without.objective === null || withOrder.objective === null) {
     return null;
   }
   const delta = withOrder.objective - without.objective;
-  return Math.abs(delta) < OBJECTIVE_STEP ? null : `OBJECTIF ${signed(delta * 100, 0)} %`;
+  return Math.abs(delta) < OBJECTIVE_STEP ? null : `${terms.objective} ${signed(delta * 100, 0)} %`;
 }
 
 function sheddingShort(without: Outlook, withOrder: Outlook): string {
   if (withOrder.shedding) {
-    return `DELESTAGE A ${formatClock(withOrder.shedding.minute)}`;
+    return `${PANEL_TERMS.shedding} ${formatClock(withOrder.shedding.minute)}`;
   }
   return without.shedding ? "DELESTAGE EVITE" : "PAS DE DELESTAGE";
 }
 
 /** The machines an outlook breaks down that the other one keeps going. */
-function newlyDown(without: Outlook, withOrder: Outlook): string | null {
+function newlyDown(without: Outlook, withOrder: Outlook, terms: Terms): string | null {
   const down = MACHINE_IDS.filter(
     (id) => withOrder.machines[id].status === "down" && without.machines[id].status !== "down",
   );
-  return down.length > 0 ? `PANNE : ${down.map((id) => MACHINE_NAMES[id]).join(", ")}` : null;
+  return down.length > 0 ? `${terms.down} ${down.map((id) => MACHINE_NAMES[id]).join(", ")}` : null;
 }
 
 /** What else changes, in short words: the objective, the machines, the risks, Stéphane. */
-function sideEffects(without: Outlook, withOrder: Outlook): string[] {
-  const loss = withOrder.lost && withOrder.lost !== without.lost ? "STEPHANE EN DANGER" : null;
-  const parts = [objectiveDelta(without, withOrder), newlyDown(without, withOrder), riskText(withOrder), loss];
+function sideEffects(without: Outlook, withOrder: Outlook, terms: Terms): string[] {
+  const loss = withOrder.lost && withOrder.lost !== without.lost ? terms.danger : null;
+  const parts = [
+    objectiveDelta(without, withOrder, terms),
+    newlyDown(without, withOrder, terms),
+    riskText(withOrder, terms.risk),
+    loss,
+  ];
   return parts.filter((part): part is string => part !== null);
 }
 
@@ -259,19 +283,20 @@ export function effectLines(comparison: Comparison): string[] {
   const without = comparison.without.calm;
   const withOrder = comparison.with.calm;
   const energy = `ENERGIE ${when(withOrder)} ${signed(withOrder.energy - without.energy, 1)} KWH`;
-  const others = sideEffects(without, withOrder);
+  const others = sideEffects(without, withOrder, PANEL_TERMS);
   return [`${energy} · ${sheddingShort(without, withOrder)}`, ...(others.length > 0 ? [others.join(" · ")] : [])];
 }
 
 /**
  * What each option of a crisis costs by tonight against the day without the crisis, in one short line each for the
- * Alerts screen: "-0.8 KWH · DELESTAGE 17:50 · OBJECTIF -20 % · RISQUE : MULE". Played by the crisis' own rules.
+ * Alerts screen: "-0.8 KWH, COUPE 17:50, OBJ -20 %, RISQUE MULE". Played by the crisis' own rules.
  */
 export function optionCosts(state: MissionState, crisis: Crisis): string[] {
   const without = project({ ...state, crises: state.crises.filter(({ id }) => id !== crisis.id) }).calm;
   return crisis.options.map((_, option) => {
     const chosen = project(state, DUSK, { type: "choose", crisis: crisis.id, option }).calm;
-    const shedding = chosen.shedding ? [`DELESTAGE ${formatClock(chosen.shedding.minute)}`] : [];
-    return [`${signed(chosen.energy - without.energy, 1)} KWH`, ...shedding, ...sideEffects(without, chosen)].join(" · ");
+    const shedding = chosen.shedding ? [`${TUBE_TERMS.shedding} ${formatClock(chosen.shedding.minute)}`] : [];
+    const energy = `${signed(chosen.energy - without.energy, 1)} KWH`;
+    return [energy, ...shedding, ...sideEffects(without, chosen, TUBE_TERMS)].join(", ");
   });
 }

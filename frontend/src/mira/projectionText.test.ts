@@ -176,7 +176,7 @@ describe("optionCosts", () => {
     const costs = optionCosts(storm, storm.crises[0]);
     expect(costs).toHaveLength(3);
     // The scout breaks down in the heat of the afternoon whatever is chosen: only the panels are left to chance.
-    expect(costs[2]).toContain("RISQUE : PANNEAUX");
+    expect(costs[2]).toContain("RISQUE PANNEAUX");
     expect(costs[0]).not.toContain("RISQUE");
     for (const cost of costs) {
       expect(cost).toMatch(/^[+-]\d+\.\d KWH/);
@@ -186,12 +186,12 @@ describe("optionCosts", () => {
   it("tells no shedding when the batteries hold", () => {
     const powered = { ...STATE, minute: 6 * 60, camp: { ...STATE.camp, generatorOn: true } };
     const kit = openCrisis({ ...powered, kit: { ...STATE.kit, day: 1, faulty: "radio", level: 20 } }, "kit");
-    expect(optionCosts(kit, kit.crises[0])[0]).not.toContain("DELESTAGE");
+    expect(optionCosts(kit, kit.crises[0])[0]).not.toContain("COUPE");
   });
 
   it("tells when an option brings the shedding", () => {
     const drained = { ...STATE, minute: 17 * 60, resources: { ...STATE.resources, energy: 1 } };
     const kit = openCrisis({ ...drained, kit: { ...drained.kit, day: 1, faulty: "radio", level: 20 } }, "kit");
-    expect(optionCosts(kit, kit.crises[0])[0]).toMatch(/DELESTAGE \d\d:\d\d/);
+    expect(optionCosts(kit, kit.crises[0])[0]).toMatch(/COUPE \d\d:\d\d/);
   });
 });

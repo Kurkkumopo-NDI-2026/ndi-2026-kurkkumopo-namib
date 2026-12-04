@@ -1,6 +1,7 @@
 import { kitReport } from "../game/kit";
 import { atWork, type Worker, WORK } from "../game/mission";
 import { nightShedding, powerBalance } from "../game/power";
+import { project, remembered } from "../game/projection";
 import {
   type Crisis,
   type CrisisOption,
@@ -18,6 +19,7 @@ import {
 import { surveyActivity, surveyDrone } from "../game/survey";
 import { HEAT_STROKE, isCooled } from "../game/survival";
 import { TAKEOVER_NOTICE, VIGILANCE_LABELS, vigilanceLevel, vigilanceScore } from "../game/vigilance";
+import { optionCosts } from "../mira/projectionText";
 import { AMBER, BLUE, GREEN } from "../scene/palette";
 import type { LiveScreen, ScreenLine, ScreenPage, Tone } from "../scene/screens";
 import { formatClock } from "./hud";
@@ -168,33 +170,42 @@ export function metricsPage(state: MissionState): ScreenPage {
   ]);
 }
 
+/** The projected cost of each option of the first crisis, remembered while the clock stands still. */
+const firstCrisisCosts = remembered((state) => optionCosts(state, state.crises[0]));
+
 /**
- * An option of a crisis by its number, in the lines it may take: its cost in full when there is room,
- * its label in what is left.
+ * An option of a crisis by its number, in the lines it may take: its label on up to two lines, its projected cost by
+ * tonight on one, then its cost in words in what is left.
  */
-function optionLines(option: CrisisOption, number: string, room: number): string[] {
-  const cost = wrap(option.cost, PAGE_COLUMNS - 4, room - 1);
-  const label = wrap(option.label, PAGE_COLUMNS - 2, room - cost.length);
+function optionLines(option: CrisisOption, number: string, room: number, projected: string): string[] {
+  const label = wrap(option.label, PAGE_COLUMNS - 2, Math.min(2, room - 1));
+  const left = room - label.length - 1;
+  const cost = left > 0 ? wrap(option.cost, PAGE_COLUMNS - 4, left) : [];
   return [
     ...label.map((text, line) => `${line ? " " : number} ${text}`),
+    `  > ${projected}`,
     ...cost.map((text, line) => `  ${line ? " " : "="} ${text}`),
   ];
 }
 
-/** An open crisis fills the Alerts page: its countdown, then its options by number with their cost. */
+/**
+ * An open crisis fills the Alerts page: its countdown, then its options by number with their cost, projected by
+ * tonight after a ">" as the keys line tells.
+ */
 function crisisPage(state: MissionState, crisis: Crisis): ScreenPage {
   const numbers = crisis.options.map((_, index) => String(index + 1));
   const waiting = flag(state.crises.length > 1, "Une autre crise attend", "danger");
   const room = Math.floor((PAGE_LINES - 1 - waiting.length) / crisis.options.length);
+  const costs = firstCrisisCosts(state);
   return page(
     `Crise  ${crisis.title}`,
     AMBER,
     [
       { text: `Décision dans ${Math.ceil(crisis.secondsLeft)} s`, tone: "danger" },
-      ...crisis.options.flatMap((option, index) => optionLines(option, numbers[index], room)),
+      ...crisis.options.flatMap((option, index) => optionLines(option, numbers[index], room, costs[index])),
       ...waiting,
     ],
-    `Touche ${numbers.slice(0, -1).join(", ")} ou ${numbers.at(-1)} pour choisir`,
+    `Touche ${numbers.slice(0, -1).join(", ")} ou ${numbers.at(-1)} pour choisir  > ce soir`,
   );
 }
 
@@ -251,7 +262,22 @@ export function machinesPage(state: MissionState): ScreenPage {
   ]);
 }
 
-/** Energy: production by source, consumption, the balance, the devices on standby and what the night would cut. */
+/**
+ * Energy: production by source, consumption, the balance, where it is heading tonight, the devices on standby and
+ * what the night would cut.
+ */
+/** Smallest dip under tonight's energy, in kWh, worth telling as a low point. */
+const LOW_DIP = 0.05;
+/** Where the energy is heading tonight if nothing changes, remembered for a few minutes of mission. */
+const tonight = remembered((state) => project(state).calm);
+
+function projectionLine(state: MissionState): ScreenLine {
+  const { energy, low, minute, shedding } = tonight(state);
+  const dips = low.minute < minute && low.energy < energy - LOW_DIP;
+  const lowest = dips ? ` bas ${tenths(low.energy)} à ${formatClock(low.minute)}` : "";
+  return toned(`Projection ce soir ${tenths(energy)} kWh${lowest}`, shedding ? "warning" : null);
+}
+
 export function energyPage(state: MissionState): ScreenPage {
   const power = powerBalance(state);
   const standby = DEVICE_IDS.filter((id) => state.devices[id].standby);
@@ -264,7 +290,7 @@ export function energyPage(state: MissionState): ScreenPage {
     row("Production", watts(power.production)),
     row("Consommation", watts(power.consumption)),
     toned(row("Bilan", `${sign}${Math.round(power.net)} W`.padStart(7)), power.net < 0 ? "warning" : null),
-    "",
+    projectionLine(state),
     ...wrap(`En veille : ${deviceNames(state, standby) || "aucun"}`, PAGE_COLUMNS, 2),
     ...(night.length > 0
       ? toneAll(wrap(`Cette nuit, MIRA couperait : ${deviceNames(state, night)}`, PAGE_COLUMNS, 2), "warning")
