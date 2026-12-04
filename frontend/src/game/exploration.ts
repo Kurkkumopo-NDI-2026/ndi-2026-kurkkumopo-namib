@@ -51,7 +51,15 @@ export interface Exploration {
 
 /** Cells of the territory within a radius of a point, a cell counting once its centre is in. */
 export function cellsWithin(x: number, z: number, radius: number): number[] {
-  return TERRITORY_CELLS.flatMap((cell, index) => (Math.hypot(cell.x - x, cell.z - z) <= radius ? [index] : []));
+  // A plain loop: the survey drone asks on every tick, flatMap built one array per cell and Math.hypot is slow.
+  const cells: number[] = [];
+  const reach = radius * radius;
+  TERRITORY_CELLS.forEach((cell, index) => {
+    if ((cell.x - x) ** 2 + (cell.z - z) ** 2 <= reach) {
+      cells.push(index);
+    }
+  });
+  return cells;
 }
 
 /** Known from the start: the camp and the two zones of the raid, with the sand around them. */

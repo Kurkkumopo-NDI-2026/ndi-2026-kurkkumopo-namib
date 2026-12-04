@@ -13,7 +13,8 @@ export class Canvas {
     readonly width: number,
     readonly height: number,
   ) {
-    this.rows = Array.from({ length: height }, () => Array.from({ length: width }, () => BLANK));
+    // fill() instead of Array.from with a callback: a new canvas comes with every page and every live frame.
+    this.rows = Array.from({ length: height }, () => new Array<Cell>(width).fill(BLANK));
   }
 
   write(x: number, y: number, text: string, style = ""): void {
@@ -21,12 +22,14 @@ export class Canvas {
     if (!row) {
       return;
     }
-    [...text].forEach((char, index) => {
-      const column = x + index;
+    // Iterates the string itself: spreading it into an array cost one copy per write, thousands per page.
+    let column = x;
+    for (const char of text) {
       if (column >= 0 && column < this.width) {
         row[column] = { char, style };
       }
-    });
+      column += 1;
+    }
   }
 
   plain(): string[] {

@@ -431,18 +431,18 @@ const endingRecapBox = document.querySelector('[data-ending="recap"]')!;
  * opens then: the end screen offers what comes next.
  */
 const showEnding = (): void => {
-  ending.hidden = !isOver();
+  put(ending, "hidden", !isOver());
   ending.classList.toggle("won", mission.outcome === "won");
   const texts = endingTexts(mission);
   for (const [field, element] of endingLines) {
-    element.textContent = texts[field];
+    put(element, "textContent", texts[field]);
   }
-  endingRecapBox.textContent = endingRecap(mission, checkpoint.restarts).join("\n");
+  put(endingRecapBox, "textContent", endingRecap(mission, checkpoint.restarts).join("\n"));
   const entries = endingEntries(mission);
   for (const [choice, button] of endingButtons) {
     const entry = entries.find((item) => item.choice === choice);
-    button.hidden = entry === undefined;
-    button.textContent = entry ? `${entry.key} · ${entry.label}` : "";
+    put(button, "hidden", entry === undefined);
+    put(button, "textContent", entry ? `${entry.key} · ${entry.label}` : "");
   }
   if (isOver() && isLooking()) {
     document.exitPointerLock();
@@ -454,11 +454,11 @@ const nightLines = document.querySelector('[data-nightfall="lines"]')!;
 const nightPrompt = document.querySelector('[data-nightfall="prompt"]')!;
 /** Paints the black screen as the sequence stands, hidden while the menu is open. */
 const showNightfall = (view: NightfallView): void => {
-  nightBox.hidden = !view.shown || isPaused(pause);
+  put(nightBox, "hidden", !view.shown || isPaused(pause));
   nightBox.style.setProperty("--black", view.black.toFixed(3));
-  nightTitle.textContent = view.title.join("\n");
-  nightLines.textContent = view.lines.join("\n");
-  nightPrompt.textContent = view.prompt;
+  put(nightTitle, "textContent", view.title.join("\n"));
+  put(nightLines, "textContent", view.lines.join("\n"));
+  put(nightPrompt, "textContent", view.prompt);
 };
 const frame = (milliseconds: number): void => {
   const seconds = milliseconds / 1000;

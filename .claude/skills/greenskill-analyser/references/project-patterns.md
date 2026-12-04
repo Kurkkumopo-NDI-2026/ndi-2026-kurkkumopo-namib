@@ -37,3 +37,15 @@ Format:
 - Sign: `database.js` `all()` at 32 % of the API scenario CPU, growing with the number of runs
 - Fix: `CREATE INDEX IF NOT EXISTS runs_best ON runs (score DESC, id ASC)` in `SCHEMA`; a test checks the query plan
 - Measured gain: 2 000 reads of the record on 50 000 runs, CPU 5.27 s → 0.43 s (`bench.sh -n 5 -- node best.mjs`)
+
+### Per-tick helpers allocated per cell — 2026-12-04
+- Where: `frontend/src/game/exploration.ts` `cellsWithin` (called by `explore()` every tick while the survey drone flies); `frontend/src/terminal/canvas.ts` (a new `Canvas` per page and per live frame)
+- Sign: `flatMap` / `Array.from` callbacks at the top of the terminal scenario profile; `Math.hypot` in a per-tick loop
+- Fix: plain loop + `push` and squared distance in `cellsWithin`; `new Array(width).fill(BLANK)` for the grid; `for…of` over the string instead of `[...text]`
+- Measured gain: `cellsWithin` 200 000 calls, CPU 1.19 s → 0.12 s; one curl player for an hour (1 800 pages + live frames), CPU 0.88 s → 0.69 s, RSS 115 → 96 MB (`bench.sh -n 5 -- node scenario.mjs`)
+
+### New painters bypassed `put()` — 2026-12-04
+- Where: `frontend/src/main.ts` `showEnding`, `showNightfall`; every pass, grep `\.(textContent|hidden|className) *=[^=]` in `main.ts`: it must return nothing
+- Sign: MutationObserver counts `hidden` mutations on `#ending`, `#nightfall` and end buttons on every frame with nothing changing
+- Fix: the 9 writes go through `put()`
+- Measured gain: 4 → 0 DOM mutations per frame at rest (624 → 0 over 5 s)
