@@ -38,6 +38,10 @@ class MapPen {
     return Math.floor((y - this.area.top) / this.scaleY);
   }
 
+  isFlat(height: number): boolean {
+    return height <= this.scaleY;
+  }
+
   isSmall(radius: number): boolean {
     return radius < this.scaleX;
   }
@@ -89,8 +93,9 @@ function drawRect(pen: MapPen, shape: ShapeOf<"rect">): void {
   const bottom = pen.row(shape.y + shape.height - 1);
   if (shape.fill && shape.tone === "back") {
     fillArea(pen, left, top, right, bottom, " ", "");
-  } else if (bottom === top) {
-    fillArea(pen, left, top, Math.max(left, right - 1), top, shape.fill ? "▓" : "░", ink(shape.tone));
+  } else if (pen.isFlat(shape.height)) {
+    const row = pen.row(shape.y + shape.height / 2);
+    fillArea(pen, left, row, Math.max(left, right - 1), row, shape.fill ? "▓" : "░", ink(shape.tone));
   } else if (shape.fill && right - left > WIDE_FILL) {
     fillArea(pen, left, top, right, bottom, " ", `48;5;${TONES[shape.tone]}`);
   } else if (shape.fill) {
