@@ -1,4 +1,13 @@
 import { type Dot, MAP_SIZE, type MapTone, type Shape } from "../view/mapShapes";
+
+export interface MapArea {
+  readonly left: number;
+  readonly top: number;
+  readonly width: number;
+  readonly height: number;
+}
+
+export const WHOLE_MAP: MapArea = { left: 0, top: 0, ...MAP_SIZE };
 import type { Canvas } from "./canvas";
 import { foreground, type Box } from "./monitor";
 
@@ -15,17 +24,18 @@ class MapPen {
   constructor(
     private readonly canvas: Canvas,
     private readonly box: Box,
+    private readonly area: MapArea,
   ) {
-    this.scaleX = MAP_SIZE.width / box.width;
-    this.scaleY = MAP_SIZE.height / box.height;
+    this.scaleX = area.width / box.width;
+    this.scaleY = area.height / box.height;
   }
 
   column(x: number): number {
-    return Math.floor(x / this.scaleX);
+    return Math.floor((x - this.area.left) / this.scaleX);
   }
 
   row(y: number): number {
-    return Math.floor(y / this.scaleY);
+    return Math.floor((y - this.area.top) / this.scaleY);
   }
 
   isSmall(radius: number): boolean {
@@ -45,8 +55,8 @@ class MapPen {
   }
 }
 
-export function drawMap(canvas: Canvas, box: Box, shapes: readonly Shape[]): void {
-  const pen = new MapPen(canvas, box);
+export function drawMap(canvas: Canvas, box: Box, shapes: readonly Shape[], area: MapArea = WHOLE_MAP): void {
+  const pen = new MapPen(canvas, box, area);
   for (const shape of shapes) {
     drawShape(pen, shape);
   }

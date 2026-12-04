@@ -74,6 +74,13 @@ describe("drawMap", () => {
     expect(plain(names)).toEqual(["CAMP PUITS"]);
   });
 
+  it("shows only the area it is given, scaled to the box", () => {
+    const zoomed = new Canvas(8, 3);
+    const area = { left: 100, top: 100, width: 80, height: 60 };
+    drawMap(zoomed, { x: 0, y: 0, width: 8, height: 3 }, [rect(100, 100, 50, 60, "ink", false)], area);
+    expect(zoomed.plain()).toEqual(["┌───┐", "│   │", "└───┘"]);
+  });
+
   it("stays inside its box", () => {
     const box = { x: 2, y: 1, width: 8, height: 3 };
     const lines = drawn([rect(0, 0, 800, 600, "ink", false), text(780, 300, "LOIN", "ink", 12)], box).plain();
