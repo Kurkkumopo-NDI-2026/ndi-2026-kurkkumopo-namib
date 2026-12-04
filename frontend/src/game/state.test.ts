@@ -12,7 +12,13 @@ import {
 
 describe("startMission", () => {
   it("starts on the first day before dawn", () => {
-    expect(startMission(2019)).toMatchObject({ seed: 2019, day: 1, minute: 5 * 60, outcome: "running" });
+    expect(startMission(2019)).toMatchObject({
+      seed: 2019,
+      day: 1,
+      minute: 5 * 60,
+      outcome: "running",
+      lossReason: null,
+    });
   });
 
   it("starts with every device running and every machine charged and sound", () => {
@@ -46,6 +52,7 @@ describe("startMission", () => {
     for (let day = 1; day <= RAID_DAYS; day += 1) {
       expect(objectives.some((objective) => objective.day === day && !objective.done)).toBe(true);
     }
+    expect(objectives.every((objective) => objective.progress === 0)).toBe(true);
   });
 
   it("keeps the seed it was given", () => {

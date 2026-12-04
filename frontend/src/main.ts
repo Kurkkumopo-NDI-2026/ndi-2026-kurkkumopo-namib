@@ -5,6 +5,7 @@ import { MISSION_MINUTES_PER_SECOND, startMission } from "./game/state";
 import { tick } from "./game/tick";
 import { MODEL_NAMES, modelUrl } from "./scene/assets";
 import { SCREEN_LABELS } from "./scene/screens";
+import { ENDING_FIELDS, endingTexts } from "./view/ending";
 import { HUD_FIELDS, hudReadouts } from "./view/hud";
 import { createViewer } from "./viewer";
 
@@ -70,6 +71,8 @@ document.addEventListener("pointermove", (event) => {
 
 const readouts = HUD_FIELDS.map((field) => [field, document.querySelector(`[data-hud="${field}"]`)!] as const);
 const aim = document.querySelector('[data-hud="aim"]')!;
+const ending = document.querySelector<HTMLElement>("#ending")!;
+const endingLines = ENDING_FIELDS.map((field) => [field, document.querySelector(`[data-ending="${field}"]`)!] as const);
 const frame = (milliseconds: number): void => {
   const seconds = milliseconds / 1000;
   mission = tick(mission, (seconds - missionSeconds) * MISSION_MINUTES_PER_SECOND);
@@ -82,6 +85,11 @@ const frame = (milliseconds: number): void => {
   const texts = hudReadouts(mission);
   for (const [field, element] of readouts) {
     element.textContent = texts[field];
+  }
+  ending.hidden = mission.outcome === "running";
+  const endTexts = endingTexts(mission);
+  for (const [field, element] of endingLines) {
+    element.textContent = endTexts[field];
   }
   requestAnimationFrame(frame);
 };

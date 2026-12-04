@@ -307,3 +307,18 @@ it("runs the mission clock: a day of watch in four and a half minutes, then the 
   expect(readouts.get('[data-hud="day"]')?.textContent).toBe("Jour 2 / 4 · Désert du Namib");
   expect(readouts.get('[data-hud="clock"]')?.textContent).toBe("05:00");
 });
+
+it("shows the end screen with the outcome and the score once the mission is over", async () => {
+  const { frames, readouts } = fakePage();
+  await import("./main");
+
+  frames[0](1000);
+  expect(readouts.get("#ending")).toMatchObject({ hidden: true });
+  expect(readouts.get('[data-ending="title"]')?.textContent).toBe("");
+  for (let day = 1; day <= 4; day += 1) {
+    frames[day](day * 270000);
+  }
+  expect(readouts.get("#ending")).toMatchObject({ hidden: false });
+  expect(readouts.get('[data-ending="title"]')?.textContent).toBe("Mission accomplie");
+  expect(readouts.get('[data-ending="score"]')?.textContent).toMatch(/^Score \d+$/);
+});
