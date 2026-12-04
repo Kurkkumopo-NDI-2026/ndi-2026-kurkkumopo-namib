@@ -81,6 +81,8 @@ export interface Outdoor {
   readonly spinners: readonly Spinner[];
   /** Where a machine stands and how it leans, as last drawn. */
   poseOf(id: MachineId): Drawn;
+  /** Where a machine is and which way it faces, as last drawn, without the bob and the lean of its flight. */
+  steadyOf(id: MachineId): Pose;
   /** Moves what moves, to a time since start in seconds, for the mission as it stands. */
   animate(seconds: number, mission: MissionState): void;
 }
@@ -321,6 +323,7 @@ export function buildOutdoor(models: Models): Outdoor {
     machines: Object.fromEntries(MACHINE_IDS.map((id) => [id, rigs[id].root])) as Record<MachineId, Object3D>,
     spinners,
     poseOf: (id) => drawn[id],
+    steadyOf: (id) => motions[id],
     animate(seconds, mission) {
       const step = Math.min(MAX_STEP, Math.max(0, seconds - last));
       last = seconds;

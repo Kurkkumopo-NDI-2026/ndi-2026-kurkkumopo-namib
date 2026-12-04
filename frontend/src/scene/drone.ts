@@ -1,6 +1,8 @@
 import { Euler, Quaternion, Vector3 } from "three";
 import { MACHINE_IDS, type MachineId, type MissionState } from "../game/state";
+import { GIMBAL } from "../view/look";
 import type { Drawn } from "./outdoor";
+import type { Pose } from "./routes";
 import { heightAt } from "./terrain";
 
 /** Where the solar array and the wind turbines stand, as x and z. */
@@ -21,8 +23,7 @@ const SWEEP_RADIUS = 13;
 
 /** Where the camera of a drone hangs under its body, ahead of its centre, in the frame of the model. */
 const MOUNT = new Vector3(0, 0.1, 0.33);
-/** Below the horizon, in radians, the camera of a drone looks in flight, and on its pad. */
-const FLIGHT_TILT = (35 * Math.PI) / 180;
+/** Below the horizon, in radians, the camera of a drone looks on its pad. */
 const PAD_TILT = 0.05;
 /** Height above the sand at which the camera of a drone that takes off has tilted fully down. */
 const TILT_HEIGHT = 3;
@@ -106,20 +107,23 @@ export function mastView(aim: Gaze): View {
   return { position: new Vector3(...MAST_EYE), quaternion: lookAlong(aim) };
 }
 
-/** How far down the camera of a drone looks at some height above the sand: level on its pad, 35° once up. */
-export function gimbalTilt(height: number): number {
+/**
+ * How far down the camera of a drone looks at some height above the sand: level on its pad, then as its gimbal is
+ * set once up, 35° unless told otherwise.
+ */
+export function gimbalTilt(height: number, tilt: number = GIMBAL.home): number {
   const share = Math.min(1, Math.max(0, height / TILT_HEIGHT));
-  return PAD_TILT + (FLIGHT_TILT - PAD_TILT) * share;
+  return PAD_TILT + (tilt - PAD_TILT) * share;
 }
 
 /**
- * The view of the camera carried under the nose of a drone as drawn: it moves, turns, banks and pitches
- * with the body, and looks forward and down.
+ * The view of the camera carried under the nose of a drone, on a stabilised gimbal: it goes where the drone goes
+ * and turns with its heading, but never banks nor pitches with the body, so that the horizon stays level. It looks
+ * forward and down by the tilt of the gimbal. `drone` is the steady pose of the drone, without its bob and shake.
  */
-export function onboardView(drone: Drawn): View {
-  const body = new Quaternion().setFromEuler(new Euler(drone.pitch, drone.heading, drone.roll, "YXZ"));
-  const position = MOUNT.clone().applyQuaternion(body).add(new Vector3(drone.x, drone.y, drone.z));
+export function onboardView(drone: Pose, tilt?: number): View {
+  const yaw = new Quaternion().setFromEuler(new Euler(0, drone.heading, 0, "YXZ"));
+  const position = MOUNT.clone().applyQuaternion(yaw).add(new Vector3(drone.x, drone.y, drone.z));
   const height = drone.y - heightAt(drone.x, drone.z);
-  const look = lookAlong({ yaw: 0, pitch: -gimbalTilt(height) });
-  return { position, quaternion: body.multiply(look) };
+  return { position, quaternion: lookAlong({ yaw: drone.heading, pitch: -gimbalTilt(height, tilt) }) };
 }

@@ -681,4 +681,71 @@ describe("steering the survey drone from its camera", () => {
     viewer.render(6, { ...mission, machines: { ...mission.machines, drone1: { ...mission.machines.drone1, deployed: false } } });
     expect(orders.at(-1)).toEqual({ type: "steer", thrust: 0, strafe: 0, climb: 0, yaw: 0 });
   });
+
+  it("turns the drone with the mouse across, in one order per frame at most, and never the head", () => {
+    const { viewer, orders, passes } = setupSteer();
+    const eye = () => (passes.filter((pass) => pass.target === "screen").at(-1)?.camera as PerspectiveCamera).quaternion.clone();
+    const before = eye();
+    viewer.look(40, 0);
+    viewer.look(60, 0);
+    expect(orders).toEqual([]);
+    viewer.render(5.1, mission);
+    expect(orders).toHaveLength(1);
+    expect(orders[0]).toMatchObject({ type: "steer", thrust: 0, strafe: 0, climb: 0 });
+    expect((orders[0] as { yaw: number }).yaw).toBeCloseTo(0.25);
+    viewer.render(5.2, mission);
+    expect(orders).toHaveLength(1);
+    expect(eye().equals(before)).toBe(true);
+  });
+
+  it("sends the turn with the stick as held", () => {
+    const { viewer, orders } = setupSteer();
+    viewer.type("z", "KeyW");
+    viewer.look(-10, 0);
+    viewer.render(5.1, mission);
+    expect(orders.at(-1)).toMatchObject({ type: "steer", thrust: 1, strafe: 0, climb: 0 });
+    expect((orders.at(-1) as { yaw: number }).yaw).toBeCloseTo(-0.025);
+  });
+
+  it("leaves the drone to its autopilot for a slight move of the mouse, and takes it back for a deliberate one", () => {
+    const { viewer, orders } = setupSteer();
+    const flown = { ...mission, survey: { ...mission.survey, autopilot: { mode: "mira" as const } } };
+    viewer.look(4, 0);
+    viewer.render(5.1, flown);
+    expect(orders).toEqual([]);
+    viewer.look(-12, 0);
+    viewer.render(5.2, flown);
+    expect(orders).toHaveLength(1);
+  });
+
+  it("tilts the camera of the drone with the mouse up and down, from straight ahead to straight down", () => {
+    const { viewer, orders, passes } = setupSteer();
+    const feedLook = () => {
+      for (let seconds = 5.25; seconds <= 9; seconds += 0.25) {
+        viewer.render(seconds, mission);
+      }
+      const camera = passes.filter((pass) => pass.target === "target 768x576").at(-1)?.camera as PerspectiveCamera;
+      return camera.getWorldDirection(new Vector3());
+    };
+    viewer.look(0, 100000);
+    expect(feedLook().y).toBeCloseTo(-1);
+    viewer.look(0, -100000);
+    expect(feedLook().y).toBeCloseTo(0);
+    expect(orders).toEqual([]);
+  });
+
+  it("takes no mouse movement on another camera, nor on another monitor", () => {
+    const { viewer, orders } = setupSteer();
+    viewer.type("1", "Digit1");
+    viewer.look(100, 0);
+    viewer.render(6, mission);
+    expect(orders).toEqual([]);
+  });
+
+  it("tells where it sees a machine, its heading as the survey counts it", () => {
+    const { viewer } = setupSteer();
+    const pad = viewer.sight("drone2");
+    expect(pad).toMatchObject({ x: 16.6, z: 8.8 });
+    expect(pad?.heading).toBeCloseTo(Math.PI / 2);
+  });
 });

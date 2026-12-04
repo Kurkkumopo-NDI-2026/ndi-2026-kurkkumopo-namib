@@ -10,6 +10,7 @@ import {
 } from "three";
 import type { Command } from "./game/commands";
 import { type MissionState, startMission } from "./game/state";
+import type { Sight } from "./game/survey";
 import { weatherOf } from "./game/weather";
 import { buildCockpitScene, facingPose, findScreen, fitScreens, mountDevices, seatPosition } from "./scene/cockpit";
 import { aimText, bindControl, type ControlSpec } from "./scene/controlLayout";
@@ -40,7 +41,7 @@ import {
   turnMast,
 } from "./scene/drone";
 import { createFeedOverlay } from "./scene/feedOverlay";
-import { airborne } from "./scene/flight";
+import { airborne, sceneHeading } from "./scene/flight";
 import { createGlitchPass, setGlitch } from "./scene/glitch";
 import { buildHolograms, hologramViewport, spinHolograms } from "./scene/hologram";
 import { createLiveMonitor } from "./scene/liveMonitor";
@@ -75,7 +76,7 @@ import {
   surveyCamera,
   telemetry,
 } from "./view/feed";
-import { applyLook, type Look } from "./view/look";
+import { applyLook, droneYaw, GIMBAL, type Look, tiltGimbal } from "./view/look";
 
 /** The drone feed fills a 4:3 TV tube. */
 const FEED_WIDTH = 768;
@@ -86,6 +87,8 @@ const HOME_PITCH = 0.1;
 const OPTION_KEYS = ["1", "2", "3"];
 /** Real seconds the mast camera looks at what just changed, before it goes back to sweeping the camp. */
 const NEWS_SECONDS = 8;
+/** A turn of the mouse smaller than this over a frame, in radians, leaves the drone to its autopilot. */
+const TAKEOVER_YAW = 0.02;
 
 /** The part of the WebGL renderer the viewer draws with. */
 export interface Renderer {
@@ -123,8 +126,13 @@ function aimLabel(aim: Aim, mission: MissionState): string {
 export interface Viewer {
   /** Draws one frame at a time since start, in seconds, of the mission as it stands. */
   render(seconds: number, mission: MissionState): Frame;
-  /** Turns the head by a pointer movement, in pixels. Ignored while a monitor fills the view. */
+  /**
+   * A pointer movement, in pixels. Seated, it turns the head. On the camera of the survey drone, across it turns
+   * the drone, sent once per frame, and up and down it tilts the camera. Ignored on any other monitor.
+   */
   look(dx: number, dy: number): void;
+  /** Where the screens last saw a machine, for the autopilot to follow it. */
+  readonly sight: Sight;
   resize(width: number, height: number): void;
   /**
    * A click at a point of the view, from -1 to 1 on both axes with y up.
@@ -180,6 +188,9 @@ export function createViewer(
   /** The stick keys held down, and the stick as last sent. */
   const held = new Set<string>();
   let stick: StickPosition = NEUTRAL;
+  /** The turn of the drone by the mouse not sent yet, in radians, and the tilt of the camera of the drones. */
+  let yawDue = 0;
+  let gimbal: number = GIMBAL.home;
 
   const minitel = createMinitel(makeCanvas(), onMessage, claims);
   const monitors = LIVE_SCREENS.map((name) => createLiveMonitor(name, makeCanvas()));
@@ -276,6 +287,19 @@ export function createViewer(
     }
   };
 
+  /**
+   * Sends the turn of the mouse since the last frame in one order, so that a moving mouse gives at most one order
+   * per frame. Under the autopilot, only a deliberate turn takes the stick back.
+   */
+  const turnDrone = (): void => {
+    const yaw = yawDue;
+    yawDue = 0;
+    const deliberate = shown?.survey.autopilot === null || Math.abs(yaw) >= TAKEOVER_YAW;
+    if (yaw !== 0 && deliberate && steering()) {
+      dispatch({ type: "steer", ...stick, yaw });
+    }
+  };
+
   const useDroneKey = (key: string, code: string): boolean => {
     if (code === "KeyV") {
       vision = nextVision(vision);
@@ -308,7 +332,7 @@ export function createViewer(
     const recent = news && seconds < news.until ? news.about : null;
     const target = mastTarget(recent, outdoor.poseOf, seconds);
     mastAim = turnMast(mastAim, gazeAt(MAST_EYE, target), elapsed);
-    const view = camera === "mast" ? mastView(mastAim) : onboardView(outdoor.poseOf(camera));
+    const view = camera === "mast" ? mastView(mastAim) : onboardView(outdoor.steadyOf(camera), gimbal);
     feedCamera.position.copy(view.position);
     feedCamera.quaternion.copy(view.quaternion);
     const flying = camera !== "mast" && airborne(outdoor.poseOf(camera));
@@ -335,7 +359,14 @@ export function createViewer(
     look(dx, dy) {
       if (focus.to === null) {
         look = applyLook(look, dx, dy);
+      } else if (steering()) {
+        yawDue += droneYaw(dx);
+        gimbal = tiltGimbal(gimbal, dy);
       }
+    },
+    sight(id) {
+      const { x, z, heading } = outdoor.poseOf(id);
+      return { x, z, heading: sceneHeading(heading) };
     },
     click(x, y) {
       if (!isSettled(focus, now)) {
@@ -401,6 +432,7 @@ export function createViewer(
       }
       surveyor = flown;
       moveStick();
+      turnDrone();
       const focused = shownTarget(focus, now);
       placeEye(focused);
       const seated = focused === null && isSettled(focus, now);

@@ -23,6 +23,7 @@ const seatedFrame = { glitch: 0, focused: null as string | null, aim: "" };
 const viewer = {
   render: vi.fn((_seconds: number, _mission: { day: number; minute: number }) => seatedFrame),
   look: vi.fn(),
+  sight: vi.fn(() => null),
   resize: vi.fn(),
   click: vi.fn(),
   leave: vi.fn(),
