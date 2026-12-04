@@ -86,17 +86,17 @@ describe("a conversation", () => {
   });
 
   it("echoes the message at once, then types the answer of MIRA out", () => {
-    const state = sendText(startConversation([]), "aide");
+    const state = sendText(startConversation([]), "menu");
     expect(state.draft).toBe("");
-    expect(screenLines(state, LATER)).toEqual(["> AIDE", "", "> _"]);
+    expect(screenLines(state, LATER)).toEqual(["> MENU", "", "> _"]);
     const done = screenLines(state, LATER + 10);
-    expect(done[0]).toBe("> AIDE");
+    expect(done[0]).toBe("> MENU");
     expect(done[1]).toBe("MIRA> BONJOUR STEPHANE. DEMANDE-MOI :");
     expect(done.every((line) => line.length <= COLUMNS)).toBe(true);
   });
 
   it("waits for MIRA to finish before writing the next exchange", () => {
-    let state = sendText(startConversation([]), "aide");
+    let state = sendText(startConversation([]), "menu");
     state = sendText(state, "robots", LATER + 0.1);
     const echo = state.lines.find((line) => line.text === "> ROBOTS");
     expect(echo?.from).toBeGreaterThan(LATER + 1);

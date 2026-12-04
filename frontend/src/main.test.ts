@@ -874,7 +874,7 @@ describe("MIRA's suggestions", () => {
   const text = (readouts: Map<string, { textContent: string }>, field: string) =>
     readouts.get(`[data-proposal="${field}"]`)?.textContent;
 
-  it("stay silent during the visit, then come on the panel and the Minitel, accepted with Enter on any screen", async () => {
+  it("stay silent during the visit, then come on the panel and the Minitel, accepted with O on any screen", async () => {
     suggest.mockReturnValue([LAB]);
     const { frames, readouts, start, pause, press, answers } = fakePage();
     await import("./main");
@@ -900,7 +900,7 @@ describe("MIRA's suggestions", () => {
 
     viewer.render.mockReturnValueOnce({ ...seatedFrame, focused: "Screen_Alerts" });
     frames[3](2500);
-    press("Enter", "Enter");
+    press("KeyO", "o");
     frames[4](3000);
     expect(shown().devices.lab.standby).toBe(true);
   });
@@ -917,6 +917,17 @@ describe("MIRA's suggestions", () => {
     expect(text(readouts, "reason")).toBe("Ouvre la vue drone.");
     expect(readouts.get('[data-proposal="keys"]')).toMatchObject({ hidden: true, textContent: "" });
     expect(answers.map(({ hidden }) => hidden)).toEqual([true, true]);
+  });
+
+  it("say what to do now on coming back to the Minitel once the visit is over", async () => {
+    suggest.mockReturnValue([DRONE]);
+    const { frames, skipTutorial } = fakePage();
+    await import("./main");
+    skipTutorial();
+    frames[0](1000);
+    viewer.render.mockReturnValueOnce({ ...seatedFrame, focused: "Screen_Minitel" });
+    frames[1](1100);
+    expect(viewer.say).toHaveBeenLastCalledWith(["MAINTENANT : LA DUNE 7 ATTEND.", "OUVRE LA VUE DRONE."]);
   });
 });
 

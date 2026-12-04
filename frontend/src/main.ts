@@ -12,6 +12,7 @@ import { flySurvey } from "./game/survey";
 import { tick } from "./game/tick";
 import { heedOrder, runVigilance } from "./game/vigilance";
 import { BROWSER_WIRES, createRemote } from "./mira/remote";
+import { nowLines } from "./mira/reply";
 import { suggest } from "./mira/suggestions";
 import { apiUrl, browserPost } from "./report/api";
 import { installErrorReporting } from "./report/errors";
@@ -205,7 +206,7 @@ document.addEventListener("keydown", (event) => {
     event.preventDefault();
     viewer.leave();
   } else if (remote.press(event.code, focused === null)) {
-    // Enter and Backspace answer anywhere they reach here; the digits at the seat only, a screen may use them.
+    // O and N answer anywhere they reach here; the digits at the seat only, a screen may use them.
     event.preventDefault();
   }
 });
@@ -276,7 +277,7 @@ for (const button of answerButtons) {
 }
 /** What MIRA suggests unasked, remembered while the mission barely moves: the panel and the Minitel speak of it. */
 const suggestions = remembered(suggest);
-const KEYS_HINT = "Entrée et ⌫ partout hors Minitel · 1 et 2 au poste";
+const KEYS_HINT = "O et N sur tout écran sauf le Minitel · 1 et 2 au poste";
 const linkLine = document.querySelector<HTMLElement>("[data-link]")!;
 /** Paints the order proposed to Stéphane or MIRA's hint, if any, and the state of the link of the QG in the menu. */
 const showRemote = (): void => {
@@ -324,6 +325,10 @@ const frame = (milliseconds: number): void => {
   if (!isPaused(pause) && view.focused !== focused) {
     focused = view.focused;
     learn({ kind: "view", view: focused });
+    // Back on the Minitel, MIRA says at once what to do now.
+    if (focused === "Screen_Minitel" && !isRunning(tutorial)) {
+      viewer.say(nowLines(suggestions(mission)));
+    }
   }
   document.body.style.setProperty("--glitch", view.glitch.toFixed(3));
   document.body.classList.toggle("focused", view.focused !== null);

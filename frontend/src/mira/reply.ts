@@ -1,5 +1,6 @@
 import type { MissionState } from "../game/state";
 import { ANSWERS, type Topic } from "./answers";
+import { type Suggestion, suggest } from "./suggestions";
 import { isWhatIf, projectionLines, whatIfLines } from "./whatIf";
 
 export type { Topic } from "./answers";
@@ -19,12 +20,13 @@ export interface MiraReply {
   readonly topic: Topic | null;
 }
 
-type Intent = Topic | "why" | "help" | "projection";
+type Intent = Topic | "why" | "todo" | "help" | "projection";
 
 /** Words that give an intent away, compared without accents and with one typo allowed on long words. */
 const KEYWORDS: readonly (readonly [Intent, readonly string[]])[] = [
   ["why", ["POURQUOI", "PKOI", "EXPLIQUE"]],
-  ["help", ["BONJOUR", "SALUT", "AIDE", "HELP", "SOMMAIRE", "GUIDE", "MENU", "COUCOU"]],
+  ["todo", ["AIDE", "PERDU", "CONSEIL", "CONSEILS"]],
+  ["help", ["BONJOUR", "SALUT", "HELP", "SOMMAIRE", "GUIDE", "MENU", "COUCOU"]],
   ["projection", ["PROJECTION", "BILAN", "PREVISION", "PROJETTE"]],
   ["alerts", ["ALERTE", "ALERTES", "DANGER", "RISQUE", "PROBLEME", "SERPENT"]],
   ["status", ["ETAT", "STATUT", "EAU", "TEMP", "TEMPERATURE", "SANTE", "HYDRATATION"]],
@@ -37,6 +39,7 @@ const KEYWORDS: readonly (readonly [Intent, readonly string[]])[] = [
 
 const HELP = [
   "BONJOUR STEPHANE. DEMANDE-MOI :",
+  "QUOI FAIRE, POUR MON CONSEIL DU MOMENT,",
   "ETAT, METEO, CHECK-LIST, ALERTES,",
   "ROBOTS, ENERGIE, NUIT, PROJECTION,",
   "SI + UN ORDRE : SI LABO VEILLE, SI GROUPE,",
@@ -49,10 +52,7 @@ const NO_ADVICE = ["JE NE T'AI ENCORE RIEN CONSEILLE.", "DEMANDE-MOI LA METEO OU
 
 /** Uppercase words without accents, as typed on the Minitel. */
 export function minitelText(text: string): string {
-  return text
-    .normalize("NFD")
-    .replaceAll(/[̀-ͯ]/g, "")
-    .toUpperCase();
+  return text.normalize("NFD").replaceAll(/[̀-ͯ]/g, "").toUpperCase();
 }
 
 function editDistance(a: string, b: string): number {
@@ -73,10 +73,29 @@ function matches(word: string, keyword: string): boolean {
   return word === keyword || (keyword.length >= FUZZY_LENGTH && editDistance(word, keyword) <= 1);
 }
 
+/** Asked in so many words: what to do now. */
+const TODO_PHRASE = "QUOI FAIRE";
+
 function intentOf(input: string): Intent | null {
+  if (minitelText(input).includes(TODO_PHRASE)) {
+    return "todo";
+  }
   const words = minitelText(input).split(/[^A-Z0-9]+/);
   const found = KEYWORDS.find(([, keywords]) => words.some((word) => keywords.some((key) => matches(word, key))));
   return found ? found[0] : null;
+}
+
+/**
+ * What to do now, on the tube: the most pressing of MIRA's suggestions and how to act on it, or nothing once the
+ * mission is over.
+ */
+export function nowLines(suggestions: readonly Suggestion[]): string[] {
+  const top = suggestions.at(0);
+  if (!top) {
+    return [];
+  }
+  const how = top.command ? "O : OUI. N : NON." : top.hint;
+  return [`MAINTENANT : ${top.text}`, ...(how ? [how] : [])].map(minitelText);
 }
 
 /** True when what the explorer typed names no subject MIRA knows: her scripted answer is that she did not understand. */
@@ -96,6 +115,9 @@ export function reply(input: string, context: MiraContext): MiraReply {
   const intent = intentOf(input);
   if (intent === null) {
     return { lines: UNKNOWN, topic: context.topic };
+  }
+  if (intent === "todo") {
+    return { lines: nowLines(suggest(context.mission)), topic: context.topic };
   }
   if (intent === "help") {
     return { lines: HELP, topic: context.topic };

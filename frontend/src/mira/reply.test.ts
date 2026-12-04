@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { HEAT_LIMIT } from "../game/machines";
 import { startMission } from "../game/state";
-import { isFreeQuestion, minitelText, type MiraContext, reply } from "./reply";
+import { isFreeQuestion, type MiraContext, minitelText, nowLines, reply } from "./reply";
 
 const MISSION = startMission(2019);
 const DAWN: MiraContext = { mission: MISSION, topic: null };
@@ -19,7 +19,29 @@ describe("minitelText", () => {
 describe("reply", () => {
   it("lists what can be asked on a greeting or a call for help", () => {
     expect(answer("bonjour mira")).toContain("METEO");
-    expect(answer("aide")).toBe(answer("Salut !"));
+    expect(answer("help")).toBe(answer("Salut !"));
+  });
+
+  it("answers what to do now with MIRA's most pressing suggestion and how to act on it", () => {
+    expect(reply("aide", DAWN).lines).toEqual([
+      expect.stringMatching(/^MAINTENANT : BATTERIES VIDES A \d\d:\d\d/),
+      "O : OUI. N : NON.",
+    ]);
+    expect(reply("je fais quoi faire ?", DAWN).lines[0]).toMatch(/^MAINTENANT : /);
+    expect(reply("aide", { ...DAWN, mission: { ...DAWN.mission, outcome: "won" } }).lines).toEqual([]);
+  });
+
+  it("words a step without an order or a hint on its own", () => {
+    const step = {
+      id: "x",
+      priority: "useful",
+      text: "Attends.",
+      command: null,
+      hint: "",
+      effect: [],
+      crisis: null,
+    } as const;
+    expect(nowLines([step])).toEqual(["MAINTENANT : ATTENDS."]);
   });
 
   it("answers each subject from the mission, ending with one advice", () => {
