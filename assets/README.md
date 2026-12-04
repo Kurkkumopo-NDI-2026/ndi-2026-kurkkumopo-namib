@@ -32,7 +32,6 @@ of the monitor wall, the Minitel of the desk, and the scanned rocks and dead tre
 | `scout-ch2019` | `Sensor` | Turns on top of the mast. |
 | `mule-qrx16` | `Wheel_1` to `Wheel_6` | Wheels, not animated yet. |
 | `drone` | `Prop_1` to `Prop_4` | Propellers, not animated yet. |
-| `explorer` | `Arm_L`, `Arm_R`, `Leg_L`, `Leg_R` | Limbs pivoting at shoulder and hip, not animated yet. |
 | `helipad` | `Windsock` | Not animated yet. |
 | `solar-array` | `Panels` | The three panels, hinged together along X at 0.8 m: not animated yet. |
 | `viper` | `Head` | Not animated yet. |
@@ -117,9 +116,8 @@ The helipad has three charging pads wired to a charger, where the drones land to
 (wheels, propellers, sensor head, rotor, dish, anemometer, windsock) keep their pivot where the old
 models had it, so the viewer and its tests do not change.
 
-`explorer` (bush hat, field shirt, cargo trousers, trekking pack) and `viper` (a Peringuey's adder, its body swept
-along an S curve, dark blotches from a Voronoi pattern) are built the same way, with a 256 px colour map and no normal
-map. The arms of the explorer now pivot at his real shoulders, 0.2 m from his axis.
+`viper` (a Peringuey's adder, its body swept along an S curve, dark blotches from a Voronoi pattern) is built the same
+way, with a 256 px colour map and no normal map.
 
 ## Looking at the result
 
