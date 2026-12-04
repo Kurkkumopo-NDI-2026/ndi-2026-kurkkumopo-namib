@@ -28,6 +28,8 @@ const STEPS: readonly Step[] = [
     action: "Tab, Échap ou clic : retour au poste",
     mira: [
       "JE SUIS MIRA, TON ASSISTANTE DE BORD.",
+      "SI TU NE SAIS PLUS QUOI FAIRE, REVIENS",
+      "ICI : LIS ET SUIS CE QUE JE TE DIS.",
       "TU ES AU COCKPIT, DESERT DU NAMIB.",
       "RAID DE 4 JOURS : TU TIENS LE CAMP,",
       "LES ROBOTS ET TON CORPS EN VIE.",
@@ -81,8 +83,10 @@ const STEPS: readonly Step[] = [
   },
 ];
 
-const FINISHED = ["VISITE TERMINEE. LE RAID COMMENCE.", "BONNE ROUTE, STEPHANE."];
-const SKIPPED = ["VISITE PASSEE. LE RAID COMMENCE."];
+/** Said at the end of the visit, done or skipped: the console stays the place to come back to. */
+const COME_BACK = "EN CAS DE DOUTE, REVIENS ME VOIR.";
+const FINISHED = ["VISITE TERMINEE. LE RAID COMMENCE.", COME_BACK, "BONNE ROUTE, STEPHANE."];
+const SKIPPED = ["VISITE PASSEE. LE RAID COMMENCE.", COME_BACK];
 
 /** How far the player is in the tutorial: the rank of the current step, or past the last one when done. */
 export interface Tutorial {
