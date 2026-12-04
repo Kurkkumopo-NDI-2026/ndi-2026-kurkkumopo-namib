@@ -12,7 +12,7 @@ import { weatherOf } from "./weather";
 /** A drone flies home by itself once its battery falls under this charge. */
 export const DRONE_RETURN_BATTERY = 20;
 /** A degraded machine works harder for the same job. */
-const DEGRADED_DRAIN = 1.5;
+export const DEGRADED_DRAIN = 1.5;
 /** Above this air temperature, in degrees Celsius, the motors of the robots overheat while out. */
 export const HEAT_LIMIT = 40;
 /** Minutes out in the heat before a robot is degraded, then down. */
@@ -41,7 +41,9 @@ interface Profile {
 }
 
 const DRONE: Profile = { drain: 1 / 5, recharge: 1, charger: "droneCharger", returnsAlone: true, heatProne: false };
-const ROBOT: Profile = { drain: 1 / 7, recharge: 0.5, charger: "robotCharger", returnsAlone: false, heatProne: true };
+/** Battery points a robot uses per mission minute while out. */
+export const ROBOT_DRAIN = 1 / 7;
+const ROBOT: Profile = { drain: ROBOT_DRAIN, recharge: 0.5, charger: "robotCharger", returnsAlone: false, heatProne: true };
 const PROFILES: Readonly<Record<MachineId, Profile>> = { mule: ROBOT, scout: ROBOT, drone1: DRONE, drone2: DRONE };
 
 /** A machine out drains its battery; it stops where it stands when empty, a drone flies home when low. */

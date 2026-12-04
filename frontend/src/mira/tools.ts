@@ -9,7 +9,7 @@ import { comparisonLines } from "./projectionText";
 import { projectionSummary } from "./snapshot";
 
 /** An order the tools can give: every command but the stick of the survey drone. */
-export type ToolCommand = Exclude<Command, { readonly type: "steer" | "autopilot" }>;
+export type ToolCommand = Exclude<Command, { readonly type: "steer" | "autopilot" | "expedition" }>;
 
 /** An order checked against the tool that asked for it, with its name in plain French. */
 export interface Order {

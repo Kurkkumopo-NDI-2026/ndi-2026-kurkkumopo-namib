@@ -1,4 +1,5 @@
 import { events } from "./events";
+import { runExpedition } from "./expedition";
 import { updateMachines } from "./machines";
 import { advanceObjectives } from "./mission";
 import { runPower } from "./power";
@@ -28,7 +29,16 @@ function advanceClock(state: MissionState, minutes: number): MissionState {
 }
 
 /** Everything that changes with time, in the order it is applied. */
-const SYSTEMS: readonly System[] = [advanceClock, events, runPower, updateMachines, survive, explore, advanceObjectives];
+const SYSTEMS: readonly System[] = [
+  advanceClock,
+  events,
+  runPower,
+  updateMachines,
+  survive,
+  explore,
+  runExpedition,
+  advanceObjectives,
+];
 
 /**
  * Moves the mission forward by a number of mission minutes.

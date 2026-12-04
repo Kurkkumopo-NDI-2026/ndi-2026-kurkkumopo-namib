@@ -1,3 +1,4 @@
+import { expeditionPose, MULE_SPEED } from "../game/expedition";
 import { WORK, type Work } from "../game/mission";
 import { type MachineId, type MachineStatus, MISSION_MINUTES_PER_SECOND, type MissionState, type Objective } from "../game/state";
 import { heightAt } from "./terrain";
@@ -147,13 +148,20 @@ export function muleLeg(mission: MissionState): Leg {
   return at < total - way ? "work" : "back";
 }
 
-/** Where a machine out at work is: the scout and the drones by the mission clock, the mule along its trip. */
+/**
+ * Where a machine out at work is: the scout and the drones by the mission clock, the mule along its trip, or where
+ * the rules drive it on an expedition.
+ */
 export function workPose(id: MachineId, mission: MissionState): Pose {
   const distance = covered(id, mission.minute);
   if (id === "scout") {
     const angle = distance / ROUND_RADIUS;
     const [cos, sin] = [Math.cos(angle), Math.sin(angle)];
     return onSand(cos * ROUND_RADIUS, sin * ROUND_RADIUS, Math.atan2(-sin, cos));
+  }
+  const expedition = id === "mule" ? expeditionPose(mission) : null;
+  if (expedition) {
+    return onSand(expedition.x, expedition.z, expedition.heading);
   }
   if (id === "mule") {
     const { x, z, heading } = along(tripPath(TRIPS[muleTrip(mission)]), muleDistance(mission));
@@ -162,6 +170,11 @@ export function workPose(id: MachineId, mission: MissionState): Pose {
   const half = id === "drone2" ? length([...SURVEY, SURVEY[0]]) / 2 : 0;
   const { x, z, heading } = along(SURVEY, distance + half);
   return { x, y: CRUISE, z, heading };
+}
+
+/** Metres per real second a machine goes at: its route speed, or the speed of the mule on an expedition. */
+function speedOf(id: MachineId, mission: MissionState): number {
+  return id === "mule" && mission.exploration.expedition ? MULE_SPEED * MISSION_MINUTES_PER_SECOND : ROUTE_SPEEDS[id];
 }
 
 /** Turns an angle towards another by the shorter way, by at most `step`. */
@@ -189,7 +202,7 @@ export function stepMotion(from: Motion, id: MachineId, mission: MissionState, s
   }
   const goal = deployed ? workPose(id, mission) : DOCKS[id];
   const way = waypoint(from, goal, flyer);
-  const step = ROUTE_SPEEDS[id] * CATCH_UP * PACES[status] * seconds;
+  const step = speedOf(id, mission) * CATCH_UP * PACES[status] * seconds;
   const dx = way.x - from.x;
   const dy = flyer ? way.y - from.y : 0;
   const dz = way.z - from.z;

@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { type MachineId, type MachineStatus, type MissionState, startMission } from "../game/state";
+import { expeditionPose, launchExpedition, MULE_SPEED } from "../game/expedition";
+import {
+  type MachineId,
+  type MachineStatus,
+  MISSION_MINUTES_PER_SECOND,
+  type MissionState,
+  startMission,
+} from "../game/state";
 import { DOCKS, type Motion, muleLeg, muleTrip, stepMotion, TRIPS, workPose } from "./routes";
 import { heightAt } from "./terrain";
 
@@ -106,6 +113,17 @@ describe("stepMotion", () => {
     expect(flatGap(moved, DOCKS.mule)).toBeCloseTo(3.75);
     expect(moved.travelled).toBeCloseTo(3.75);
     expect(moved.y).toBe(heightAt(moved.x, moved.z));
+  });
+
+  it("drives the mule on an expedition where the rules put it, at the speed of the expedition", () => {
+    const found = [{ site: "arch" as const, day: 1, minute: 300 }];
+    const sent = launchExpedition({ ...start, exploration: { ...start.exploration, found } }, "arch");
+    const later = { ...sent, exploration: { ...sent.exploration, expedition: { ...sent.exploration.expedition!, travelled: 40 } } };
+    const goal = workPose("mule", later);
+    const pose = expeditionPose(later)!;
+    expect(goal).toEqual({ x: pose.x, y: heightAt(pose.x, pose.z), z: pose.z, heading: pose.heading });
+    const moved = stepMotion(docked("mule"), "mule", later, 1);
+    expect(flatGap(moved, DOCKS.mule)).toBeCloseTo(MULE_SPEED * MISSION_MINUTES_PER_SECOND * 1.5);
   });
 
   it("slows a degraded machine down", () => {
