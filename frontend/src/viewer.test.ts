@@ -530,7 +530,7 @@ describe("the cameras of the drone screen", () => {
   it("shows the camera of drone 1 at first, as it flies the survey, and the keys that work", () => {
     const { texts, feedCamera } = setupDrone();
     expect(texts).toContain("CAMERA DRONE 1 · EN VOL VERS LA DUNE 7");
-    expect(texts).toContain("1 MAT  [2 DRONE 1]  3 DRONE 2 · ZQSD PILOTER");
+    expect(texts).toContain("1 MAT  [2 DRONE 1]  3 DRONE 2 · V JOUR · ZQSD PILOTER");
     expect(texts).toContain("BATT 100 %");
     expect(feedCamera().near).toBeLessThan(0.5);
   });
@@ -551,7 +551,7 @@ describe("the cameras of the drone screen", () => {
     expect(staticOf()).toBe(1);
     expect(feedCamera().position.toArray()).toEqual([...MAST_EYE]);
     expect(texts).toContain("CAMERA DU MAT · CAMP");
-    expect(texts).toContain("[1 MAT]  2 DRONE 1  3 DRONE 2");
+    expect(texts).toContain("[1 MAT]  2 DRONE 1  3 DRONE 2 · V JOUR");
     expect(texts).toContain("ALIM CAMP");
     viewer.render(6, mission);
     expect(staticOf()).toBe(0);
@@ -564,12 +564,27 @@ describe("the cameras of the drone screen", () => {
     expect(viewer.type("4", "Digit4")).toBe(false);
   });
 
+  it("cycles the vision mode of the feed on V, for every camera", () => {
+    const { viewer, texts } = setupDrone();
+    const room = () => {
+      viewer.render(6, mission);
+      return texts;
+    };
+    expect(viewer.type("v", "KeyV")).toBe(true);
+    expect(room()).toContain("MODE NUIT");
+    viewer.type("1", "Digit1");
+    viewer.type("v", "KeyV");
+    expect(room()).toContain("[1 MAT]  2 DRONE 1  3 DRONE 2 · V INFRAROUGE");
+    viewer.type("v", "KeyV");
+    expect(room().at(-5)).toBe("MODE JOUR");
+  });
+
   it("shows a docked drone from the ground, and says so", () => {
     const { viewer, texts, feedCamera } = setupDrone();
     viewer.type("3", "Digit3");
     viewer.render(6, mission);
     expect(texts).toContain("CAMERA DRONE 2 · AU SOL, EN ATTENTE");
-    expect(texts).toContain("1 MAT  2 DRONE 1  [3 DRONE 2]");
+    expect(texts).toContain("1 MAT  2 DRONE 1  [3 DRONE 2] · V JOUR");
     expect(feedCamera().position.y).toBeLessThan(0.5);
   });
 

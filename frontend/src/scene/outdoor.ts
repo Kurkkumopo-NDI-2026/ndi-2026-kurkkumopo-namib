@@ -263,6 +263,7 @@ export function buildOutdoor(models: Models): Outdoor {
 
   for (const placement of CAMP_LAYOUT) {
     const model = pickModel(models, placement.model);
+    model.name = placement.model;
     model.position.set(...groundPosition(placement));
     model.rotation.y = placement.turn;
     model.scale.setScalar(placement.scale ?? 1);
@@ -285,6 +286,7 @@ export function buildOutdoor(models: Models): Outdoor {
     drawn[id] = drawnOf(motions[id], LEVEL, STILL, false);
   }
   const viper = pickModel(models, "viper");
+  viper.name = "viper";
   viper.position.set(VIPER.x, heightAt(VIPER.x, VIPER.z), VIPER.z);
   viper.rotation.y = VIPER.turn;
   viper.scale.setScalar(VIPER.scale);

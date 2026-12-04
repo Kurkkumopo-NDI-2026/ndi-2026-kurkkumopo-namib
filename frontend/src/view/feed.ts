@@ -1,5 +1,6 @@
 import type { MachineId, MissionState, Stick } from "../game/state";
 import { surveyActivity, surveyDrone } from "../game/survey";
+import type { Vision } from "../scene/crt";
 import type { News } from "../scene/drone";
 import { MACHINE_NAMES, machineActivity } from "./activity";
 
@@ -85,13 +86,14 @@ export function feedTitle(mission: MissionState, camera: CameraId, subject: stri
   return `CAMERA ${CAMERA_LABELS[camera]} · ${droneDoing(mission, camera, flying)}`;
 }
 
-/** The bottom line of the feed: the cameras, the one shown in brackets, and the stick when it works. */
-export function feedKeys(camera: CameraId, steering: boolean): string {
+/** The bottom line of the feed: the cameras, the one shown in brackets, the vision mode, and the stick when it works. */
+export function feedKeys(camera: CameraId, vision: Vision, steering: boolean): string {
   const cameras = CAMERAS.map((id, rank) => {
     const key = `${CAMERA_DIGITS[rank]} ${CAMERA_LABELS[id]}`;
     return id === camera ? `[${key}]` : key;
   }).join("  ");
-  return steering ? `${cameras} · ZQSD PILOTER` : cameras;
+  const keys = `${cameras} · V ${vision}`;
+  return steering ? `${keys} · ZQSD PILOTER` : keys;
 }
 
 const CARDINALS = ["N", "NE", "E", "SE", "S", "SO", "O", "NO"];
@@ -105,6 +107,7 @@ export function compass(heading: number): string {
 
 /** What a camera measures of itself, for the telemetry of the feed. */
 export interface Readings {
+  readonly vision: Vision;
   /** Charge of the battery of the drone in percent, or `null` for the mast, on the power of the camp. */
   readonly battery: number | null;
   /** Heading of the camera as the scene counts it. */
@@ -115,9 +118,10 @@ export interface Readings {
   readonly height: number;
 }
 
-/** The telemetry block of the feed, one reading per line. */
-export function telemetry({ battery, heading, speed, height }: Readings): readonly string[] {
+/** The telemetry block of the feed, one reading per line, under the vision mode. */
+export function telemetry({ vision, battery, heading, speed, height }: Readings): readonly string[] {
   return [
+    `MODE ${vision}`,
     battery === null ? "ALIM CAMP" : `BATT ${Math.round(battery)} %`,
     `CAP ${compass(heading)}`,
     `VIT ${Math.round(Math.abs(speed) * 3.6)} KM/H`,

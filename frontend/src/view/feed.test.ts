@@ -100,8 +100,8 @@ describe("feedTitle", () => {
 
 describe("feedKeys", () => {
   it("shows the cameras, the one shown in brackets, and the stick when it works", () => {
-    expect(feedKeys("mast", false)).toBe("[1 MAT]  2 DRONE 1  3 DRONE 2");
-    expect(feedKeys("drone1", true)).toBe("1 MAT  [2 DRONE 1]  3 DRONE 2 · ZQSD PILOTER");
+    expect(feedKeys("mast", "JOUR", false)).toBe("[1 MAT]  2 DRONE 1  3 DRONE 2 · V JOUR");
+    expect(feedKeys("drone1", "INFRAROUGE", true)).toBe("1 MAT  [2 DRONE 1]  3 DRONE 2 · V INFRAROUGE · ZQSD PILOTER");
   });
 });
 
@@ -119,7 +119,8 @@ describe("compass", () => {
 
 describe("telemetry", () => {
   it("reads the battery, the heading, the ground speed and the height of a drone", () => {
-    expect(telemetry({ battery: 86.6, heading: Math.PI / 2, speed: -3.5, height: 12.2 })).toEqual([
+    expect(telemetry({ vision: "NUIT", battery: 86.6, heading: Math.PI / 2, speed: -3.5, height: 12.2 })).toEqual([
+      "MODE NUIT",
       "BATT 87 %",
       "CAP 090 E",
       "VIT 13 KM/H",
@@ -128,7 +129,8 @@ describe("telemetry", () => {
   });
 
   it("shows the mast on the power of the camp, never under the sand", () => {
-    expect(telemetry({ battery: null, heading: 0, speed: 0, height: -0.1 })).toEqual([
+    expect(telemetry({ vision: "JOUR", battery: null, heading: 0, speed: 0, height: -0.1 })).toEqual([
+      "MODE JOUR",
       "ALIM CAMP",
       "CAP 180 S",
       "VIT 0 KM/H",

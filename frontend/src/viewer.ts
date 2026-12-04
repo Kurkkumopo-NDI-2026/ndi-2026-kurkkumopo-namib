@@ -10,10 +10,22 @@ import {
 } from "three";
 import type { Command } from "./game/commands";
 import { type MissionState, startMission } from "./game/state";
+import { weatherOf } from "./game/weather";
 import { buildCockpitScene, facingPose, findScreen, fitScreens, mountDevices, seatPosition } from "./scene/cockpit";
 import { aimText, bindControl, type ControlSpec } from "./scene/controlLayout";
 import { buildSwitchboard } from "./scene/controls";
-import { createCrtMaterial, DRONE_FEED, showStatic, switchStatic, TOOL_SCREEN, updateCrt } from "./scene/crt";
+import {
+  createCrtMaterial,
+  DRONE_FEED,
+  nextVision,
+  showStatic,
+  showVision,
+  switchStatic,
+  TOOL_SCREEN,
+  updateCrt,
+  type Vision,
+  visionLook,
+} from "./scene/crt";
 import {
   type Gaze,
   gazeAt,
@@ -38,6 +50,7 @@ import { createMinitel } from "./scene/minitel";
 import { buildOutdoor, type Models, pickModel } from "./scene/outdoor";
 import { LIVE_SCREENS, SCREEN_LABELS, SCREEN_NAMES, type ScreenName, type ToolScreen } from "./scene/screens";
 import { heightAt } from "./scene/terrain";
+import { createThermal } from "./scene/thermal";
 import {
   type FocusState,
   type FocusTarget,
@@ -128,8 +141,8 @@ export interface Viewer {
   /**
    * A key pressed on the keyboard, by its `KeyboardEvent.key` and `KeyboardEvent.code`. False when the monitor in
    * view has no use for it. The Minitel takes text; the Alerts screen takes 1 to 3 to pick an option of the oldest
-   * open crisis; the drone screen takes 1 to 3 to pick a camera, and the stick keys while the camera of the survey
-   * drone is shown.
+   * open crisis; the drone screen takes 1 to 3 to pick a camera, V to change its vision mode, and the stick keys
+   * while the camera of the survey drone is shown.
    */
   type(key: string, code?: string): boolean;
   /** A key released, by its `KeyboardEvent.code`: the stick of the survey drone goes back as the keys are let go. */
@@ -152,7 +165,9 @@ export function createViewer(
   const feedCamera = new PerspectiveCamera(50, FEED_WIDTH / FEED_HEIGHT, 0.1, 400);
   outdoor.scene.add(feedCamera);
   const overlay = createFeedOverlay(feedCamera, makeCanvas());
+  const thermal = createThermal(outdoor.scene);
   let camera: CameraId = "mast";
+  let vision: Vision = "JOUR";
   /** When the camera last changed, for the burst of static of the switch. */
   let switchedAt = -Infinity;
   let mastAim: Gaze = gazeAt(MAST_EYE, mastSweep(0));
@@ -260,6 +275,10 @@ export function createViewer(
   };
 
   const useDroneKey = (key: string, code: string): boolean => {
+    if (code === "KeyV") {
+      vision = nextVision(vision);
+      return true;
+    }
     const picked = cameraOfKey(key, code);
     if (picked) {
       pick(picked);
@@ -276,11 +295,11 @@ export function createViewer(
 
   const readingsOf = (mission: MissionState): Readings => {
     if (camera === "mast") {
-      return { battery: null, heading: mastAim.yaw, speed: 0, height: MAST_EYE[1] - heightAt(...MAST_SPOT) };
+      return { vision, battery: null, heading: mastAim.yaw, speed: 0, height: MAST_EYE[1] - heightAt(...MAST_SPOT) };
     }
     const drone = outdoor.poseOf(camera);
     const height = drone.y - heightAt(drone.x, drone.z);
-    return { battery: mission.machines[camera].battery, heading: drone.heading, speed: drone.speed, height };
+    return { vision, battery: mission.machines[camera].battery, heading: drone.heading, speed: drone.speed, height };
   };
 
   const filmFeed = (seconds: number, elapsed: number, mission: MissionState): void => {
@@ -292,8 +311,10 @@ export function createViewer(
     feedCamera.quaternion.copy(view.quaternion);
     const flying = camera !== "mast" && airborne(outdoor.poseOf(camera));
     const title = feedTitle(mission, camera, mastSubject(recent), flying);
-    overlay.show(title, feedKeys(camera, canSteer(mission, camera)), telemetry(readingsOf(mission)));
+    overlay.show(title, feedKeys(camera, vision, canSteer(mission, camera)), telemetry(readingsOf(mission)));
     showStatic(droneScreen, switchStatic(seconds - switchedAt));
+    showVision(droneScreen, visionLook(vision, weatherOf(mission).sunlight));
+    thermal.show(vision === "INFRAROUGE", mission);
   };
 
   const choose = (key: string): boolean => {

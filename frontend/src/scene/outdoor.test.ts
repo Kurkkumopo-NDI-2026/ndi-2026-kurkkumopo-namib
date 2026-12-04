@@ -25,6 +25,16 @@ describe("buildOutdoor", () => {
     expect(machines.mule.name).toBe("mule");
   });
 
+  it("names everything it places after its model, as the loaded scenes of the models are not", () => {
+    const models = fakeModels();
+    for (const model of models.values()) {
+      model.name = "Scene";
+    }
+    const { scene } = buildOutdoor(models);
+    expect(scene.getObjectByName("tent-lab")).toBeDefined();
+    expect(scene.getObjectByName("viper")).toBeDefined();
+  });
+
   it("applies position, turn and scale", () => {
     const { scene } = buildOutdoor(fakeModels());
     const rocks = scene.children.filter((child) => child.name === "rock-a");
