@@ -1,29 +1,36 @@
 import { type CanvasTexture } from "three";
 import type { MissionState } from "../game/state";
 import {
+  alarm,
+  bannerOf,
   handOver,
   hush,
   isMinitelKey,
   isOpenQuestion,
   pressKey,
-  screenLines,
+  screenRows,
   speak,
   startConversation,
   tick,
 } from "../mira/conversation";
-import { createPageTexture, paintPage, penOf, SCREEN_PAGES } from "./screens";
+import { createPageTexture, paintPage, penOf, SCREEN_PAGES, type Tone } from "./screens";
 
 /** The Minitel of the desk, where the explorer talks with MIRA. */
 export interface Minitel {
   readonly texture: CanvasTexture;
   /** A key pressed at a time, in seconds, with the mission as it stands. False when the Minitel has no use for it. */
   press(key: string, seconds: number, mission: MissionState): boolean;
-  /** MIRA writes sentences, uppercase without accents, from a time on, in seconds. */
-  say(sentences: readonly string[], seconds: number): void;
+  /** MIRA writes sentences, uppercase without accents, from a time on, in seconds, in a tone or the page ink. */
+  say(sentences: readonly string[], seconds: number, tone?: Tone): void;
   /** MIRA stops short at a time, in seconds: what she has not finished typing is dropped. */
   hush(seconds: number): void;
-  /** Lets MIRA speak at a time, in seconds, and repaints the tube when its text changed. */
-  update(seconds: number): void;
+  /** An alert takes the whole tube from a time on, in seconds: it is wiped, ALERTE blinks, then MIRA writes them. */
+  alert(sentences: readonly string[], seconds: number): void;
+  /**
+   * Lets MIRA speak at a time, in seconds, and repaints the tube when it changed. While `quiet`, a question waits for
+   * its answer: she keeps her vigilance check for later.
+   */
+  update(seconds: number, quiet?: boolean): void;
 }
 
 /**
@@ -39,7 +46,7 @@ export function createMinitel(
   const texture = createPageTexture(page, canvas);
   const pen = penOf(canvas);
   let conversation = startConversation(page.lines);
-  let shown = page.lines.join("\n");
+  let shown = JSON.stringify([page.lines, ""]);
 
   return {
     texture,
@@ -59,18 +66,22 @@ export function createMinitel(
     hush(seconds) {
       conversation = hush(conversation, seconds);
     },
-    say(sentences, seconds) {
-      conversation = speak(conversation, sentences, seconds);
+    say(sentences, seconds, tone) {
+      conversation = speak(conversation, sentences, seconds, tone);
     },
-    update(seconds) {
-      conversation = tick(conversation, seconds);
-      const lines = screenLines(conversation, seconds);
-      const text = lines.join("\n");
+    alert(sentences, seconds) {
+      conversation = alarm(conversation, sentences, seconds);
+    },
+    update(seconds, quiet = false) {
+      conversation = quiet ? conversation : tick(conversation, seconds);
+      const lines = screenRows(conversation, seconds);
+      const banner = bannerOf(conversation, seconds);
+      const text = JSON.stringify([lines, banner]);
       if (text === shown) {
         return;
       }
       shown = text;
-      paintPage(pen, { ...page, lines });
+      paintPage(pen, { ...page, lines, banner });
       texture.needsUpdate = true;
     },
   };

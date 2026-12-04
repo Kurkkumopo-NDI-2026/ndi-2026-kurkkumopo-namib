@@ -384,6 +384,25 @@ describe("typing on the Minitel", () => {
     expect(texts).toContain("MIRA> DECOUVERTE : ARCHE DE PIERRE.");
   });
 
+  it("keeps what she found for after the question waiting, and writes an alert alone in its place", () => {
+    const { viewer, texts } = setupMinitel();
+    viewer.render(5, mission);
+    const found = { ...mission, exploration: { ...mission.exploration, found: [{ site: "arch" as const, day: 1, minute: 300 }] } };
+    viewer.say(["JE PROPOSE : RAPPELER LA MULE."], "question");
+    viewer.render(6, found, true);
+    viewer.render(20, found, true);
+    expect(texts).not.toContain("MIRA> DECOUVERTE : ARCHE DE PIERRE.");
+    expect(texts).toContain("MIRA> JE PROPOSE : RAPPELER LA MULE.");
+    viewer.render(21, found);
+    viewer.render(40, found);
+    expect(texts).toContain("MIRA> DECOUVERTE : ARCHE DE PIERRE.");
+    viewer.alert(["!! TEMPETE DE SABLE"]);
+    viewer.render(40.1, found);
+    expect(texts.at(-1)).toBe("ALERTE");
+    viewer.render(50, found);
+    expect(texts.slice(-3)).toEqual(["MIRA> !! TEMPETE DE SABLE", expect.stringMatching(/^> _?$/), expect.any(String)]);
+  });
+
   it("keeps talking while the player is elsewhere", () => {
     const { viewer, texts } = setupMinitel();
     viewer.render(5, mission);

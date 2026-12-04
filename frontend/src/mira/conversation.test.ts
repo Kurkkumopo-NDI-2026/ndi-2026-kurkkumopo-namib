@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { startMission } from "../game/state";
 import {
+  alarm,
+  ALARM,
+  ALARM_SECONDS,
+  bannerOf,
   CHECK_EVERY,
   COLUMNS,
   type Conversation,
@@ -11,6 +15,7 @@ import {
   pressKey,
   ROWS,
   screenLines,
+  screenRows,
   speak,
   startConversation,
   tick,
@@ -284,5 +289,79 @@ describe("typingOf", () => {
 
   it("tells while a vigilance question waits for its answer", () => {
     expect(typingOf(tick(startConversation([]), 1000), 1000).checking).toBe(true);
+  });
+});
+
+describe("tones", () => {
+  it("writes what MIRA says in a tone, or in the page ink without one", () => {
+    let state = speak(startConversation([]), ["JE PROPOSE : RAPPELER LA MULE."], 0, "question");
+    state = speak(state, ["BIEN."], 0);
+    expect(screenRows(state, LATER).slice(0, 2)).toEqual([
+      { text: "MIRA> JE PROPOSE : RAPPELER LA MULE.", tone: "question" },
+      "MIRA> BIEN.",
+    ]);
+  });
+
+  it("writes what the explorer sent and what he types in the ink of the explorer", () => {
+    const state = typeText(sendText(startConversation([]), "ETAT"), "AB");
+    const rows = screenRows(state, LATER + 0.2);
+    expect(rows[0]).toEqual({ text: "> ETAT", tone: "typed" });
+    expect(rows.at(-1)).toEqual({ text: "> AB_", tone: "typed" });
+    expect(screenLines(state, LATER + 0.2).at(-1)).toBe("> AB_");
+  });
+
+  it("keeps the tones of the lines read back, with how to return in the page ink", () => {
+    const state = Array.from({ length: ROWS + 2 }, (_, index) => index).reduce(
+      (said, index) => speak(said, [`LIGNE ${index}`], 0, "alert"),
+      startConversation([]),
+    );
+    const rows = screenRows(pressKey(state, "ArrowUp", LATER, MORNING), LATER);
+    expect(rows[0]).toEqual({ text: "MIRA> LIGNE 1", tone: "alert" });
+    expect(rows.at(-1)).toBe(HISTORY_LINE);
+  });
+});
+
+describe("an alarm", () => {
+  const BRIEF = ["!! TEMPETE DE SABLE", "TAPE 1, 2 OU 3"];
+
+  it("wipes the tube, history included, and blinks ALERTE alone before MIRA writes about it in pink", () => {
+    const busy = speak(sendText(startConversation(["BONJOUR."]), "ETAT", 10), ["ENCORE UNE CHOSE A DIRE."], 10);
+    const state = alarm(pressKey(busy, "ArrowUp", 20, MORNING), BRIEF, 20);
+    expect(state.scroll).toBe(0);
+    expect(screenLines(state, 20)).toEqual(["> _"]);
+    expect(screenLines(state, 20 + ALARM_SECONDS - 0.1)).toHaveLength(1);
+    expect(bannerOf(state, 20)).toBe(ALARM);
+    expect(bannerOf(state, 20 + 0.4)).toBe("");
+    expect(bannerOf(state, 20 + 0.7)).toBe(ALARM);
+    expect(bannerOf(state, 20 + ALARM_SECONDS)).toBe("");
+    expect(bannerOf(state, 19)).toBe("");
+    expect(screenRows(state, LATER)).toEqual([
+      { text: "MIRA> !! TEMPETE DE SABLE", tone: "alert" },
+      { text: "MIRA> TAPE 1, 2 OU 3", tone: "alert" },
+      { text: "> _", tone: "typed" },
+    ]);
+  });
+
+  it("shows no banner before any alert", () => {
+    expect(bannerOf(startConversation([]), 0)).toBe("");
+  });
+
+  it("keeps the draft, and takes a message during the blink, written after what MIRA says of the alert", () => {
+    const state = alarm(typeText(startConversation([]), "1", 20), BRIEF, 20);
+    expect(state.draft).toBe("1");
+    const sent = pressKey(state, "Enter", 21, MORNING);
+    expect(screenLines(sent, LATER)).toEqual([
+      "MIRA> !! TEMPETE DE SABLE",
+      "MIRA> TAPE 1, 2 OU 3",
+      "> 1",
+      "MIRA> AUCUNE CRISE N'ATTEND CE CHIFFRE.",
+      "> _",
+    ]);
+  });
+
+  it("holds the vigilance check until MIRA is done writing about the alert", () => {
+    const state = alarm(startConversation([]), BRIEF, 40);
+    expect(tick(state, 50).check).toBeNull();
+    expect(state.nextCheck).toBeGreaterThan(40 + ALARM_SECONDS);
   });
 });

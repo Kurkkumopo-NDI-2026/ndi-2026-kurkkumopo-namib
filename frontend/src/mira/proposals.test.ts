@@ -10,6 +10,7 @@ import {
   type Proposals,
   propose,
   runProposals,
+  suspend,
   withdraw,
 } from "./proposals";
 
@@ -102,6 +103,15 @@ describe("MIRA's advice among the proposals", () => {
     expect(at(propose(urgent, { ...CHOOSE, label: "autre" }, 3), 3).shown?.label).toBe(CHOOSE.label);
   });
 
+  it("puts the choice of a crisis ahead of a vital one, shown or waiting from the same time", () => {
+    const vital = advised(RECALL, { priority: "vital" });
+    const shown = at(propose(NO_PROPOSALS, vital, 0), 0);
+    expect(at(propose(shown, CHOOSE, 1), 1).shown?.label).toBe(CHOOSE.label);
+    const both = propose(propose(NO_PROPOSALS, vital, 5), CHOOSE, 5);
+    expect(at(both, 5).shown?.label).toBe(CHOOSE.label);
+    expect(at(propose(at(propose(NO_PROPOSALS, CHOOSE, 0), 0), vital, 1), 1).shown?.label).toBe(CHOOSE.label);
+  });
+
   it("finds room for a vital one in a full queue", () => {
     let state = NO_PROPOSALS;
     for (let count = 0; count < MOST_PROPOSALS; count++) {
@@ -117,5 +127,32 @@ describe("MIRA's advice among the proposals", () => {
     expect(kept.shown).toBeNull();
     expect(kept.waiting.map(({ label }) => label)).toEqual([RECALL.label, SLEEP.label]);
     expect(withdraw(state, new Set([SLEEP.label])).waiting.map(({ label }) => label)).toEqual([SLEEP.label]);
+  });
+});
+
+describe("suspend", () => {
+  it("sends the proposal shown back to wait from a time, to show again in its turn for its whole time", () => {
+    const shown = at(propose(propose(NO_PROPOSALS, RECALL, 0), SLEEP, 0), 0);
+    const suspended = suspend(shown, 7);
+    expect(suspended.shown).toBeNull();
+    expect(suspended.waiting.map(({ label, from }) => [label, from])).toEqual([
+      [RECALL.label, 7],
+      [SLEEP.label, 0],
+    ]);
+    const next = at(suspended, 8);
+    expect(next.shown?.label).toBe(SLEEP.label);
+    expect(at(answerProposal(next).state, 9).shown).toEqual({ ...RECALL, until: 9 + PROPOSAL_SECONDS });
+  });
+
+  it("leaves the proposals alone when none is shown", () => {
+    const waiting = propose(NO_PROPOSALS, RECALL, 5);
+    expect(suspend(waiting, 1)).toBe(waiting);
+  });
+
+  it("keeps the reason of a proposal", () => {
+    const reasoned = { ...RECALL, reason: "LE DRONE 1 CHAUFFE." };
+    const shown = at(propose(NO_PROPOSALS, reasoned, 0), 0);
+    expect(shown.shown?.reason).toBe(reasoned.reason);
+    expect(at(suspend(shown, 1), 1).shown?.reason).toBe(reasoned.reason);
   });
 });

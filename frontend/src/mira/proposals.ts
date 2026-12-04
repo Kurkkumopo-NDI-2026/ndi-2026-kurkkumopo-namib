@@ -18,6 +18,8 @@ export interface Proposal extends Order {
   readonly source: ProposalSource;
   /** Set when MIRA proposes it unasked, from the rules of the game. */
   readonly advice?: Advice;
+  /** Why it is proposed, in a sentence written with it: MIRA's own suggestions have one. */
+  readonly reason?: string;
 }
 
 interface Waiting extends Proposal {
@@ -50,22 +52,30 @@ export function hasRoom(state: Proposals): boolean {
 
 const isVital = (proposal: Proposal): boolean => proposal.advice?.priority === "vital";
 
+/** How soon a proposal shows: the choice of a crisis first, then a vital one, then the others. */
+function rankOf(proposal: Proposal): number {
+  if ((proposal.advice?.crisis ?? null) !== null) {
+    return 0;
+  }
+  return isVital(proposal) ? 1 : 2;
+}
+
 /** Queues a proposal to show from a time, in seconds of play. A full queue stays as it is, but for a vital one. */
 export function propose(state: Proposals, proposal: Proposal, from: number): Proposals {
   return hasRoom(state) || isVital(proposal) ? { ...state, waiting: [...state.waiting, { ...proposal, from }] } : state;
 }
 
 /** Strips the timing off a proposal. */
-function bare({ source, command, label, advice }: Proposal): Proposal {
-  return advice ? { source, command, label, advice } : { source, command, label };
+function bare({ source, command, label, advice, reason }: Proposal): Proposal {
+  return { source, command, label, ...(advice ? { advice } : {}), ...(reason === undefined ? {} : { reason }) };
 }
 
-/** Comes before another: vital first, then the earliest. */
+/** Comes before another: the choice of a crisis, then a vital one, then the earliest. */
 function isBefore(one: Waiting, other: Waiting): boolean {
-  return isVital(one) === isVital(other) ? one.from < other.from : isVital(one);
+  return rankOf(one) === rankOf(other) ? one.from < other.from : rankOf(one) < rankOf(other);
 }
 
-/** The first of the waiting proposals ready to show at a time: a vital one, then the earliest. */
+/** The first of the waiting proposals ready to show at a time: the one that comes before the others. */
 function nextReady(waiting: readonly Waiting[], now: number): Waiting | null {
   return waiting
     .filter(({ from }) => from <= now)
@@ -77,14 +87,16 @@ function shownUntil(proposal: Proposal, now: number): number {
   return (proposal.advice?.crisis ?? null) === null ? now + PROPOSAL_SECONDS : Infinity;
 }
 
-/** A vital proposal ready takes the place of one that is not, which waits again for its turn. */
+/** The proposal shown goes back to wait for its turn, from a time: it shows again later, for its whole time. */
+export function suspend(state: Proposals, now: number): Proposals {
+  return state.shown ? { shown: null, waiting: [{ ...bare(state.shown), from: now }, ...state.waiting] } : state;
+}
+
+/** A proposal ready that comes before the one shown takes its place: a vital one, or the choice of a crisis. */
 function makeWay(state: Proposals, now: number): Proposals {
   const { shown } = state;
-  const vital = state.waiting.some((item) => item.from <= now && isVital(item));
-  if (!shown || isVital(shown) || !vital) {
-    return state;
-  }
-  return { shown: null, waiting: [{ ...bare(shown), from: now }, ...state.waiting] };
+  const sooner = shown !== null && state.waiting.some((item) => item.from <= now && rankOf(item) < rankOf(shown));
+  return sooner ? suspend(state, now) : state;
 }
 
 /**

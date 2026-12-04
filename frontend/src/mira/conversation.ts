@@ -1,4 +1,5 @@
 import { DAY_SECONDS, type MissionState } from "../game/state";
+import type { ScreenLine, Tone } from "../scene/screens";
 import { isFreeQuestion, type MiraReply, minitelText, reply, type Topic } from "./reply";
 
 /** Widest line the tube shows. */
@@ -22,10 +23,17 @@ export const CHECK_EVERY = (DAY_SECONDS * 2) / 3;
 const SLOW_ANSWER = 20;
 const CHECK_QUESTION = ["CONTROLE DE VIGILANCE.", "TOUJOURS LA ? REPONDS-MOI."];
 
-/** A line of the conversation, typed out from a time on, in seconds. */
+/** Seconds an alert blinks alone on the cleared tube before MIRA writes about it. */
+export const ALARM_SECONDS = 3;
+/** The word that blinks big on the tube as an alert opens. */
+export const ALARM = "ALERTE";
+const ALARM_BLINKS_PER_SECOND = 3;
+
+/** A line of the conversation, typed out from a time on, in seconds, in the ink of its tone: the page ink without. */
 export interface Line {
   readonly text: string;
   readonly from: number;
+  readonly tone?: Tone;
 }
 
 export interface Conversation {
@@ -40,6 +48,8 @@ export interface Conversation {
   readonly nextCheck: number;
   /** Lines the explorer scrolled back up to read again: 0 shows the last ones and the prompt. */
   readonly scroll: number;
+  /** When the last alert cleared the tube, `-Infinity` before any: it blinks for ALARM_SECONDS from then. */
+  readonly alarm: number;
 }
 
 /** Splits a text into lines of the tube, at spaces, the next lines indented. */
@@ -67,11 +77,15 @@ function quietFrom(lines: readonly Line[]): number {
   return last ? last.from + typingTime(last.text) : -Infinity;
 }
 
-/** Queues sentences of MIRA, typed out one character after another once she is done with the previous ones. */
-function say(lines: readonly Line[], sentences: readonly string[], now: number): Line[] {
+/**
+ * Queues sentences of MIRA, typed out one character after another once she is done with the previous ones, in a tone
+ * or the page ink.
+ */
+function say(lines: readonly Line[], sentences: readonly string[], now: number, tone?: Tone): Line[] {
   const said = [...lines];
   for (const text of sentences.flatMap((sentence) => wrap(sentence, MIRA.length))) {
-    said.push({ text, from: Math.max(now, quietFrom(said)) });
+    const from = Math.max(now, quietFrom(said));
+    said.push(tone ? { text, from, tone } : { text, from });
   }
   return said;
 }
@@ -79,12 +93,22 @@ function say(lines: readonly Line[], sentences: readonly string[], now: number):
 /** Writes what the explorer sent, all at once. */
 function echo(lines: readonly Line[], text: string, now: number): Line[] {
   const line = PROMPT + text;
-  return [...lines, { text: line, from: Math.max(now, quietFrom(lines)) - typingTime(line) }];
+  return [...lines, { text: line, from: Math.max(now, quietFrom(lines)) - typingTime(line), tone: "typed" }];
 }
+
+const isTyped = (line: Line): boolean => line.tone === "typed";
 
 /** The conversation as the Minitel opens, its first lines typed out from the start. */
 export function startConversation(opening: readonly string[]): Conversation {
-  return { lines: say([], opening, 0), draft: "", topic: null, check: null, nextCheck: FIRST_CHECK, scroll: 0 };
+  return {
+    lines: say([], opening, 0),
+    draft: "",
+    topic: null,
+    check: null,
+    nextCheck: FIRST_CHECK,
+    scroll: 0,
+    alarm: -Infinity,
+  };
 }
 
 /** Lines each key scrolls the conversation by, up being back in time: a line with the arrows, a screen with the pages. */
@@ -126,9 +150,12 @@ export function tick(state: Conversation, now: number): Conversation {
   return { ...state, lines, check: quietFrom(lines) };
 }
 
-/** MIRA speaks unprompted, once done with what she was saying. Her next vigilance question waits for her to be done. */
-export function speak(state: Conversation, sentences: readonly string[], now: number): Conversation {
-  const lines = say(state.lines, withMira(sentences), now);
+/**
+ * MIRA speaks unprompted, once done with what she was saying, in a tone or the page ink. Her next vigilance question
+ * waits for her to be done.
+ */
+export function speak(state: Conversation, sentences: readonly string[], now: number, tone?: Tone): Conversation {
+  const lines = say(state.lines, withMira(sentences), now, tone);
   // What he reads back stays under his eyes while she writes below.
   const scroll = state.scroll > 0 ? state.scroll + lines.length - state.lines.length : 0;
   return { ...state, lines, scroll, nextCheck: Math.max(state.nextCheck, quietFrom(lines) + FIRST_CHECK) };
@@ -136,8 +163,25 @@ export function speak(state: Conversation, sentences: readonly string[], now: nu
 
 /** MIRA stops short at a time: what she has not finished typing is dropped, what the explorer sent stays. */
 export function hush(state: Conversation, now: number): Conversation {
-  const lines = state.lines.filter((line) => line.text.startsWith(PROMPT) || line.from + typingTime(line.text) <= now);
+  const lines = state.lines.filter((line) => isTyped(line) || line.from + typingTime(line.text) <= now);
   return { ...state, lines };
+}
+
+/**
+ * An alert takes the whole tube at a time: everything written is wiped, the history included, ALARM blinks alone for
+ * ALARM_SECONDS, then MIRA types the sentences about it in the ink of the alerts. The draft of the explorer stays.
+ */
+export function alarm(state: Conversation, sentences: readonly string[], now: number): Conversation {
+  const lines = say([], withMira(sentences), now + ALARM_SECONDS, "alert");
+  const nextCheck = Math.max(state.nextCheck, quietFrom(lines) + FIRST_CHECK);
+  return { ...state, lines, scroll: 0, alarm: now, nextCheck };
+}
+
+/** The word blinking big on the tube at a time: ALARM while an alert opens, on and off, or empty. */
+export function bannerOf(state: Conversation, now: number): string {
+  const since = now - state.alarm;
+  const on = since >= 0 && since < ALARM_SECONDS && Math.floor(since * ALARM_BLINKS_PER_SECOND) % 2 === 0;
+  return on ? ALARM : "";
 }
 
 /** Confirms the presence of the explorer, with the time taken to answer. */
@@ -162,6 +206,7 @@ function send(state: Conversation, now: number, mission: MissionState): Conversa
     check: null,
     nextCheck: state.check === null ? state.nextCheck : now + CHECK_EVERY,
     scroll: 0,
+    alarm: state.alarm,
   };
 }
 
@@ -204,7 +249,7 @@ export interface Typing {
 /** What can be heard of the tube at a time, in seconds: her lines only, the echo of the explorer appears at once. */
 export function typingOf(state: Conversation, now: number): Typing {
   const typed = state.lines
-    .filter((line) => line.from <= now && !line.text.startsWith(PROMPT))
+    .filter((line) => line.from <= now && !isTyped(line))
     .reduce((sum, line) => sum + Math.min(line.text.length, Math.floor((now - line.from) * CHARS_PER_SECOND)), 0);
   const last = state.lines.at(-1);
   return {
@@ -216,16 +261,27 @@ export function typingOf(state: Conversation, now: number): Typing {
   };
 }
 
-/** The last lines typed so far, then the prompt with its blinking cursor; scrolled back, older lines and how to return. */
-export function screenLines(state: Conversation, now: number): string[] {
+/**
+ * The last lines typed so far, each in its tone, then the prompt with its blinking cursor in the ink of what the
+ * explorer types; scrolled back, older lines and how to return.
+ */
+export function screenRows(state: Conversation, now: number): ScreenLine[] {
   const shown = state.lines
     .filter((line) => line.from <= now)
-    .map((line) => line.text.slice(0, Math.floor((now - line.from) * CHARS_PER_SECOND)));
+    .map(({ text, from, tone }): ScreenLine => {
+      const typed = text.slice(0, Math.floor((now - from) * CHARS_PER_SECOND));
+      return tone ? { text: typed, tone } : typed;
+    });
   if (state.scroll > 0) {
     // Counted from the last line queued, so that what he reads holds still while MIRA types below.
     const end = Math.min(shown.length, Math.max(ROWS, state.lines.length - state.scroll));
     return [...shown.slice(end - ROWS, end), HISTORY_LINE];
   }
   const cursor = Math.floor(now * BLINKS_PER_SECOND) % 2 === 0 ? CURSOR : "";
-  return [...shown.slice(-ROWS), PROMPT + state.draft + cursor];
+  return [...shown.slice(-ROWS), { text: PROMPT + state.draft + cursor, tone: "typed" }];
+}
+
+/** The text of the lines `screenRows` shows, without their tones. */
+export function screenLines(state: Conversation, now: number): string[] {
+  return screenRows(state, now).map((line) => (typeof line === "string" ? line : line.text));
 }

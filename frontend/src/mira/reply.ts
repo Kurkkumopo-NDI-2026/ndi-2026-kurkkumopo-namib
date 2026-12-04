@@ -91,15 +91,15 @@ function intentOf(input: string): Intent | null {
 
 /**
  * What to do now, on the tube: the most pressing of MIRA's suggestions and how to act on it, or nothing once the
- * mission is over.
+ * mission is over. It asks nothing: the only question to answer by yes or no is the proposal shown, which O and N
+ * answer, whatever this says.
  */
 export function nowLines(suggestions: readonly Suggestion[]): string[] {
   const top = suggestions.at(0);
   if (!top) {
     return [];
   }
-  const how = top.command ? "O : OUI. N : NON." : top.hint;
-  return [`MAINTENANT : ${top.text}`, ...(how ? [how] : [])].map(minitelText);
+  return [`MAINTENANT : ${top.text}`, ...(top.hint ? [top.hint] : [])].map(minitelText);
 }
 
 /** True when a message is a single digit, the way an option of a crisis is answered. */

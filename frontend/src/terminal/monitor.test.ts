@@ -57,6 +57,18 @@ describe("drawMonitor", () => {
     expect(danger).toContain(`\u001b[1;${foreground(203)}mPANNE`);
   });
 
+  it("paints the questions of the Minitel in yellow, what is typed in cyan and the alerts in pink", () => {
+    const lines = [
+      { text: "JE PROPOSE", tone: "question" as const },
+      { text: "> OUI", tone: "typed" as const },
+      { text: "!! TEMPETE", tone: "alert" as const },
+    ];
+    const [, , question, typed, alert] = drawn(undefined, { ...page, lines }).colored();
+    expect(question).toContain(`\u001b[1;${foreground(227)}mJE PROPOSE`);
+    expect(typed).toContain(`\u001b[1;${foreground(87)}m> OUI`);
+    expect(alert).toContain(`\u001b[1;${foreground(205)}m!! TEMPETE`);
+  });
+
   it("uses the ink of the page", () => {
     expect(drawn(undefined, { ...page, ink: AMBER }).colored()[0]).toContain(foreground(215));
   });

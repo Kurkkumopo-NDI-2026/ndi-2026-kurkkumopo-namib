@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { applyCommand, type Command } from "../game/commands";
 import { decide, openCrisis, runCountdown } from "../game/decisions";
 import { type MissionState, startMission } from "../game/state";
+import type { Tone } from "../scene/screens";
 import type { Fetcher } from "./gateway";
 import type { Connect, SocketHandlers } from "./link";
 import { PROPOSAL_SECONDS } from "./proposals";
@@ -15,20 +16,27 @@ const UNKNOWN = ["JE N'AI PAS COMPRIS.", "ESSAIE : METEO, ETAT, ALERTES, ROBOTS.
 /** Lets the promises of the fake network settle. */
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
 
-/** A game whose mission follows the orders dispatched, and which keeps what MIRA said. */
+/** A game whose mission follows the orders dispatched, and which keeps what MIRA said, its alerts included. */
 function fakeGame() {
   const said: string[][] = [];
+  /** The tone of each thing said, an alert as "alert". */
+  const tones: (Tone | undefined)[] = [];
   const dispatched: Command[] = [];
-  const game = { state: startMission(2019), tutorial: false, said, dispatched, hushed: 0 };
+  const game = { state: startMission(2019), tutorial: false, said, tones, dispatched, alerted: 0 };
   const remote: RemoteGame = {
     mission: () => game.state,
     dispatch: (command) => {
       dispatched.push(command);
       game.state = applyCommand(game.state, command);
     },
-    say: (lines) => said.push([...lines]),
-    hush: () => {
-      game.hushed += 1;
+    say: (lines, tone) => {
+      said.push([...lines]);
+      tones.push(tone);
+    },
+    alert: (lines) => {
+      game.alerted += 1;
+      said.push([...lines]);
+      tones.push("alert");
     },
     tutorialRunning: () => game.tutorial,
   };
@@ -209,17 +217,18 @@ describe("MIRA's suggestions", () => {
     return { game, remote: createRemote(undefined, fakeWires().wires, game.remote) };
   }
 
-  it("writes why and the order she proposes on the Minitel, with the keys, and takes O or N anywhere", () => {
+  it("writes why and the order she proposes on the Minitel at once, with the keys, and takes O or N anywhere", () => {
     const { game, remote } = offline();
     remote.run(5);
     remote.advise([REPAIR]);
-    expect(game.said).toEqual([["LA MULE EST EN PANNE AU CAMP : REPARE-LA."]]);
+    expect(game.said).toEqual([]);
     remote.run(5);
     expect(remote.proposing()).toBe(true);
-    expect(game.said[1]).toEqual(["JE PROPOSE : DEPLOYER LE DRONE 2.", ANSWER]);
+    expect(game.said).toEqual([["LA MULE EST EN PANNE AU CAMP : REPARE-LA.", "JE PROPOSE : DEPLOYER LE DRONE 2.", ANSWER]]);
+    expect(game.tones).toEqual(["question"]);
     remote.advise([REPAIR]);
     remote.run(6);
-    expect(game.said).toHaveLength(2);
+    expect(game.said).toHaveLength(1);
     expect(remote.press("KeyO", false)).toBe(true);
     expect(game.dispatched).toEqual([{ type: "deploy", machine: "drone2", deployed: true }]);
     remote.run(20);
@@ -273,7 +282,7 @@ describe("MIRA's suggestions", () => {
     game.state = openCrisis(game.state, "sandstorm");
     const choose = advice({ id: "crisis-1", priority: "vital", crisis: 1, command: { type: "choose", crisis: 1, option: 0 } });
     remote.advise([HINT, choose]);
-    expect(game.hushed).toBe(1);
+    expect(game.alerted).toBe(1);
     expect(game.said).toHaveLength(1);
     expect(game.said[0][0]).toBe("!! TEMPETE DE SABLE SUR LE CAMP");
     remote.advise([HINT, choose]);
@@ -281,7 +290,7 @@ describe("MIRA's suggestions", () => {
     game.state = applyCommand(game.state, { type: "choose", crisis: 1, option: 0 });
     remote.advise([HINT]);
     expect(game.said.at(-1)).toEqual(["TEMPETE PREVUE.", "ATTENDS L'ALERTE."]);
-    expect(game.hushed).toBe(1);
+    expect(game.alerted).toBe(1);
   });
 
   it("presents a crisis on the Minitel as it opens, then tells how it closed, whoever closed it", () => {
@@ -315,11 +324,76 @@ describe("MIRA's suggestions", () => {
     expect(game.said[3][0]).toBe("CHOIX 1 : REPARER AVANT LE DEPART.");
   });
 
-  it("forgets what was said on a restart", () => {
+  it("writes nothing else while a proposal waits: the orders queue up and come whole, the rest after the answer", () => {
+    const { game, remote } = offline();
+    const REPAIR_MULE = advice({ id: "repair-mule-2", text: "Répare la mule.", command: { type: "repair", machine: "mule" } });
+    remote.advise([REPAIR]);
+    remote.run(5);
+    expect(game.said).toHaveLength(1);
+    // Spaced out as ever: the next order is due 10 s after the last thing she brought up.
+    remote.run(15);
+    remote.advise([REPAIR, HINT, REPAIR_MULE]);
+    remote.run(16);
+    remote.advise([REPAIR, HINT, REPAIR_MULE]);
+    expect(game.said).toHaveLength(1);
+    expect(remote.press("KeyN", false)).toBe(true);
+    expect(game.said.at(-1)).toEqual(["ENTENDU, JE N'Y TOUCHE PAS."]);
+    remote.run(17);
+    expect(game.said.at(-1)).toEqual(["REPARE LA MULE.", "JE PROPOSE : REPARER LA MULE.", ANSWER]);
+    remote.advise([HINT, REPAIR_MULE]);
+    expect(game.said).toHaveLength(3);
+    remote.run(17 + PROPOSAL_SECONDS);
+    expect(game.said.at(-1)).toEqual(["PAS DE REPONSE : J'ABANDONNE L'ORDRE."]);
+    remote.advise([HINT, REPAIR_MULE]);
+    expect(game.said.at(-1)).toEqual(["TEMPETE PREVUE.", "ATTENDS L'ALERTE."]);
+  });
+
+  it("puts the question shown aside for an alert, which O answers, and asks it again whole once the crisis is closed", () => {
     const { game, remote } = offline();
     remote.advise([REPAIR]);
-    remote.restart();
+    remote.run(5);
+    game.state = openCrisis(game.state, "sandstorm");
+    const choose = advice({ id: "crisis-1", priority: "vital", crisis: 1, command: { type: "choose", crisis: 1, option: 0 } });
+    remote.advise([REPAIR, choose]);
+    expect(game.alerted).toBe(1);
+    expect(game.tones.at(-1)).toBe("alert");
+    remote.run(6);
+    expect(game.said).toHaveLength(2);
+    expect(remote.proposing()).toBe(true);
+    expect(remote.press("KeyO", false)).toBe(true);
+    expect(game.dispatched).toEqual([{ type: "choose", crisis: 1, option: 0 }]);
     remote.advise([REPAIR]);
+    expect(game.said.at(-1)?.[0]).toMatch(/^CHOIX 1 : /);
+    remote.run(7);
+    expect(game.said.at(-1)).toEqual(["LA MULE EST EN PANNE AU CAMP : REPARE-LA.", "JE PROPOSE : DEPLOYER LE DRONE 2.", ANSWER]);
+  });
+
+  it("asks again the question waiting after answering what Stéphane typed, with the seconds left", () => {
+    const { game, remote } = offline();
+    remote.hear("meteo", false);
+    expect(game.said).toEqual([]);
+    remote.advise([REPAIR]);
+    remote.run(5);
+    remote.run(12.5);
+    remote.hear("meteo", false);
+    expect(game.said.at(-1)).toEqual(["J'ATTENDS TA REPONSE : DEPLOYER LE DRONE 2 ?", "O : OUI. N : NON. (13 S)"]);
+    expect(game.tones.at(-1)).toBe("question");
+  });
+
+  it("asks nothing again during a crisis, whose alert stays the question", () => {
+    const { game, remote } = offline();
+    game.state = openCrisis(game.state, "sandstorm");
+    remote.advise([advice({ id: "crisis-1", priority: "vital", crisis: 1, command: { type: "choose", crisis: 1, option: 0 } })]);
+    remote.run(1);
+    remote.hear("meteo", false);
+    expect(game.said).toHaveLength(1);
+  });
+
+  it("forgets what was said on a restart", () => {
+    const { game, remote } = offline();
+    remote.advise([HINT]);
+    remote.restart();
+    remote.advise([HINT]);
     expect(game.said).toHaveLength(2);
   });
 });
@@ -463,6 +537,30 @@ describe("MIRA through the gateway", () => {
     remote.hear("et sans le groupe ?", true);
     await settle();
     expect(game.said[1]).toEqual(["PROJECTION IMPOSSIBLE : LE GROUPE EST DEJA ARRETE."]);
+  });
+
+  it("asks again the question waiting after each answer, a projection once concluded", async () => {
+    const asked = { kind: "tool", tool: "projeter", args: { appareil: "lab", veille: true } };
+    const impossible = { kind: "tool", tool: "projeter", args: { ordre: "arreter_groupe" } };
+    const replies = [{ kind: "answer", text: "Il fait chaud." }, asked, { kind: "answer", text: "Coupe-le." }, impossible];
+    const { remote, game, pair } = online(...replies);
+    remote.start();
+    pair()("basculer_veille", { appareil: "climate", veille: true });
+    remote.run(QG_LATENCY);
+    const again = ["J'ATTENDS TA REPONSE : METTRE LA CLIMATISATION EN VEILLE ?", ANSWER];
+    remote.hear("il fait chaud ?", true);
+    await settle();
+    expect(game.said.slice(-2)).toEqual([["IL FAIT CHAUD."], again]);
+    remote.hear("et le labo ?", true);
+    await settle();
+    await settle();
+    expect(game.said.at(-3)?.[0]).toBe("METTRE LE LABO EN VEILLE :");
+    expect(game.said.slice(-2)).toEqual([["COUPE-LE."], again]);
+    remote.hear("et sans le groupe ?", true);
+    await settle();
+    expect(game.said.slice(-2)).toEqual([["PROJECTION IMPOSSIBLE : LE GROUPE EST DEJA ARRETE."], again]);
+    remote.hear("code", true);
+    expect(game.said.slice(-2)).toEqual([["LIAISON QG : CODE K7QX2M", "DONNE CE CODE AU QG."], again]);
   });
 
   it("answers by script an order it cannot propose", async () => {
