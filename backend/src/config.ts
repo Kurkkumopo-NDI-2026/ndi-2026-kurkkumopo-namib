@@ -13,6 +13,8 @@ export interface Config {
   readonly questionsPerAddress: number;
   /** Sessions an address may open in an hour. */
   readonly sessionsPerAddress: number;
+  readonly dbPath: string;
+  readonly runsPerAddress: number;
 }
 
 type Env = Readonly<Record<string, string | undefined>>;
@@ -48,5 +50,7 @@ export function readConfig(env: Env): Config {
     questionsPerSession: count(env, "MIRA_QUESTIONS_PER_SESSION", 30),
     questionsPerAddress: count(env, "MIRA_QUESTIONS_PER_ADDRESS", 120),
     sessionsPerAddress: count(env, "MIRA_SESSIONS_PER_ADDRESS", 20),
+    dbPath: text(env, "DB_PATH") || ":memory:",
+    runsPerAddress: count(env, "RUNS_PER_ADDRESS", 30),
   };
 }

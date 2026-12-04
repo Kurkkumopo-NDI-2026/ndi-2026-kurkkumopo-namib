@@ -1,6 +1,7 @@
 import { serve } from "@hono/node-server";
 import { clientAddress } from "./adapters/address.js";
 import { upstreamInference } from "./adapters/inference.js";
+import { openRuns } from "./adapters/runs.js";
 import { createApp } from "./app.js";
 import { readConfig } from "./config.js";
 import { MiraGateway } from "./domain/gateway.js";
@@ -40,6 +41,11 @@ export function start(port = resolvePort(process.env.PORT), env: NodeJS.ProcessE
     links: new LinkRegistry(random, schedule),
     allowedOrigins: config.allowedOrigins,
     address: clientAddress(config.trustProxy),
+    runs: {
+      store: openRuns(config.dbPath, Date.now),
+      quota: new Quota(config.runsPerAddress, HOUR),
+      clock: Date.now,
+    },
   });
   const server = serve({ fetch: app.fetch, port }, (info) => {
     log("info", "server", `backend listening on :${info.port}`, { port: info.port });
