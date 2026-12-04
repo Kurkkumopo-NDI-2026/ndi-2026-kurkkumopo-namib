@@ -1,6 +1,15 @@
+import { workPace } from "../game/kit";
 import { HEAT_LIMIT, OVERHEAT_DEGRADED } from "../game/machines";
+import { WORK } from "../game/mission";
 import { DUSK, type Outlook, type Projection, project } from "../game/projection";
-import { type Crisis, type DeviceId, type MachineId, type MissionState, type Objective } from "../game/state";
+import {
+  type Crisis,
+  type DeviceId,
+  MACHINE_IDS,
+  type MachineId,
+  type MissionState,
+  type Objective,
+} from "../game/state";
 import { surveyDrone } from "../game/survey";
 import { HOT_AIR, isCooled } from "../game/survival";
 import { vigilanceLevel } from "../game/vigilance";
@@ -415,67 +424,170 @@ const shelterRule: Rule = (context) => {
   return null;
 };
 
-// --- The objective of the day.
+// --- The objective of the day: always its next step while it is open.
 
 /** Battery a machine needs to be worth sending out. */
 const DRONE_READY = 50;
 const ROBOT_READY = 40;
+/** Battery points a docked drone and a docked robot take per mission minute on their charger. */
+const DRONE_RECHARGE = 1;
+const ROBOT_RECHARGE = 0.5;
 /** Mission minutes ahead a robot sent out must stay out of the heat: it would be called back as soon as sent. */
 const HEAT_AHEAD = 200;
+/** Mission minutes between two times MIRA tries for the next cool moment. */
+const SCAN_MINUTES = 5;
 
-function surveySuggestion(context: Context, objective: Objective): Suggestion | null {
+/** The next step of the objective when it is a gesture with no order, or a wait: said once, shown while it stands. */
+function step(id: string, text: string, hint: string): Suggestion {
+  return advice(`step-${id}`, "useful", text, hint);
+}
+
+/** Minute a battery reaches a charge at a pace, as a clock. */
+function chargedAt(state: MissionState, battery: number, need: number, pace: number): string {
+  return formatClock(Math.min(DUSK, state.minute + (need - battery) / pace));
+}
+
+/** When the work of an objective done by a worker at work ends, at the pace the kit allows, as a clock. */
+function finishAt(state: MissionState, objective: Objective): string {
+  const pace = workPace(state);
+  const start = pace === 0 ? state.kit.leavesAt : state.minute;
+  const minutes = ((1 - objective.progress) * WORK[objective.id]!.minutes) / (pace || 1);
+  return formatClock(Math.min(DUSK, start + minutes));
+}
+
+function flyingStep(state: MissionState, objective: Objective): Suggestion {
+  const drone = surveyDrone(state)!;
+  const text = `${capital(MACHINE_NAMES[drone.machine])} cartographie la dune 7 : ${percent(objective.progress)}.`;
+  if (drone.autopilot) {
+    return step(
+      "survey-mira",
+      text,
+      "Je le pilote. Ouvre la vue drone pour aller plus vite : Z avance, la souris tourne.",
+    );
+  }
+  return step(
+    "survey-hand",
+    text,
+    "Pilote-le sur la dune 7 : Z avance, la souris tourne. Lâche le manche, je reprends.",
+  );
+}
+
+function surveySuggestion(context: Context, objective: Objective): Suggestion {
   const { state } = context;
-  if (surveyDrone(state) || state.storm) {
-    return null;
+  if (surveyDrone(state)) {
+    return flyingStep(state, objective);
   }
-  const ready = (["drone1", "drone2"] as const)
-    .filter((id) => state.machines[id].status !== "down" && state.machines[id].battery >= DRONE_READY)
-    .sort((one, other) => state.machines[other].battery - state.machines[one].battery)
-    .at(0);
-  if (!ready) {
-    return null;
+  if (state.storm) {
+    const until = formatClock(state.storm.until);
+    return step(
+      "survey-storm",
+      `Tempête : les drones restent au sol jusqu'à ${until}.`,
+      "Je te dirai quand en relancer un.",
+    );
   }
-  const done = percent(objective.progress);
-  const text = `La dune 7 est cartographiée à ${done} et aucun drone ne vole : lance ${MACHINE_NAMES[ready]}, je le piloterai si tu lâches le manche.`;
-  const command: ToolCommand = { type: "deploy", machine: ready, deployed: true };
-  const priority: Priority = objective.progress === 0 ? "urgent" : "useful";
-  return order(context, { id: `objective-${ready}`, priority, text, command });
+  const drones = (["drone1", "drone2"] as const)
+    .filter((id) => state.machines[id].status !== "down")
+    .sort((one, other) => state.machines[other].battery - state.machines[one].battery);
+  const best = drones.at(0);
+  if (!best) {
+    return step(
+      "survey-down",
+      "Les deux drones sont en panne : la dune 7 attend.",
+      "Répare-les au camp, une pièce chacun.",
+    );
+  }
+  const { battery } = state.machines[best];
+  if (battery >= DRONE_READY) {
+    const name = MACHINE_NAMES[best];
+    const text = `La dune 7 est cartographiée à ${percent(objective.progress)} : lance ${name} au pupitre, puis ouvre la vue drone.`;
+    const command: ToolCommand = { type: "deploy", machine: best, deployed: true };
+    const priority: Priority = objective.progress === 0 ? "urgent" : "useful";
+    return order(context, { id: `objective-${best}`, priority, text, command });
+  }
+  if (state.devices.droneCharger.standby) {
+    const command: ToolCommand = { type: "standby", device: "droneCharger", standby: false };
+    const text = `Les drones sont vides et leur recharge est en veille : rallume-la pour finir la dune 7.`;
+    return order(context, { id: "objective-droneCharger", priority: "urgent", text, command });
+  }
+  const at = chargedAt(state, battery, DRONE_READY, DRONE_RECHARGE);
+  const text = `Les drones rechargent : ${MACHINE_NAMES[best]} à ${Math.round(battery)} %.`;
+  return step("survey-charging", text, `Je te dirai de le relancer, vers ${at}.`);
 }
 
-/** True while a robot sent out now would work long enough before the heat calls it back. */
-function coolEnough(state: MissionState): boolean {
-  const hot = (minute: number): boolean => weatherAt(minute).air > HEAT_LIMIT;
-  return !hot(state.minute) && !hot(Math.min(state.minute + HEAT_AHEAD, DUSK));
+function isCoolEnough(minute: number): boolean {
+  const hot = (at: number): boolean => weatherAt(at).air > HEAT_LIMIT;
+  return !hot(minute) && !hot(Math.min(minute + HEAT_AHEAD, DUSK));
 }
 
-function muleSuggestion(context: Context, objective: Objective): Suggestion | null {
+/** The first minute a robot sent out would work long enough before the heat: the heat is over well before dusk. */
+function coolFrom(state: MissionState): number {
+  let minute = state.minute;
+  while (minute < DUSK && !isCoolEnough(minute)) {
+    minute += SCAN_MINUTES;
+  }
+  return minute;
+}
+
+/** Why the mule cannot go out yet, as a step to wait on, or `null` when it can. */
+function muleWait(state: MissionState): Suggestion | null {
+  const hint = "Je te dirai quand la sortir.";
+  if (state.snake) {
+    return step("mule-snake", `Serpent près du camp : la mule attend jusqu'à ${formatClock(state.snake.until)}.`, hint);
+  }
+  if (state.storm) {
+    return step("mule-storm", `Tempête : la mule reste au camp jusqu'à ${formatClock(state.storm.until)}.`, hint);
+  }
+  const cool = coolFrom(state);
+  return cool > state.minute
+    ? step("mule-heat", `Trop chaud pour la mule jusqu'à ${formatClock(cool)} : elle s'abîmerait.`, hint)
+    : null;
+}
+
+function muleSuggestion(context: Context, objective: Objective): Suggestion {
   const { state } = context;
   const mule = state.machines.mule;
-  if (mule.deployed || mule.status === "down" || state.snake || state.storm) {
-    return null;
+  const done = percent(objective.progress);
+  if (mule.status === "down") {
+    return step(
+      "mule-down",
+      "La mule est en panne : l'objectif du jour attend sa réparation.",
+      "Rentre-la et répare-la.",
+    );
   }
-  if (!coolEnough(state)) {
-    return null;
+  if (mule.deployed) {
+    const text = `La mule travaille : ${done}, fini vers ${finishAt(state, objective)}.`;
+    return step("mule-working", text, "Rien à faire : je te dirai quand la rentrer.");
+  }
+  const wait = muleWait(state);
+  if (wait) {
+    return wait;
   }
   if (mule.battery < ROBOT_READY) {
-    return null;
+    const at = chargedAt(state, mule.battery, ROBOT_READY, ROBOT_RECHARGE);
+    return step(
+      "mule-charging",
+      `La mule recharge : ${Math.round(mule.battery)} %.`,
+      `Je te dirai de la sortir vers ${at}.`,
+    );
   }
-  const text = `Objectif du jour à ${percent(objective.progress)} : ${objective.label.toLowerCase()}. Sors la mule tant qu'il fait frais.`;
+  const text = `Objectif du jour à ${done} : ${objective.label.toLowerCase()}. Sors la mule tant qu'il fait frais, je te dirai quand la rentrer.`;
   const command: ToolCommand = { type: "deploy", machine: "mule", deployed: true };
   return order(context, { id: "objective-mule", priority: "urgent", text, command });
 }
 
-function reportSuggestion(context: Context, objective: Objective): Suggestion | null {
+function reportSuggestion(context: Context, objective: Objective): Suggestion {
   const { state } = context;
-  if (!state.devices.antenna.standby) {
-    return null;
+  const done = percent(objective.progress);
+  if (state.devices.antenna.standby) {
+    const text = `Objectif du jour à ${done} : le rapport part par l'antenne. Rallume-la.`;
+    const command: ToolCommand = { type: "standby", device: "antenna", standby: false };
+    return order(context, { id: "objective-antenna", priority: "urgent", text, command });
   }
-  const text = `Objectif du jour à ${percent(objective.progress)} : le rapport part par l'antenne. Rallume-la.`;
-  const command: ToolCommand = { type: "standby", device: "antenna", standby: false };
-  return order(context, { id: "objective-antenna", priority: "urgent", text, command });
+  const text = `Le rapport part par l'antenne : ${done}, fini vers ${finishAt(state, objective)}.`;
+  return step("report-sending", text, "Rien à faire : garde l'antenne allumée et de l'énergie.");
 }
 
-const OBJECTIVE_SUGGESTIONS: Readonly<Record<string, (context: Context, objective: Objective) => Suggestion | null>> = {
+const OBJECTIVE_SUGGESTIONS: Readonly<Record<string, (context: Context, objective: Objective) => Suggestion>> = {
   survey: surveySuggestion,
   panels: muleSuggestion,
   samples: muleSuggestion,
@@ -524,20 +636,24 @@ const RULES: readonly Rule[] = [
 
 /** Mission minutes a calm line stands for: one every four hours of the day at most. */
 const CALM_MINUTES = 240;
+/** Mission minutes after which it is worth a look again, with nothing announced before. */
+const LOOK_AGAIN = 120;
 
+/** The line once the work of the day is done and nothing calls for anything: what runs, and when to look again. */
 function calm(state: MissionState): Suggestion {
-  const today = state.objectives.find((objective) => objective.day === state.day);
-  const status = !today || today.done ? "objectif du jour atteint" : `objectif du jour : ${percent(today.progress)}`;
-  return advice(
-    `calm-${state.day}-${Math.floor(state.minute / CALM_MINUTES)}`,
-    "useful",
-    `Rien d'urgent. ${capital(status)}.`,
-  );
+  const out = MACHINE_IDS.filter((id) => state.machines[id].deployed).map((id) => MACHINE_NAMES[id]);
+  const running = out.length > 0 ? `${out.join(", ")} dehors` : "toutes les machines au camp";
+  const announced = state.forecasts.filter(({ day }) => day === state.day).map(({ minute }) => minute);
+  const next = Math.min(state.minute + LOOK_AGAIN, ...announced);
+  const look = next >= DUSK ? "Rien de prévu avant ce soir." : `Je surveille. Jette un œil vers ${formatClock(next)}.`;
+  const text = `Objectif du jour atteint, rien d'urgent : ${running}.`;
+  return advice(`calm-${state.day}-${Math.floor(state.minute / CALM_MINUTES)}`, "useful", text, look);
 }
 
 /**
- * What is worth doing now, the most pressing first, or one calm line when nothing is. Nothing while the mission is
- * over. See the rules above for what each side of the mission gives.
+ * What is worth doing now, the most pressing first: while the objective of the day is open, its next step always
+ * comes, and only once it is done and nothing else calls, one calm line. Nothing while the mission is over. See the
+ * rules above for what each side of the mission gives.
  */
 export function suggest(state: MissionState): Suggestion[] {
   if (state.outcome !== "running") {

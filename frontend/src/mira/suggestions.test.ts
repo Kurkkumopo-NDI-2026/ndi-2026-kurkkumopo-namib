@@ -39,23 +39,29 @@ describe("suggest", () => {
     expect(suggest({ ...START, outcome: "won" })).toEqual([]);
   });
 
-  it("gives one calm line when nothing needs doing, with the objective of the day, once every four hours", () => {
-    expect(suggest(QUIET)).toEqual([
+  it("gives one calm line only once the work of the day is done: what runs, and when to look again", () => {
+    const done = { ...QUIET, objectives: QUIET.objectives.map((objective) => ({ ...objective, done: true })) };
+    expect(suggest(done)).toEqual([
       {
         id: "calm-1-1",
         priority: "useful",
-        text: "Rien d'urgent. Objectif du jour : 0 %.",
+        text: "Objectif du jour atteint, rien d'urgent : l'éclaireur, le drone 1 dehors.",
         command: null,
-        hint: "",
+        hint: "Je surveille. Jette un œil vers 07:00.",
         effect: [],
         crisis: null,
       },
     ]);
-    const done = { ...QUIET, objectives: QUIET.objectives.map((objective) => ({ ...objective, done: true })) };
-    expect(suggest(at(1, 8 * 60, done))[0]).toMatchObject({
+    const docked = withMachine(withMachine(done, "scout", { deployed: false }), "drone1", { deployed: false });
+    const forecast = { kind: "sandstorm" as const, day: 1, minute: 10 * 60, probability: 0.5 };
+    expect(suggest({ ...at(1, 8 * 60, docked), forecasts: [forecast] })[0]).toMatchObject({
       id: "calm-1-2",
-      text: "Rien d'urgent. Objectif du jour atteint.",
+      text: "Objectif du jour atteint, rien d'urgent : toutes les machines au camp.",
     });
+    expect(suggest({ ...at(1, 8 * 60 + 30, docked), forecasts: [forecast] }).at(-1)?.hint).toBe(
+      "Je surveille. Jette un œil vers 10:00.",
+    );
+    expect(suggest(at(1, 18 * 60 + 30, docked))[0].hint).toBe("Rien de prévu avant ce soir.");
   });
 
   it("says an order called for twice once, as the most pressing", () => {
@@ -269,23 +275,51 @@ describe("the machines", () => {
 
 describe("the objective of the day", () => {
   const grounded = withMachine(QUIET, "drone1", { deployed: false, battery: 60 });
+  const progress = (state: MissionState, share: number): MissionState => ({
+    ...state,
+    objectives: state.objectives.map((objective) => ({ ...objective, progress: share })),
+  });
 
-  it("has the fullest drone launched when none maps Dune 7", () => {
+  it("has the fullest drone launched when none maps Dune 7, with the gesture to follow", () => {
     expect(find(grounded, "objective-drone2")).toMatchObject({
       priority: "urgent",
       command: { type: "deploy", machine: "drone2", deployed: true },
-      text: "La dune 7 est cartographiée à 0 % et aucun drone ne vole : lance le drone 2, je le piloterai si tu lâches le manche.",
+      text: "La dune 7 est cartographiée à 0 % : lance le drone 2 au pupitre, puis ouvre la vue drone.",
     });
-    const started = {
-      ...grounded,
-      objectives: grounded.objectives.map((objective) => ({ ...objective, progress: 0.3 })),
+    expect(find(withMachine(progress(grounded, 0.3), "drone2", { battery: 40 }), "objective-drone1")?.priority).toBe(
+      "useful",
+    );
+  });
+
+  it("follows the drone that maps: by MIRA, or by hand", () => {
+    const flying = progress(QUIET, 0.38);
+    expect(find(flying, "step-survey-hand")).toMatchObject({
+      text: "Le drone 1 cartographie la dune 7 : 38 %.",
+      hint: "Pilote-le sur la dune 7 : Z avance, la souris tourne. Lâche le manche, je reprends.",
+    });
+    const mira = {
+      ...flying,
+      survey: { ...flying.survey, drone: "drone1" as const, autopilot: { mode: "mira" as const } },
     };
-    expect(find(withMachine(started, "drone2", { battery: 40 }), "objective-drone1")?.priority).toBe("useful");
-    expect(
-      ids(suggest(withMachine(withMachine(grounded, "drone1", { battery: 30 }), "drone2", { status: "down" }))),
-    ).not.toContain("objective-drone1");
-    expect(find({ ...grounded, storm: { day: 1, until: 600 } }, "objective-drone2")).toBeUndefined();
-    expect(find(QUIET, "objective-drone2")).toBeUndefined();
+    expect(find(mira, "step-survey-mira")?.hint).toMatch(/^Je le pilote\./);
+  });
+
+  it("waits for the drones: the storm, the charge, the charger, the repairs", () => {
+    expect(find({ ...grounded, storm: { day: 1, until: 600 } }, "step-survey-storm")?.text).toBe(
+      "Tempête : les drones restent au sol jusqu'à 10:00.",
+    );
+    const empty = withMachine(withMachine(grounded, "drone1", { battery: 30 }), "drone2", { battery: 20 });
+    expect(find(empty, "step-survey-charging")).toMatchObject({
+      text: "Les drones rechargent : le drone 1 à 30 %.",
+      hint: "Je te dirai de le relancer, vers 05:20.",
+    });
+    expect(find(standby(empty, "droneCharger"), "objective-droneCharger")?.command).toEqual({
+      type: "standby",
+      device: "droneCharger",
+      standby: false,
+    });
+    const broken = withMachine(withMachine(grounded, "drone1", { status: "down" }), "drone2", { status: "down" });
+    expect(find(broken, "step-survey-down")).toBeDefined();
   });
 
   it("has the mule sent out while it is cool enough for it to work before the heat", () => {
@@ -293,20 +327,37 @@ describe("the objective of the day", () => {
     expect(find(morning, "objective-mule")).toMatchObject({
       priority: "urgent",
       command: { type: "deploy", machine: "mule", deployed: true },
-      text: "Objectif du jour à 0 % : nettoyer les panneaux solaires. Sors la mule tant qu'il fait frais.",
+      text: "Objectif du jour à 0 % : nettoyer les panneaux solaires. Sors la mule tant qu'il fait frais, je te dirai quand la rentrer.",
     });
-    expect(find(at(2, 9 * 60, QUIET), "objective-mule")).toBeUndefined();
-    expect(find(at(2, 13 * 60, QUIET), "objective-mule")).toBeUndefined();
+    expect(find(at(2, 9 * 60, QUIET), "step-mule-heat")?.text).toBe(
+      "Trop chaud pour la mule jusqu'à 17:45 : elle s'abîmerait.",
+    );
     expect(find(at(2, 18 * 60, QUIET), "objective-mule")).toBeDefined();
-    expect(find(withMachine(morning, "mule", { battery: 20 }), "objective-mule")).toBeUndefined();
-    expect(find(withMachine(morning, "mule", { deployed: true }), "objective-mule")).toBeUndefined();
-    expect(find({ ...morning, snake: { day: 2, until: 400, recalled: [] } }, "objective-mule")).toBeUndefined();
+    expect(find(withMachine(morning, "mule", { battery: 20 }), "step-mule-charging")).toMatchObject({
+      text: "La mule recharge : 20 %.",
+      hint: "Je te dirai de la sortir vers 05:40.",
+    });
+    expect(find({ ...morning, snake: { day: 2, until: 400, recalled: [] } }, "step-mule-snake")).toBeDefined();
+    expect(find({ ...morning, storm: { day: 2, until: 400 } }, "step-mule-storm")).toBeDefined();
+    expect(find(withMachine(morning, "mule", { status: "down" }), "step-mule-down")).toBeDefined();
   });
 
-  it("has the antenna switched back on to send the report", () => {
+  it("tells how far the mule's work is and when it ends, at the pace the kit allows", () => {
+    const working = withMachine(progress(at(2, 6 * 60, QUIET), 0.5), "mule", { deployed: true });
+    expect(find(working, "step-mule-working")?.text).toBe("La mule travaille : 50 %, fini vers 06:45.");
+    const fixing = {
+      ...working,
+      kit: { ...working.kit, day: 2, faulty: "radio" as const, fixed: true, leavesAt: 400 },
+    };
+    expect(find(fixing, "step-mule-working")?.text).toBe("La mule travaille : 50 %, fini vers 07:25.");
+  });
+
+  it("has the antenna switched back on to send the report, then tells when it is sent", () => {
     const off = standby(at(4, 6 * 60, QUIET), "antenna");
     expect(find(off, "objective-antenna")?.command).toEqual({ type: "standby", device: "antenna", standby: false });
-    expect(find(at(4, 6 * 60, QUIET), "objective-antenna")).toBeUndefined();
+    expect(find(at(4, 6 * 60, QUIET), "step-report-sending")?.text).toBe(
+      "Le rapport part par l'antenne : 0 %, fini vers 07:00.",
+    );
   });
 
   it("says nothing of an objective done or of a day without one", () => {
