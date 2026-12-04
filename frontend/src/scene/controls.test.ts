@@ -43,6 +43,20 @@ describe("buildSwitchboard", () => {
     expect(words).toEqual(CONTROLS.map((spec) => spec.plate));
   });
 
+  it("leaves every plate clear of the bezel of its control, so that its word reads", () => {
+    const { board } = setup();
+    for (const spec of CONTROLS) {
+      const [base, , , plate] = (board.root.getObjectByName(spec.name) as Object3D).children as Mesh[];
+      const depthOf = (mesh: Mesh): number => {
+        mesh.geometry.computeBoundingBox();
+        const size = mesh.geometry.boundingBox!.getSize(new Vector3());
+        // A plate lies flat: its depth on the panel is the height of its plane.
+        return (mesh === plate ? size.y : size.z) * mesh.scale.z;
+      };
+      expect(base.position.z + depthOf(base) / 2).toBeLessThan(plate.position.z - depthOf(plate) / 2);
+    }
+  });
+
   it("tells which control a part belongs to, and none for the panels", () => {
     const { board } = setup();
     const economy = control(board, "Control_economy");

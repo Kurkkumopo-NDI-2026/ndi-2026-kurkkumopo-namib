@@ -40,7 +40,7 @@ const CONTROL_SCALE = 1.5;
 /** Lamps sit behind the control, plates in front of it. */
 const LAMP_Z = -0.055;
 const LAMP_RADIUS = 0.011;
-const PLATE_Z = 0.05;
+const PLATE_Z = 0.056;
 /** A plate is as wide as the columns of controls allow, and painted large enough to stay sharp from the seat. */
 const PLATE = { width: 0.17, depth: 0.036, pixels: 512, height: 108 } as const;
 /** Plates are read at a low angle: this keeps their text from smearing. */
@@ -93,7 +93,8 @@ const POSES: Readonly<Record<ControlKind, (moving: Object3D, amount: number) => 
   },
 };
 
-const BEZEL_DEPTH: Readonly<Record<ControlKind, number>> = { lever: 0.07, brake: 0.07, button: 0.045 };
+/** Depth of the bezel under a control, short enough to end before its plate: a longer one hides the word. */
+const BEZEL_DEPTH = 0.045;
 
 /** Moves a position from 0 to 1 towards its target by at most a step. */
 export function approach(from: number, to: number, step: number): number {
@@ -147,7 +148,7 @@ function buildControl(spec: ControlSpec, canvas: HTMLCanvasElement): { group: Gr
   bulb.position.z = LAMP_Z;
   const moving = BUILD_MOVING[spec.kind]();
   moving.scale.setScalar(CONTROL_SCALE);
-  const base = box(0.04, 0.006, BEZEL_DEPTH[spec.kind], bezel);
+  const base = box(0.04, 0.006, BEZEL_DEPTH, bezel);
   base.scale.setScalar(CONTROL_SCALE);
   group.add(base, bulb, moving, plate(spec.plate, canvas));
   return { group, part: { spec, moving, lamp, travel: 0 } };
