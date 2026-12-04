@@ -20,7 +20,7 @@ const QUIET = { typed: 0, draft: 0, busy: false, waiting: false, checking: false
 
 function moment(change: Partial<Moment> = {}): Moment {
   const quiet = { mission: MORNING, focused: null, paused: false, proposal: false, minitel: QUIET, ordered: false };
-  return { ...quiet, alert: null, ...change };
+  return { ...quiet, alert: null, evening: "day", recapTyped: 0, ...change };
 }
 
 function crisis(id: number, kind: Crisis["kind"], secondsLeft = 30): Crisis {
@@ -148,8 +148,22 @@ describe("cues of the mission", () => {
     expect(cues(moment(), flown)).toEqual(["handover"]);
   });
 
-  it("falls to dusk and rises to dawn as the day turns, and ends on the outcome", () => {
-    expect(cues(moment(), withMission({ day: 2 }))).toEqual(["dusk", "dawn"]);
+  it("falls to dusk as the evening fades to black, rises to dawn as the new day fades in", () => {
+    expect(cues(moment(), moment({ evening: "fadingOut" }))).toEqual(["dusk"]);
+    expect(cues(moment({ evening: "recap" }), moment({ evening: "waiting" }))).toEqual([]);
+    expect(cues(moment({ evening: "waiting" }), withMission({ day: 2, minute: 300 }))).toEqual([]);
+    expect(cues(moment({ evening: "title" }), moment({ evening: "fadingIn" }))).toEqual(["dawn"]);
+    expect(cues(moment({ evening: "title" }), moment())).toEqual(["dawn"]);
+  });
+
+  it("types MIRA's recap of the day key by key", () => {
+    expect(cues(moment({ evening: "recap", recapTyped: 3 }), moment({ evening: "recap", recapTyped: 4 }))).toEqual([
+      "miraKey",
+    ]);
+    expect(cues(moment({ evening: "recap", recapTyped: 4 }), moment({ evening: "recap", recapTyped: 4 }))).toEqual([]);
+  });
+
+  it("ends on the outcome", () => {
     expect(cues(moment(), withMission({ outcome: "lost" }))).toEqual(["lost"]);
     expect(cues(moment(), withMission({ outcome: "won" }))).toEqual(["won"]);
     expect(cues(withMission({ outcome: "won" }), withMission({ outcome: "won" }))).toEqual([]);
@@ -159,6 +173,7 @@ describe("cues of the mission", () => {
     const later = withMission({ day: 3, crisesOpened: 4, crises: [crisis(4, "kit")] });
     expect(cues(later, moment())).toEqual([]);
     expect(cues(withMission({ day: 2 }), moment({ paused: true }))).toEqual(["pause"]);
+    expect(cues(withMission({ day: 2 }), moment({ evening: "title" }))).toEqual([]);
   });
 });
 

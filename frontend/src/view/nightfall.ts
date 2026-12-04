@@ -30,6 +30,8 @@ export interface NightfallView {
   readonly black: number;
   /** The lines of the recap typed so far, the last one maybe half typed. */
   readonly lines: readonly string[];
+  /** Characters of the recap typed so far. */
+  readonly typed: number;
   readonly prompt: string;
   readonly title: readonly string[];
 }
@@ -163,10 +165,12 @@ function blackOf({ phase, seconds }: Nightfall): number {
 /** What the black screen shows at a step of the sequence. */
 export function nightfallView(nightfall: Nightfall): NightfallView {
   const { phase } = nightfall;
+  const lines = linesOf(nightfall);
   return {
     shown: phase !== "day",
     black: blackOf(nightfall),
-    lines: linesOf(nightfall),
+    lines,
+    typed: lines.reduce((sum, line) => sum + line.length, 0),
     prompt: phase === "waiting" ? nightfall.prompt : "",
     title: phase === "title" || phase === "fadingIn" ? nightfall.title : [],
   };

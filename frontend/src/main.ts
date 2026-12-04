@@ -36,6 +36,7 @@ import {
   daybreak,
   holdsGame,
   nightfall,
+  type NightfallView,
   nightfallView,
   pressNightfall,
   runNightfall,
@@ -467,8 +468,7 @@ const nightTitle = document.querySelector('[data-nightfall="title"]')!;
 const nightLines = document.querySelector('[data-nightfall="lines"]')!;
 const nightPrompt = document.querySelector('[data-nightfall="prompt"]')!;
 /** Paints the black screen as the sequence stands, hidden while the menu is open. */
-const showNightfall = (): void => {
-  const view = nightfallView(evening);
+const showNightfall = (view: NightfallView): void => {
   nightBox.hidden = !view.shown || isPaused(pause);
   nightBox.style.setProperty("--black", view.black.toFixed(3));
   nightTitle.textContent = view.title.join("\n");
@@ -501,7 +501,15 @@ const frame = (milliseconds: number): void => {
   const view = viewer.render(playSeconds, mission);
   const alert = alertOf(view.focused);
   showAlert(alert);
-  sound.hear(playSeconds, mission, view, { paused: isPaused(pause), proposal: remote.panel().shown, alert });
+  const night = nightfallView(evening);
+  sound.hear(playSeconds, mission, view, {
+    paused: isPaused(pause),
+    proposal: remote.panel().shown,
+    alert,
+    // The title that opens the raid or a day played again is no evening: no dusk, no dawn, no hush.
+    evening: evening.evening ? evening.phase : "day",
+    recapTyped: night.typed,
+  });
   if (!isPaused(pause) && view.focused !== focused) {
     focused = view.focused;
     learn({ kind: "view", view: focused });
@@ -521,7 +529,7 @@ const frame = (milliseconds: number): void => {
   showPause();
   showRemote();
   showEnding();
-  showNightfall();
+  showNightfall(night);
   runs.observe(mission);
   put(recordLine, "textContent", runs.best());
   requestAnimationFrame(frame);

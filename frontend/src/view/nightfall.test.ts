@@ -92,7 +92,7 @@ describe("pressNightfall", () => {
 
 describe("nightfallView", () => {
   it("shows nothing in daylight", () => {
-    expect(nightfallView(DAYLIGHT)).toEqual({ shown: false, black: 0, lines: [], prompt: "", title: [] });
+    expect(nightfallView(DAYLIGHT)).toEqual({ shown: false, black: 0, lines: [], typed: 0, prompt: "", title: [] });
   });
 
   it("darkens the picture as it fades out, and lightens it as it fades in", () => {
@@ -105,6 +105,7 @@ describe("nightfallView", () => {
     const first = recap[0].length;
     expect(nightfallView(at("recap", 0)).lines).toEqual([]);
     expect(nightfallView(at("recap", 5 / CHARS_PER_SECOND)).lines).toEqual([recap[0].slice(0, 5)]);
+    expect(nightfallView(at("recap", 5 / CHARS_PER_SECOND)).typed).toBe(5);
     const second = nightfallView(at("recap", (first + 3) / CHARS_PER_SECOND)).lines;
     expect(second).toEqual([recap[0], recap[1].slice(0, 3)]);
     expect(nightfallView(at("recap", (first + 3) / CHARS_PER_SECOND)).prompt).toBe("");

@@ -5,6 +5,7 @@ import { vigilanceLevel } from "../game/vigilance";
 import type { Typing } from "../mira/conversation";
 import { cameraOfKey } from "../view/feed";
 import type { FocusTarget } from "../view/focus";
+import type { NightfallPhase } from "../view/nightfall";
 import type { CueId } from "./recipes";
 
 /** The crisis waiting for Stéphane, as the page sees it. */
@@ -27,6 +28,10 @@ export interface Moment {
   /** An order was carried out since the last frame. */
   readonly ordered: boolean;
   readonly alert: Alert | null;
+  /** Where the black screen of the evening stands, "day" outside of it. */
+  readonly evening: NightfallPhase;
+  /** Characters of MIRA's recap of the day typed so far on that black screen. */
+  readonly recapTyped: number;
 }
 
 /** One rule: the cues a change from one moment to the next raises. */
@@ -57,7 +62,8 @@ const screenRule: Rule = (before, after) => {
   return [after.focused === null ? "screenClose" : "screenOpen"];
 };
 
-const miraKeyRule: Rule = (before, after) => when(after.minitel.typed > before.minitel.typed, "miraKey");
+const miraKeyRule: Rule = (before, after) =>
+  when(after.minitel.typed > before.minitel.typed || after.recapTyped > before.recapTyped, "miraKey");
 const modemRule: Rule = (before, after) => when(!before.minitel.busy && after.minitel.busy, "modem");
 const thinkingRule: Rule = (before, after) => when(!before.minitel.waiting && after.minitel.waiting, "thinking");
 const presenceRule: Rule = (before, after) => when(!before.minitel.checking && after.minitel.checking, "presence");
@@ -142,11 +148,11 @@ function miraInCharge(mission: MissionState): boolean {
 const handoverRule: Rule = (before, after) =>
   flip(miraInCharge(before.mission), miraInCharge(after.mission), "handover", "takeBack");
 
-/**
- * The end of a day: dusk then dawn as the day number turns. The end-of-day sequence, once it exists, should key these
- * two cues on its own phase instead (dusk as the fade to black starts, dawn as the new day fades in).
- */
-const dayRule: Rule = (before, after) => (after.mission.day > before.mission.day ? ["dusk", "dawn"] : []);
+/** The end of a day: dusk as the picture starts fading to black, dawn as the title of the new day gives way. */
+const dayRule: Rule = (before, after) => [
+  ...when(before.evening === "day" && after.evening !== "day", "dusk"),
+  ...when(before.evening === "title" && after.evening !== "title", "dawn"),
+];
 
 const outcomeRule: Rule = (before, after) => {
   if (before.mission.outcome !== "running" || after.mission.outcome === "running") {

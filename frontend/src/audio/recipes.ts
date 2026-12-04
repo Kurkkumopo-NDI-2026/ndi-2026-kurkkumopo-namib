@@ -192,7 +192,7 @@ export const RECIPES: Readonly<Record<CueId, Recipe>> = {
   resume: sound([tone("sine", 330, 0, 0.25, 0.06, { to: 440 })], true),
   // The day: falling at dusk, rising at dawn, a fall to the lowest notes for a loss.
   dusk: sound(melody("triangle", [392, 330, 262], 0.3, 0.07, { filter: low(1500) })),
-  dawn: sound(melody("triangle", [262, 330, 392, 523], 0.2, 0.07).map((voice) => ({ ...voice, at: voice.at + 1.2 }))),
+  dawn: sound(melody("triangle", [262, 330, 392, 523], 0.2, 0.07)),
   lost: sound([
     tone("square", 196, 0, 0.35, 0.07, { filter: low(900) }),
     tone("square", 185, 0.4, 0.35, 0.07, { filter: low(900) }),
