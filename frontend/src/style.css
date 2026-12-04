@@ -145,7 +145,7 @@ body {
   display: grid;
 }
 
-.hud-ending h1 {
+.hud-ending strong {
   margin: 0;
   font-size: 30px;
   font-weight: normal;

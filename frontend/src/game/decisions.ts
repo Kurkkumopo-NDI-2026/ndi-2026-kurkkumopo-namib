@@ -28,7 +28,7 @@ export interface Dilemma {
   /** Two or three of them. The last one does nothing and is taken when time runs out on an alert explorer. */
   readonly choices: readonly Choice[];
   /** What comes once the choice is carried out, whatever it was. */
-  readonly then: Effect;
+  readonly after: Effect;
 }
 
 /** Mission minutes a sandstorm blows: about half a real minute. */
@@ -108,7 +108,7 @@ const DILEMMAS: Readonly<Record<CrisisKind, Dilemma>> = {
         apply: (state) => state,
       },
     ],
-    then: startStorm,
+    after: startStorm,
   },
 };
 
@@ -131,10 +131,10 @@ export function decide(state: MissionState, crisisId: number, option: number): M
   if (!crisis || !choice) {
     return state;
   }
-  const { seconds, then } = DILEMMAS[crisis.kind];
+  const { seconds, after } = DILEMMAS[crisis.kind];
   const noted = noteReaction(state, seconds - crisis.secondsLeft, seconds);
   const closed = { ...noted, crises: state.crises.filter(({ id }) => id !== crisisId) };
-  return then(choice.apply(closed));
+  return after(choice.apply(closed));
 }
 
 /**
