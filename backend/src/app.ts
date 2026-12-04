@@ -2,6 +2,7 @@ import { createNodeWebSocket } from "@hono/node-ws";
 import { Hono } from "hono";
 import { mountMira, type ClientAddress } from "./adapters/http.js";
 import { mountLink } from "./adapters/linkSocket.js";
+import { mountMcp } from "./adapters/mcp.js";
 import type { MiraGateway } from "./domain/gateway.js";
 import type { LinkRegistry } from "./domain/link.js";
 
@@ -19,5 +20,6 @@ export function createApp(deps: AppDeps) {
   app.get("/api/health", (c) => c.json({ status: "ok" }));
   mountMira(app, deps.gateway, deps.allowedOrigins, deps.address);
   mountLink(app, upgradeWebSocket, deps.links, deps.allowedOrigins);
+  mountMcp(app, deps.links);
   return { app, injectWebSocket };
 }
