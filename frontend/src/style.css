@@ -260,6 +260,12 @@ body {
   display: none;
 }
 
+/* The recap grows from a fixed top while MIRA types it, instead of drifting up from the middle. */
+.nightfall:has(.nightfall-lines:not(:empty)) {
+  align-content: start;
+  padding-top: 12vh;
+}
+
 .nightfall-title {
   margin: 0;
   font-size: 30px;
