@@ -6,11 +6,13 @@ import { browserContext } from "./audio/player";
 import { browserStore, type SoundKnob } from "./audio/settings";
 import { applyCommand, type Command } from "./game/commands";
 import { runCountdown } from "./game/decisions";
+import { remembered } from "./game/projection";
 import { MISSION_MINUTES_PER_SECOND, startMission } from "./game/state";
 import { flySurvey } from "./game/survey";
 import { tick } from "./game/tick";
 import { heedOrder, runVigilance } from "./game/vigilance";
 import { BROWSER_WIRES, createRemote } from "./mira/remote";
+import { suggest } from "./mira/suggestions";
 import { apiUrl, browserPost } from "./report/api";
 import { installErrorReporting } from "./report/errors";
 import { browserGet, createRunRecorder } from "./report/runs";
@@ -202,8 +204,8 @@ document.addEventListener("keydown", (event) => {
   } else if (BACK_KEYS.has(event.code)) {
     event.preventDefault();
     viewer.leave();
-  } else if (focused === null && remote.press(event.code)) {
-    // At the seat only: on a screen in full view, the digits belong to it.
+  } else if (remote.press(event.code, focused === null)) {
+    // Enter and Backspace answer anywhere they reach here; the digits at the seat only, a screen may use them.
     event.preventDefault();
   }
 });
@@ -265,25 +267,35 @@ const showPause = (): void => {
   }
 };
 const proposalBox = document.querySelector<HTMLElement>("#proposal")!;
-const proposalTexts = (["source", "order", "effect", "time"] as const).map(
-  (field) => [field, document.querySelector(`[data-proposal="${field}"]`)!] as const,
+const proposalTexts = (["source", "order", "reason", "effect", "time", "keys"] as const).map(
+  (field) => [field, document.querySelector<HTMLElement>(`[data-proposal="${field}"]`)!] as const,
 );
-for (const button of document.querySelectorAll<HTMLButtonElement>("[data-proposal-answer]")) {
+const answerButtons = [...document.querySelectorAll<HTMLButtonElement>("[data-proposal-answer]")];
+for (const button of answerButtons) {
   button.addEventListener("click", () => remote.answer(button.dataset.proposalAnswer === "yes"));
 }
+/** What MIRA suggests unasked, remembered while the mission barely moves: the panel and the Minitel speak of it. */
+const suggestions = remembered(suggest);
+const KEYS_HINT = "Entrée et ⌫ partout hors Minitel · 1 et 2 au poste";
 const linkLine = document.querySelector<HTMLElement>("[data-link]")!;
-/** Paints the order proposed to Stéphane, if any, and the state of the link of the QG in the menu. */
+/** Paints the order proposed to Stéphane or MIRA's hint, if any, and the state of the link of the QG in the menu. */
 const showRemote = (): void => {
   const panel = remote.panel();
   const texts = {
     source: panel.source,
     order: panel.order,
+    reason: panel.reason,
     effect: panel.effect.join("\n"),
-    time: `${panel.seconds} s pour répondre`,
+    time: panel.time,
+    keys: panel.answerable ? KEYS_HINT : "",
   };
   proposalBox.hidden = !panel.shown;
   for (const [field, element] of proposalTexts) {
     element.textContent = texts[field];
+    element.hidden = texts[field] === "";
+  }
+  for (const button of answerButtons) {
+    button.hidden = !panel.answerable;
   }
   const link = remote.linkStatus();
   linkLine.hidden = link === null;
@@ -305,6 +317,8 @@ const frame = (milliseconds: number): void => {
   mission = runCountdown(mission, elapsed);
   mission = flySurvey(mission, elapsed, viewer.sight);
   mission = tick(mission, elapsed * MISSION_MINUTES_PER_SECOND);
+  // MIRA stays quiet while she leads the visit.
+  remote.advise(isRunning(tutorial) ? [] : suggestions(mission));
   const view = viewer.render(playSeconds, mission);
   sound.hear(playSeconds, mission, view, { paused: isPaused(pause), proposal: remote.panel().shown });
   if (!isPaused(pause) && view.focused !== focused) {

@@ -337,7 +337,7 @@ body {
   bottom: var(--hud-margin);
   grid-template-columns: 1fr 1fr;
   gap: 6px 10px;
-  width: 320px;
+  width: 360px;
   box-sizing: border-box;
   padding: 12px 18px 14px;
   border: 1px solid var(--holo);
@@ -360,6 +360,13 @@ body {
   margin: 2px 0;
   color: #eafcff;
   font-size: 16px;
+}
+
+/* Why MIRA brings it up, or what to do when there is nothing to accept. */
+.hud-proposal .hud-proposal-reason {
+  color: var(--holo);
+  font-size: 13px;
+  line-height: 1.35;
 }
 
 /* What the order would change by tonight, projected by MIRA: one line, sometimes two. */

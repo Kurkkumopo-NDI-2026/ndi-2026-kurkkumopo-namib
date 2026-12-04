@@ -14,6 +14,8 @@ import {
 } from "./gateway";
 import { browserSocket, type Connect, createLink, linkUrl, type ToolResult } from "./link";
 import {
+  ADVICE_NAMES,
+  type Advice,
   answerProposal,
   hasRoom,
   NO_PROPOSALS,
@@ -22,14 +24,17 @@ import {
   proposalPanel,
   propose,
   runProposals,
+  withdraw,
 } from "./proposals";
 import { effectLines } from "./projectionText";
 import { minitelText, reply } from "./reply";
 import { missionSnapshot } from "./snapshot";
+import { countdownText, type Suggestion } from "./suggestions";
 import {
   type Args,
   linkRefusal,
   type Order,
+  orderLabel,
   orderRefusal,
   PROJECT_TOOL,
   projectOrder,
@@ -37,6 +42,7 @@ import {
   runTool,
   type ToolCommand,
 } from "./tools";
+import { listen, SILENT_VOICE } from "./voice";
 
 /** What the remote side needs of the game. */
 export interface RemoteGame {
@@ -67,19 +73,31 @@ export interface Remote {
   restart(): void;
   /** Lets the proposals arrive and expire, at a time in seconds of play. */
   run(now: number): void;
+  /**
+   * MIRA's suggestions as they stand, at the time of the last `run`: she brings up the new ones, an order as a proposal
+   * and anything else as a hint on the panel, each also written on the Minitel, and takes back the ones that are over.
+   */
+  advise(suggestions: readonly Suggestion[]): void;
   /** Stéphane accepts or refuses the proposal shown. False when none is. */
   answer(accepted: boolean): boolean;
-  /** A key by its `KeyboardEvent.code`: 1 accepts the proposal shown, 2 refuses it. False when it did neither. */
-  press(code: string): boolean;
+  /**
+   * A key by its `KeyboardEvent.code`: Enter accepts the proposal shown and Backspace refuses it wherever they come,
+   * 1 and 2 as well when `seated`, as a screen in full view may use the digits. False when it did neither.
+   */
+  press(code: string, seated: boolean): boolean;
   panel(): RemotePanel;
   /** The state of the link for the pause menu, or `null` without a backend. */
   linkStatus(): string | null;
 }
 
-/** The panel of the proposal shown, with what the order would change by tonight. */
+/** The panel of the proposal shown, with what the order would change by tonight, or else MIRA's hint. */
 export interface RemotePanel extends ProposalPanel {
   /** One or two short lines, empty when no proposal is shown or the order became impossible. */
   readonly effect: readonly string[];
+  /** The time left to answer, or the countdown of the crisis the proposal answers; empty for a hint. */
+  readonly time: string;
+  /** True for a proposal, false for a hint, which has nothing to accept. */
+  readonly answerable: boolean;
 }
 
 /** Seconds of play the projected effect of a proposal is kept before it is projected again. */
@@ -90,9 +108,20 @@ export const QG_LATENCY = 3;
 const ANSWER_CHARS = 160;
 /** Words of a question about the link of the QG, answered here even during the tutorial. */
 const LINK_WORDS = new Set(["CODE", "QG", "LIAISON", "APPAIRAGE"]);
-const PROPOSAL_KEYS: Readonly<Record<string, boolean>> = { Digit1: true, Numpad1: true, Digit2: false, Numpad2: false };
+/** Keys that answer a proposal anywhere, and the ones that do at the seat only. */
+const ANSWER_KEYS: Readonly<Record<string, boolean>> = { Enter: true, NumpadEnter: true, Backspace: false };
+const SEAT_KEYS: Readonly<Record<string, boolean>> = {
+  ...ANSWER_KEYS,
+  Digit1: true,
+  Numpad1: true,
+  Digit2: false,
+  Numpad2: false,
+};
+/** Seconds of play a hint of MIRA stays on the panel, unless a proposal comes or its situation is over. */
+export const HINT_SECONDS = 15;
 
 const THINKING = [WAITING];
+const ANSWER_LINE = "ENTREE : OUI. RETOUR ARRIERE : NON.";
 const REFUSED = ["ENTENDU, JE N'Y TOUCHE PAS."];
 const EXPIRED = ["PAS DE REPONSE : J'ABANDONNE L'ORDRE."];
 const QUEUE_FULL = "Stéphane a déjà trop d'ordres à valider : réessayez plus tard.";
@@ -126,6 +155,8 @@ export function createRemote(backend: string | undefined, wires: Wires, game: Re
   /** The last exchanges with the model, sent with the next question so that it can follow on. */
   let history: readonly Exchange[] = [];
   let effect: { readonly command: ToolCommand; readonly at: number; readonly lines: readonly string[] } | null = null;
+  let voice = SILENT_VOICE;
+  let hint: { readonly suggestion: Suggestion; readonly until: number } | null = null;
 
   const remember = (question: string, answer: string): void => {
     history = [...history, { question, answer }].slice(-HISTORY_EXCHANGES);
@@ -141,10 +172,36 @@ export function createRemote(backend: string | undefined, wires: Wires, game: Re
     return effect.lines;
   };
 
-  const offer = (order: Order, source: ProposalSource, from: number): boolean => {
+  const offer = (order: Order, source: ProposalSource, from: number, advice?: Advice): boolean => {
     const room = hasRoom(proposals);
-    proposals = propose(proposals, { ...order, source }, from);
+    proposals = propose(proposals, advice ? { ...order, source, advice } : { ...order, source }, from);
     return room;
+  };
+
+  /** MIRA brings up a new suggestion: on the Minitel, and on the panel as a proposal or a hint. */
+  const bringUp = (suggestion: Suggestion): void => {
+    const { id, priority, text, crisis, command } = suggestion;
+    game.say([shout(text), ...(suggestion.hint ? [shout(suggestion.hint)] : [])]);
+    if (command) {
+      const advice = { id, priority, reason: text, crisis };
+      offer({ command, label: orderLabel(command, game.mission()) }, "mira", now, advice);
+    } else {
+      hint = { suggestion, until: now + HINT_SECONDS };
+    }
+  };
+
+  /** What the panel says of the time: the countdown of the crisis the proposal answers, or the seconds to answer. */
+  const timeOf = (advice: Advice | undefined, seconds: number | null): string =>
+    seconds === null ? countdownText(game.mission(), advice?.crisis) : `${seconds} s pour répondre`;
+
+  const hintPanel = (): RemotePanel => {
+    const suggestion = hint?.suggestion;
+    if (!suggestion) {
+      return { ...proposalPanel(NO_PROPOSALS, now), effect: [], time: "", answerable: false };
+    }
+    const { priority, text } = suggestion;
+    const fields = { source: ADVICE_NAMES[priority], order: text, reason: suggestion.hint, seconds: null };
+    return { shown: true, ...fields, effect: [], time: "", answerable: false };
   };
 
   const linkLines = (): string[] => {
@@ -228,7 +285,7 @@ export function createRemote(backend: string | undefined, wires: Wires, game: Re
     }
     const run = answer.kind === "tool" ? runTool(answer.tool, answer.args, mission) : null;
     if (run?.kind === "order" && offer(run.order, "mira", now)) {
-      game.say([`JE PROPOSE : ${shout(run.order.label)}.`, "AU POSTE : 1 OUI, 2 NON."]);
+      game.say([`JE PROPOSE : ${shout(run.order.label)}.`, ANSWER_LINE]);
       remember(question, `Je propose : ${run.order.label}.`);
       return;
     }
@@ -280,6 +337,8 @@ export function createRemote(backend: string | undefined, wires: Wires, game: Re
       proposals = NO_PROPOSALS;
       history = [];
       effect = null;
+      voice = SILENT_VOICE;
+      hint = null;
     },
     run(time) {
       now = time;
@@ -289,11 +348,30 @@ export function createRemote(backend: string | undefined, wires: Wires, game: Re
         game.say(EXPIRED);
       }
     },
+    advise(suggestions) {
+      const live = new Set(suggestions.map(({ id }) => id));
+      proposals = withdraw(proposals, live);
+      if (hint && (!live.has(hint.suggestion.id) || now >= hint.until)) {
+        hint = null;
+      }
+      const heard = listen(voice, suggestions, now);
+      voice = heard.voice;
+      for (const suggestion of heard.fresh) {
+        bringUp(suggestion);
+      }
+    },
     answer,
-    press: (key) => Object.hasOwn(PROPOSAL_KEYS, key) && answer(PROPOSAL_KEYS[key]),
-    panel: () => {
+    press(code, seated) {
+      const keys = seated ? SEAT_KEYS : ANSWER_KEYS;
+      return Object.hasOwn(keys, code) && answer(keys[code]);
+    },
+    panel() {
       const { shown } = proposals;
-      return { ...proposalPanel(proposals, now), effect: shown ? effectOf(shown.command) : [] };
+      if (!shown) {
+        return hintPanel();
+      }
+      const panel = proposalPanel(proposals, now);
+      return { ...panel, effect: effectOf(shown.command), time: timeOf(shown.advice, panel.seconds), answerable: true };
     },
     linkStatus() {
       if (link === null) {

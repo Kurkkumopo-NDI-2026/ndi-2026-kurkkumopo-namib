@@ -195,7 +195,7 @@ const crisisRule: Rule = (context) => {
 };
 
 /** What the panel shows of the countdown of a crisis: who acts once it runs out, and when; empty once it is closed. */
-export function countdownText(state: MissionState, crisisId: number | null): string {
+export function countdownText(state: MissionState, crisisId: number | null | undefined): string {
   const crisis = state.crises.find(({ id }) => id === crisisId);
   if (!crisis) {
     return "";
