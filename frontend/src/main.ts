@@ -4,6 +4,7 @@ import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { applyCommand, type Command } from "./game/commands";
 import { runCountdown } from "./game/decisions";
 import { MISSION_MINUTES_PER_SECOND, startMission } from "./game/state";
+import { flySurvey } from "./game/survey";
 import { tick } from "./game/tick";
 import { heedOrder, runVigilance } from "./game/vigilance";
 import { MODEL_NAMES, modelUrl } from "./scene/assets";
@@ -135,6 +136,7 @@ const frame = (milliseconds: number): void => {
   const elapsed = isRunning(tutorial) ? 0 : seconds - missionSeconds;
   mission = runVigilance(mission, elapsed);
   mission = runCountdown(mission, elapsed);
+  mission = flySurvey(mission, elapsed);
   mission = tick(mission, elapsed * MISSION_MINUTES_PER_SECOND);
   missionSeconds = seconds;
   const view = viewer.render(seconds, mission);
