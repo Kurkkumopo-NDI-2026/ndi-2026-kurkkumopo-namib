@@ -1,6 +1,6 @@
 import type { Game, Result } from "./game";
 import { fit } from "./monitor";
-import { MAP_KEYS, type PageContext, PILOT_KEYS, seatPage } from "./pages";
+import { MAP_KEYS, type PageContext, PILOT_KEYS, seatPage, STICK_WORDS } from "./pages";
 
 const WIDTH = 80;
 const LOGO = ["█▀▄▀█ █ █▀█ ▄▀█ █▀▀ █▀▀", "█ ▀ █ █ █▀▄ █▀█ █▄█ ██▄"];
@@ -22,6 +22,7 @@ function commands(url: string): readonly (readonly [string, string])[] {
     ["Le drone en direct", `curl ${url}/drone/live`],
     ["Passer la visite", `curl ${url}/passer`],
     ["Pause et menu", `curl ${url}/menu`],
+    ["Piloter le site", `curl ${url}/qg`],
     ["Toutes les commandes", `curl ${url}/aide`],
     ["Sans couleurs", `curl "${url}/?color=0"`],
   ];
@@ -56,8 +57,19 @@ function sections(url: string): readonly (readonly [string, readonly Entry[]])[]
         ["Vision jour ou nuit", `curl -d vision ${url}/drone`],
         ["Piloter le drone", `curl -d pilote=p ${url}/drone`],
         ["", PILOT_KEYS],
+        ["Piloter à la main, 1 s", `curl -d manche=avant ${url}/drone`],
+        ...STICK_WORDS.map((words): Entry => ["", words]),
         ["Manier la carte", `curl -d touche=t ${url}/carte`],
         ["", MAP_KEYS],
+      ],
+    ],
+    [
+      "PILOTER LA PARTIE DU SITE",
+      [
+        ["Voir la partie du site", `curl ${url}/qg`],
+        ["Lier avec son code", `curl -d code=<code> ${url}/qg`],
+        ["Proposer un ordre", `curl -d ordre=demarrer_groupe ${url}/qg`],
+        ["", "robots, crises : les commandes sont sur /qg"],
       ],
     ],
     [

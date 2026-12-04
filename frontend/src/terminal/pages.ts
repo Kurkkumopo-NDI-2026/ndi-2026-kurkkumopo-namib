@@ -45,6 +45,7 @@ export const SCREEN_ROUTES: Readonly<Record<string, ScreenName>> = {
 
 const WIDTH = 80;
 export const PILOT_KEYS = "p photo · c auto · g aller · f suivre · x stop";
+export const STICK_WORDS = ["avant arriere gauche droite", "monter descendre virer_gauche virer_droite"];
 export const MAP_KEYS = "t échelle · 1-9 site · entree y envoyer la mule";
 const RULE = "─".repeat(WIDTH);
 const VISIT: readonly ((game: Game, url: string) => string)[] = [
@@ -65,7 +66,7 @@ function flyCommand(game: Game, url: string, key = "c"): string {
   return `curl -d camera=${CAMERAS.indexOf(camera) + 1} ${url}/drone`;
 }
 
-function paint(color: boolean) {
+export function paint(color: boolean) {
   const sgr = (code: string) => (text: string) => (color ? `\u001b[${code}m${text}\u001b[0m` : text);
   return {
     strong: sgr("1;38;5;229"),
@@ -146,6 +147,8 @@ function actions(game: Game, route: string, url: string): readonly (readonly [st
         ["Vision", `curl -d vision ${url}/drone`],
         ["Pilote", `curl -d pilote=p ${url}/drone`],
         ["", PILOT_KEYS],
+        ["Manche", `curl -d manche=avant ${url}/drone`],
+        ...STICK_WORDS.map((words): readonly [string, string] => ["", words]),
       ];
     case "carte":
       return [

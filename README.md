@@ -73,7 +73,7 @@ Tests Vitest à côté de chaque fichier (`*.test.ts`), couverture LCOV analysé
 | [Développez façon TPS](#développez-façon-tps) | ✅ en place | CI, SonarCloud, [`AGENT.md`](AGENT.md) |
 | [GreenSkill](#greenskill) | ✅ en place | [`.claude/skills/greenskill-analyser/`](.claude/skills/greenskill-analyser/), [`green-reports/`](green-reports/) |
 | [IA qu'à demander](#ia-quà-demander) | ✅ en place | [docs/mcp.md](docs/mcp.md), [`backend/src/adapters/mcp.ts`](backend/src/adapters/mcp.ts), [`backend/src/domain/tools.ts`](backend/src/domain/tools.ts) |
-| [curl-moi ça](#curl-moi-ça) | ✅ en ligne | [`frontend/src/terminal/`](frontend/src/terminal/), [`frontend/Dockerfile.terminal`](frontend/Dockerfile.terminal), [`frontend/templates/default.conf.template`](frontend/templates/default.conf.template) |
+| [curl-moi ça](#curl-moi-ça) | ✅ en ligne | [`docs/curl-moi.md`](docs/curl-moi.md), [`frontend/src/terminal/`](frontend/src/terminal/), [`frontend/Dockerfile.terminal`](frontend/Dockerfile.terminal), [`frontend/templates/default.conf.template`](frontend/templates/default.conf.template) |
 | [Un café, deux sucres, trois erreurs dans les logs](#un-café-deux-sucres-trois-erreurs-dans-les-logs) | ✅ en place | [`docs/observability/`](docs/observability/), [`backend/src/logger.ts`](backend/src/logger.ts) |
 
 ### Développez façon TPS
@@ -157,18 +157,22 @@ curl -sL "https://kurkkumopo.info/?color=0"         # sans couleurs
 curl -sL https://kurkkumopo.info/carte              # un écran
 curl -d commande=eco https://kurkkumopo.info/pupitre
 curl https://kurkkumopo.info/drone/live             # le drone en direct, 6 s
+curl https://kurkkumopo.info/aide                   # toutes les commandes
+curl -d code=XXXXXX https://kurkkumopo.info/qg      # se lier à la partie du site (code : Échap sur le site)
+curl -d ordre=demarrer_groupe https://kurkkumopo.info/qg
 ```
 
 Fait :
 - **Même application, autre client** : le serveur terminal ([`server.ts`](frontend/src/terminal/server.ts), [`serve.ts`](frontend/src/terminal/serve.ts)) fait tourner la logique de partie du jeu et répond en `text/plain; charset=utf-8`, sur 80 colonnes, en moins de 10 secondes.
 - **Accueil** : nom, propos en trois lignes, liste des commandes, puis le mur d'écrans ([`home.ts`](frontend/src/terminal/home.ts), [`wall.ts`](frontend/src/terminal/wall.ts)).
 - **Écrans** : `checklist`, `cockpit`, `alertes`, `machines`, `energie`, `minitel`, `drone`, `carte`, `pupitre`, plus `menu` et `passer` ([`pages.ts`](frontend/src/terminal/pages.ts), [`routes.ts`](frontend/src/terminal/routes.ts)).
-- **Actions** (POST) : actionner le pupitre (`commande=…`), répondre à une crise (`choix=…`), parler à MIRA au Minitel (`msg=…`), se déplacer sur la carte (`touche=…`).
+- **Actions** (POST) : actionner le pupitre (`commande=…`), répondre à une crise (`choix=…`), parler à MIRA au Minitel (`msg=…`), piloter le drone (`pilote=…`, `manche=…`), manier la carte (`touche=…`).
+- **Effet visible côté web** (`/qg`) : le terminal se lie à la partie ouverte dans un navigateur avec son code d'appairage, la lit en direct et lui propose des ordres par la liaison QG du backend ([`qg.ts`](frontend/src/terminal/qg.ts), [`headquarters.ts`](frontend/src/terminal/headquarters.ts)). L'ordre apparaît sur le site, Stéphane l'accepte (O) ou le refuse (N).
 - **Panache** : couleurs ANSI 256, cadres, carte en caractères, drone animé en direct ([`live.ts`](frontend/src/terminal/live.ts)) ; `?color=0` pour du texte brut.
 - **Une partie par joueur**, gardée en mémoire et reconnue par son adresse IP ([`sessions.ts`](frontend/src/terminal/sessions.ts)). Une seule réplique du serveur pour cette raison.
 - **Routage** ([`frontend/templates/default.conf.template`](frontend/templates/default.conf.template)) : nginx envoie au terminal les requêtes qui n'acceptent pas `text/html` et ne visent pas un fichier du site. Le navigateur charge `/assets` et `/models` avec `Accept: */*`, ces fichiers restent donc servis par nginx. Les en-têtes `Host` et `X-Forwarded-Proto` sont transmis, pour que les commandes affichées portent l'adresse du joueur, et `/drone/live` n'est pas mis en tampon.
 
-Reste à faire : rendre l'effet d'une action faite au terminal visible aussi dans le jeu du navigateur.
+Toutes les commandes, le fonctionnement et la correspondance site ↔ terminal : [`docs/curl-moi.md`](docs/curl-moi.md).
 
 ### Un café, deux sucres, trois erreurs dans les logs
 

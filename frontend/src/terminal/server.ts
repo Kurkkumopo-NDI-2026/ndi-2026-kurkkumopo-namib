@@ -1,4 +1,5 @@
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
+import { type CallTool, noHeadquarters } from "./headquarters";
 import { playLive } from "./live";
 import type { PageContext } from "./pages";
 import { respond } from "./routes";
@@ -8,6 +9,7 @@ export interface ServerOptions {
   readonly sessions?: Sessions;
   readonly now?: () => number;
   readonly wait?: (ms: number) => Promise<void>;
+  readonly headquarters?: CallTool;
 }
 
 const BODY_LIMIT = 4096;
@@ -51,7 +53,8 @@ async function answer(request: IncomingMessage, response: ServerResponse, option
     response.end();
     return;
   }
-  const reply = respond(game, { method: String(request.method), path: address.pathname, form: new URLSearchParams(body) }, context);
+  const visit = { method: String(request.method), path: address.pathname, form: new URLSearchParams(body) };
+  const reply = await respond(game, visit, context, options.headquarters);
   response.writeHead(reply.status);
   response.end(`${reply.lines.join("\n")}\n`);
 }
@@ -61,6 +64,7 @@ export function terminalServer(options: ServerOptions = {}): Server {
     sessions: options.sessions ?? new Sessions(),
     now: options.now ?? Date.now,
     wait: options.wait ?? pause,
+    headquarters: options.headquarters ?? noHeadquarters,
   };
   return createServer((request, response) => {
     void answer(request, response, settled);

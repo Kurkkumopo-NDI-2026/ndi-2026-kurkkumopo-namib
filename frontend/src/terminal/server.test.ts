@@ -44,6 +44,14 @@ describe("terminalServer", () => {
     expect(other).toContain("Pas maintenant");
   });
 
+  it("asks the QG of the server for the game of the site", async () => {
+    const server = terminalServer({ now: () => 0, headquarters: async () => ({ ok: false, error: "QG de test" }) });
+    servers.push(server);
+    await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+    const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+    expect(await (await fetch(`${url}/qg?color=0`, { method: "POST", body: "code=AB12CD" })).text()).toContain("QG de test");
+  });
+
   it("answers an unknown path with a 404", async () => {
     const url = await start();
     expect((await fetch(`${url}/quiz`)).status).toBe(404);
