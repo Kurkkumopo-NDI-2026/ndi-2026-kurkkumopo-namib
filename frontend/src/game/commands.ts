@@ -1,6 +1,7 @@
 import { decide } from "./decisions";
 import { repairMachine } from "./machines";
-import type { DeviceId, MachineId, MissionState } from "./state";
+import type { DeviceId, MachineId, MissionState, Stick } from "./state";
+import { steer } from "./survey";
 import { heedOrder } from "./vigilance";
 
 /** An order given from the cockpit, by the player or by MIRA. */
@@ -11,7 +12,8 @@ export type Command =
   | { readonly type: "generator"; readonly on: boolean }
   | { readonly type: "deploy"; readonly machine: MachineId; readonly deployed: boolean }
   | { readonly type: "repair"; readonly machine: MachineId }
-  | { readonly type: "choose"; readonly crisis: number; readonly option: number };
+  | { readonly type: "choose"; readonly crisis: number; readonly option: number }
+  | { readonly type: "steer"; readonly turn: Stick; readonly thrust: Stick };
 
 /**
  * The mission once an order is carried out. Orders are ignored once the mission is over.
@@ -49,5 +51,7 @@ function carryOut(state: MissionState, command: Command): MissionState {
       return repairMachine(state, command.machine);
     case "choose":
       return decide(state, command.crisis, command.option);
+    case "steer":
+      return steer(state, command.turn, command.thrust);
   }
 }

@@ -71,7 +71,7 @@ describe("checklist", () => {
     const docked = withMachine(MISSION, "drone1", { deployed: false });
     expect(ANSWERS.checklist(docked).lines).toEqual([
       "Cartographier la dune 7 au drone.",
-      "FAIT A 0 %, IL FAUT Drone 1 OU Drone 2 DEHORS.",
+      "FAIT A 0 %, IL FAUT Drone 1 OU Drone 2 SUR LA DUNE 7.",
       "OBJECTIFS ATTEINTS : 0 SUR 4.",
       "Paquetage : contrôle au lever du jour.",
     ]);

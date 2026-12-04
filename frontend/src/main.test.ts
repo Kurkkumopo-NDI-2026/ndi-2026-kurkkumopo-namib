@@ -144,6 +144,21 @@ it("counts the real seconds since the last order on each frame", async () => {
   expect(shown().vigilance.idleSeconds).toBe(5);
 });
 
+it("flies the survey drone on each frame, as the stick was set", async () => {
+  const { frames, skipTutorial } = fakePage();
+  await import("./main");
+  const shown = () => viewer.render.mock.lastCall?.[1] as MissionState;
+
+  const dispatch = createViewer.mock.calls[0][3] as (command: unknown) => void;
+  dispatch({ type: "steer", turn: 0, thrust: 1 });
+  frames[0](2000);
+  expect(shown().survey.drone).toBeNull();
+  skipTutorial();
+  frames[1](4000);
+  expect(shown().survey).toMatchObject({ drone: "drone1", turn: 0, thrust: 1 });
+  expect(Math.hypot(shown().survey.x - 14, shown().survey.z - 5)).toBeCloseTo(7);
+});
+
 it("takes a click or a key as a sign of activity, even without an order", async () => {
   const { frames, fire, press, skipTutorial } = fakePage();
   await import("./main");

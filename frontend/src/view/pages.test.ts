@@ -81,9 +81,13 @@ describe("checklistPage", () => {
       "[ ] J4 ENVOYER LE RAPPORT AU QG",
       "",
       "OBJECTIF DU JOUR  0 %  [..............]",
-      "IL FAUT : DRONE 1 DEHORS OU DRONE 2 DEHORS",
-      "EN COURS",
+      "IL FAUT : PILOTER UN DRONE SUR LA DUNE 7",
+      "EN VOL VERS LA DUNE 7",
     ]);
+  });
+
+  it("warns when no drone flies to map Dune 7", () => {
+    expect(read(checklistPage(withMachine(fresh, "drone1", { deployed: false }))).at(-1)).toBe("w:AU SOL");
   });
 
   it("warns when nothing moves the objective of the day", () => {

@@ -59,7 +59,7 @@ describe("urgentAdvice", () => {
 
   it("then the machines, then the work of the day", () => {
     expect(urgentAdvice(withMachine(MISSION, "scout", { status: "down" })).text).toBe("RAPPELLE Éclaireur CH2019.");
-    expect(urgentAdvice(MISSION).text).toBe("LAISSE LE TRAVAIL AVANCER.");
+    expect(urgentAdvice(MISSION).text).toBe("PILOTE LE DRONE SUR LA DUNE 7.");
   });
 });
 
@@ -106,6 +106,16 @@ describe("objectiveAdvice", () => {
     const docked = withMachine(MISSION, "drone1", { deployed: false });
     expect(objectiveAdvice(docked).text).toBe("SORS Drone 1 OU Drone 2.");
     expect(objectiveAdvice(withMachine(MISSION, "drone1", { status: "down" })).text).toBe("SORS Drone 1 OU Drone 2.");
+    expect(text(objectiveAdvice(docked))).toContain("IL N'AVANCE QU'AVEC Drone 1 OU Drone 2 SUR LA DUNE 7.");
+    expect(text(objectiveAdvice({ ...MISSION, day: 2 }))).toContain(
+      "SORS Mule QrX16. OBJECTIF FAIT A 0 %. IL N'AVANCE QU'AVEC Mule QrX16 DEHORS.",
+    );
+  });
+
+  it("asks to fly the drone over Dune 7 once one is out", () => {
+    expect(text(objectiveAdvice(MISSION))).toContain(
+      "PILOTE LE DRONE SUR LA DUNE 7. OBJECTIF FAIT A 0 %. IL NE CARTOGRAPHIE QUE CE QU'IL SURVOLE.",
+    );
   });
 
   it("asks for the antenna on the last day", () => {

@@ -161,7 +161,9 @@ export function needOf(objective: Objective, mission: MissionState): Need {
   }
   const labels = need.map((id) => mission.machines[id].label).join(" OU ");
   const met = need.some((id) => mission.machines[id].deployed && mission.machines[id].status !== "down");
-  return { what: `${labels} DEHORS`, action: `SORS ${labels}`, met };
+  // The dune is only mapped where a drone flies over it.
+  const where = objective.id === "survey" ? "SUR LA DUNE 7" : "DEHORS";
+  return { what: `${labels} ${where}`, action: `SORS ${labels}`, met };
 }
 
 export function todayObjective(mission: MissionState): Objective | undefined {
@@ -177,6 +179,9 @@ export function objectiveAdvice(mission: MissionState): Advice {
   }
   const need = needOf(today, mission);
   const progress = `OBJECTIF FAIT A ${Math.round(today.progress * 100)} %.`;
+  if (need.met && today.id === "survey") {
+    return { text: "PILOTE LE DRONE SUR LA DUNE 7.", why: [progress, "IL NE CARTOGRAPHIE QUE CE QU'IL SURVOLE."] };
+  }
   if (need.met) {
     return { text: "LAISSE LE TRAVAIL AVANCER.", why: [progress, `IL AVANCE TANT QU'IL Y A ${need.what}.`] };
   }

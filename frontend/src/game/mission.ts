@@ -1,18 +1,21 @@
 import { workPace } from "./kit";
 import { ENERGY_CAPACITY, type MachineId, type MissionState, type Objective, startMission } from "./state";
+import { mappedShare } from "./survey";
 import { BODY_TEMPERATURE, HEAT_STROKE } from "./survival";
 
 /** What does the work of an objective: a machine, or the antenna that sends the report. */
 export type Worker = MachineId | "antenna";
 
-/** What an objective asks for: one of its workers at work, kept up for some mission minutes. */
+/**
+ * What an objective asks for: one of its workers at work, kept up for some mission minutes.
+ * The survey of Dune 7 is not in it: it follows the cells the drone maps, flown by hand.
+ */
 export interface Work {
   readonly workers: readonly Worker[];
   readonly minutes: number;
 }
 
 export const WORK: Readonly<Partial<Record<string, Work>>> = {
-  survey: { workers: ["drone1", "drone2"], minutes: 120 },
   panels: { workers: ["mule"], minutes: 90 },
   samples: { workers: ["mule"], minutes: 180 },
   report: { workers: ["antenna"], minutes: 60 },
@@ -28,7 +31,14 @@ export function atWork(state: MissionState, worker: Worker): boolean {
 
 function advance(objective: Objective, state: MissionState, minutes: number): Objective {
   const work = WORK[objective.id];
-  if (objective.done || objective.day !== state.day || !work?.workers.some((worker) => atWork(state, worker))) {
+  if (objective.done || objective.day !== state.day) {
+    return objective;
+  }
+  if (objective.id === "survey") {
+    const progress = mappedShare(state);
+    return { ...objective, progress, done: progress === 1 };
+  }
+  if (!work?.workers.some((worker) => atWork(state, worker))) {
     return objective;
   }
   const progress = Math.min(1, objective.progress + (minutes / work.minutes) * workPace(state));
@@ -37,7 +47,7 @@ function advance(objective: Objective, state: MissionState, minutes: number): Ob
 
 /**
  * Objectives of the day move on while the right machine is at work, at the pace the kit of the
- * sortie allows, and are ticked off once done.
+ * sortie allows, and are ticked off once done. The survey stands as far as Dune 7 is mapped.
  */
 export function advanceObjectives(state: MissionState, minutes: number, before: MissionState): MissionState {
   if (state.day !== before.day) {
