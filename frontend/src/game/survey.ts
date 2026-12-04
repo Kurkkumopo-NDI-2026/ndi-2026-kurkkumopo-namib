@@ -1,7 +1,8 @@
 import { workPace } from "./kit";
 import type { Autopilot, MachineId, MissionState, Stick, Survey } from "./state";
 import { vigilanceLevel } from "./vigilance";
-import { inZone, PLAY_AREA, type Zone, ZONES } from "./zones";
+import { destination } from "./sites";
+import { inZone, PLAY_AREA, ZONES } from "./zones";
 
 /** Metres a drone flies per real second, in any direction, at the full pace of the day's work. */
 export const DRONE_SPEED = 3.5;
@@ -213,8 +214,8 @@ function mapCells(survey: Survey, seconds: number, speed: number): Survey {
   return { ...survey, ...place, heading, altitude: cruise(survey, seconds) };
 }
 
-/** Straight to the centre of a zone at full speed, turning to face it; once there, it hovers and gives the stick back. */
-function goTo(survey: Survey, zone: Zone, seconds: number, speed: number): Survey {
+/** Straight to the centre of a zone or a site at full speed, turning to face it; once there, it hovers and gives the stick back. */
+function goTo(survey: Survey, zone: Cell, seconds: number, speed: number): Survey {
   const altitude = cruise(survey, seconds);
   const reach = speed * seconds;
   const gap = Math.hypot(zone.x - survey.x, zone.z - survey.z);
@@ -247,7 +248,7 @@ function follow(survey: Survey, vehicle: Sighting | null, seconds: number, speed
 function pilot(survey: Survey, autopilot: Autopilot, seconds: number, flight: Flight): Survey {
   switch (autopilot.mode) {
     case "goto":
-      return goTo(survey, ZONES[autopilot.zone], seconds, flight.speed);
+      return goTo(survey, destination(autopilot.zone), seconds, flight.speed);
     case "follow":
       return follow(survey, flight.vehicle, seconds, flight.speed);
     default:

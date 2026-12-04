@@ -79,6 +79,9 @@ import {
   surveyCamera,
   telemetry,
 } from "./view/feed";
+import { discoveryLines } from "./view/discovery";
+import { mapAction } from "./view/mapKeys";
+import { MAP_START, type MapView } from "./view/mapShapes";
 import { applyLook, droneYaw, GIMBAL, type Look, tiltGimbal } from "./view/look";
 import { menuLines, type PilotMenu, pilotAction } from "./view/pilot";
 import { pilotTarget, pointerOn } from "./view/pointer";
@@ -153,7 +156,8 @@ export interface Viewer {
    * A key pressed on the keyboard, by its `KeyboardEvent.key` and `KeyboardEvent.code`. False when the monitor in
    * view has no use for it. The Minitel takes text; the Alerts screen takes 1 to 3 to pick an option of the oldest
    * open crisis; the drone screen takes 1 to 3 to pick a camera, V to change its vision mode, and while the camera
-   * of the survey drone is shown, the stick keys and the keys of the autopilot, whose lists take the digits.
+   * of the survey drone is shown, the stick keys and the keys of the autopilot, whose lists take the digits; the map
+   * takes T for its scale, the digits and the arrows to pick a site, and Enter to send the mule there.
    */
   type(key: string, code?: string): boolean;
   /** A key released, by its `KeyboardEvent.code`: the stick of the survey drone goes back as the keys are let go. */
@@ -194,6 +198,8 @@ export function createViewer(
   /** The turn of the drone by the mouse not sent yet, in radians, and the tilt of the camera of the drones. */
   let yawDue = 0;
   let gimbal: number = GIMBAL.home;
+  /** What the map TV shows: its scale and the site picked. */
+  let mapView: MapView = MAP_START;
   /** The list of the autopilot open over the feed. */
   let menu: PilotMenu = null;
 
@@ -411,6 +417,19 @@ export function createViewer(
     thermal.show(vision === "INFRAROUGE", mission);
   };
 
+  /** A key on the map TV: the scale, the site picked, or the mule sent there. */
+  const useMapKey = (code: string): boolean => {
+    const action = shown && mapAction(mapView, code, shown);
+    if (!action) {
+      return false;
+    }
+    mapView = action.view;
+    if (action.command) {
+      dispatch(action.command);
+    }
+    return true;
+  };
+
   const choose = (key: string): boolean => {
     const crisis = shown?.crises[0];
     const option = OPTION_KEYS.indexOf(key);
@@ -468,6 +487,9 @@ export function createViewer(
       if (focus.to === "Screen_Drone") {
         return useDroneKey(key, code);
       }
+      if (focus.to === "Screen_Map") {
+        return useMapKey(code);
+      }
       return focus.to === "Screen_Minitel" && minitel.press(key, now, lastMission);
     },
     release(code) {
@@ -487,6 +509,10 @@ export function createViewer(
       now = seconds;
       lastMission = mission;
       const change = shown && newsOf(shown, mission);
+      const found = shown ? discoveryLines(shown, mission) : [];
+      if (found.length > 0) {
+        minitel.say(found, now);
+      }
       if (change) {
         news = { about: change, until: seconds + NEWS_SECONDS };
       }
@@ -504,7 +530,7 @@ export function createViewer(
       const glitch = glitchAmount(focus, now);
 
       outdoor.animate(seconds, mission);
-      map.update(mission, outdoor.poseOf);
+      map.update(mission, outdoor.poseOf, mapView);
       filmFeed(seconds, elapsed, mission);
       spinHolograms(holograms, seconds);
       minitel.update(seconds);

@@ -17,6 +17,7 @@ import {
   type VigilanceLevel,
 } from "../game/state";
 import { surveyActivity, surveyDrone } from "../game/survey";
+import { explorationLabel, recentDiscovery } from "../game/territory";
 import { HEAT_STROKE, isCooled } from "../game/survival";
 import { TAKEOVER_NOTICE, VIGILANCE_LABELS, vigilanceLevel, vigilanceScore } from "../game/vigilance";
 import { optionCosts } from "../mira/projectionText";
@@ -134,7 +135,10 @@ function todayLines(state: MissionState, objective: Objective): ScreenLine[] {
   ];
 }
 
-/** Check-list: the day of the raid, the check of the kit, the four objectives, and what the one of the day needs. */
+/**
+ * Check-list: the day of the raid, the check of the kit, the four objectives, the exploration of the territory, and
+ * what the objective of the day needs.
+ */
 export function checklistPage(state: MissionState): ScreenPage {
   const today = state.objectives.find((objective) => objective.day === state.day);
   const kit = kitReport(state);
@@ -142,6 +146,7 @@ export function checklistPage(state: MissionState): ScreenPage {
     `Jour ${state.day} / ${RAID_DAYS}`,
     toned(clip(kit.text), kit.faulty ? "warning" : null),
     ...state.objectives.map((objective) => `${objective.done ? "[X]" : "[ ]"} J${objective.day} ${objective.label}`),
+    explorationLabel(state),
     "",
     ...(today ? todayLines(state, today) : []),
   ]);
@@ -213,7 +218,9 @@ function crisisPage(state: MissionState, crisis: Crisis): ScreenPage {
 function warnings(state: MissionState): ScreenLine[] {
   const { camp, storm, snake } = state;
   const calm = storm === null && state.forecasts.length === 0;
+  const found = recentDiscovery(state);
   return [
+    ...(found ? [`Découverte : ${found.name}`] : []),
     ...flag(state.vigilance.takeover !== null, TAKEOVER_NOTICE, "warning"),
     ...(snake ? toneAll([`Serpent près du camp jusqu'à ${formatClock(snake.until)}`], "warning") : []),
     ...flag(kitReport(state).faulty, clip(kitReport(state).text), "warning"),

@@ -1,8 +1,20 @@
+import { clearanceAt } from "../game/relief";
 import type { Motion, Pose } from "./routes";
 import { heightAt } from "./terrain";
 
 /** Metres per second the model of the survey drone climbs or comes down at: a little faster than the game, to keep up. */
 const CLIMB_SPEED = 4;
+/** Radius around the model whose highest ground it keeps its height over, in metres: it climbs before a cliff. */
+const CLEARANCE = 6;
+/**
+ * Past this many metres under where it should be, more than a take-off climbs and which only a rise of the ground
+ * does, the model climbs faster, by CLIMB_CATCH metres per second for every metre more: smoothly, but without
+ * running into a wall.
+ */
+const CATCH_FROM = 13;
+const CLIMB_CATCH = 1.5;
+/** Height above the ground under it the model never goes below. */
+const FLOOR = 1;
 /** Height above the sand a drone climbs to, straight up, before it moves away from its pad. */
 const LIFT_OFF = 1.5;
 /** How quickly the model catches up with where the game says the drone is: e-fold per 1/FOLLOW second. */
@@ -70,10 +82,14 @@ export function airborne(pose: Pose): boolean {
  * Moves the model of the survey drone for some real seconds towards where the game says it is, at the height over
  * the sand the game says. Off its pad it climbs straight up first; then it eases after the game position, so that
  * its speed builds up and dies down, never lagging more than a few metres behind, and turns quickly to its heading.
+ * It keeps its height over the highest ground around it, so that it climbs before a cliff or the wall of the canyon,
+ * faster when far under, and never sinks into the ground.
  */
 export function followSurvey(from: Motion, goal: SurveyPoint, seconds: number): Motion {
-  const ground = Math.max(heightAt(from.x, from.z), heightAt(goal.x, goal.z));
-  const y = approach(from.y, ground + goal.altitude, CLIMB_SPEED * seconds);
+  const ground = Math.max(clearanceAt(from.x, from.z, CLEARANCE), heightAt(goal.x, goal.z));
+  const target = ground + goal.altitude;
+  const rate = CLIMB_SPEED + Math.max(0, target - from.y - CATCH_FROM) * CLIMB_CATCH;
+  const climbed = approach(from.y, target, rate * seconds);
   const lifted = from.y - heightAt(from.x, from.z) >= LIFT_OFF;
   const share = lifted ? 1 - Math.exp(-FOLLOW * seconds) : 0;
   const turn = lifted ? 1 - Math.exp(-TURN_FOLLOW * seconds) : 0;
@@ -85,6 +101,7 @@ export function followSurvey(from: Motion, goal: SurveyPoint, seconds: number): 
     z = goal.z + ((z - goal.z) * MAX_LAG) / lag;
   }
   const heading = wrap(from.heading + wrap(sceneHeading(goal.heading) - from.heading) * turn);
+  const y = lifted ? Math.max(climbed, Math.min(target, heightAt(x, z) + FLOOR)) : climbed;
   return { x, y, z, heading, travelled: from.travelled + Math.hypot(x - from.x, z - from.z) };
 }
 

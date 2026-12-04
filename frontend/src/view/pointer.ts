@@ -1,3 +1,4 @@
+import { destination } from "../game/sites";
 import type { MissionState } from "../game/state";
 import { DUNE_CELLS, type Sight, surveyDrone } from "../game/survey";
 import { inZone, ZONES } from "../game/zones";
@@ -19,7 +20,7 @@ export function pilotTarget(mission: MissionState, sight: Sight): Target | null 
   const drone = surveyDrone(mission);
   const autopilot = drone?.autopilot;
   if (autopilot?.mode === "goto") {
-    const zone = ZONES[autopilot.zone];
+    const zone = destination(autopilot.zone);
     return { x: zone.x, z: zone.z, label: shout(zone.label) };
   }
   if (autopilot?.mode === "follow") {

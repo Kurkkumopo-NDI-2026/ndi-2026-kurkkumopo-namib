@@ -2,6 +2,7 @@ import { workPace } from "./kit";
 import { ENERGY_CAPACITY, type MachineId, type MissionState, type Objective, startMission } from "./state";
 import { mappedShare } from "./survey";
 import { BODY_TEMPERATURE, HEAT_STROKE } from "./survival";
+import { relayPace } from "./territory";
 
 /** What does the work of an objective: a machine, or the antenna that sends the report. */
 export type Worker = MachineId | "antenna";
@@ -41,7 +42,8 @@ function advance(objective: Objective, state: MissionState, minutes: number): Ob
   if (!work?.workers.some((worker) => atWork(state, worker))) {
     return objective;
   }
-  const progress = Math.min(1, objective.progress + (minutes / work.minutes) * workPace(state));
+  const pace = workPace(state) * relayPace(state, objective.id);
+  const progress = Math.min(1, objective.progress + (minutes / work.minutes) * pace);
   return { ...objective, progress, done: progress === 1 };
 }
 

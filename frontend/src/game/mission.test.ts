@@ -52,6 +52,16 @@ describe("advanceObjectives", () => {
     expect(objective(work(flat, 60), "report")?.progress).toBe(0);
   });
 
+  it("sends the report twice as fast once the summit relays the radio, and nothing else", () => {
+    const found = [{ site: "summit" as const, day: 1, minute: 400 }];
+    const relayed = (day: number): MissionState => ({
+      ...send(onDay(day), "mule", true),
+      exploration: { ...startMission(1).exploration, found },
+    });
+    expect(objective(work(relayed(4), 30), "report")?.done).toBe(true);
+    expect(objective(work(relayed(2), 45), "panels")?.progress).toBe(0.5);
+  });
+
   it("works slower after a sortie left with a faulty item, and waits while it is fixed", () => {
     const kit = { ...startMission(1).kit, day: 3, faulty: "radio" as const, leavesAt: 6 * 60 + 30 };
     const left = { ...send(onDay(3), "mule", true), minute: 6 * 60, kit };

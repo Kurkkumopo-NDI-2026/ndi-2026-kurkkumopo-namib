@@ -21,7 +21,8 @@ describe("buildOutdoor", () => {
   it("places every model of the layout, what is strewn over the dunes, the four machines at their docks and the viper", () => {
     const { scene, machines } = buildOutdoor(fakeModels());
     const placed = scene.children.filter((child) => child.type === "Group");
-    expect(placed).toHaveLength(CAMP_LAYOUT.length + strewn().length + 5);
+    expect(placed).toHaveLength(CAMP_LAYOUT.length + strewn().length + 6);
+    expect(scene.getObjectByName("Landmarks")).toBeDefined();
     expect(machines.drone2.position.toArray()).toEqual([0, 0, 0]);
     expect(machines.mule.name).toBe("mule");
   });
@@ -46,10 +47,12 @@ describe("buildOutdoor", () => {
     expect(rocks[0].scale.x).toBe(1);
   });
 
-  it("shapes the terrain with the dune height field", () => {
+  it("shapes the terrain with the relief of the territory, in shared corners", () => {
     const { scene } = buildOutdoor(fakeModels());
     const terrain = scene.getObjectByName("Terrain") as Mesh;
     const position = terrain.geometry.getAttribute("position");
+    expect(position.count).toBe(401 * 401);
+    expect(terrain.geometry.index).not.toBeNull();
     for (const i of [0, 500, 4000, position.count - 1]) {
       expect(position.getY(i)).toBeCloseTo(heightAt(position.getX(i), position.getZ(i)), 4);
     }
@@ -81,8 +84,8 @@ describe("buildOutdoor", () => {
     const { scene } = buildOutdoor(fakeModels());
     const terrain = scene.getObjectByName("Terrain") as Mesh;
     const map = (terrain.material as MeshStandardMaterial).map;
-    expect(map?.repeat.x).toBe(42);
-    expect(map?.repeat.y).toBe(42);
+    expect(map?.repeat.x).toBe(64);
+    expect(map?.repeat.y).toBe(64);
   });
 
   it("lets the sun cast the shadow of everything that stands on the sand", () => {
@@ -259,7 +262,7 @@ describe("the camp", () => {
     const storm = { ...mission, minute: 12 * 60, storm: { day: 1, until: 900 } };
     const outdoor = runCamp(storm, 1);
     const fog = outdoor.scene.fog as Fog;
-    expect(fog.far).toBeLessThan(260);
+    expect(fog.far).toBeLessThan(380);
     expect(fog.far).toBeGreaterThan(80);
     runCamp(storm, 5, outdoor);
     expect(fog.far).toBe(80);

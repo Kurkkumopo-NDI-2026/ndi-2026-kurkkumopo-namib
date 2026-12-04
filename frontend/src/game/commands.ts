@@ -3,6 +3,8 @@ import { repairMachine } from "./machines";
 import type { Autopilot, DeviceId, MachineId, MissionState } from "./state";
 import { engage, type StickOrder, steer } from "./survey";
 import { heedOrder } from "./vigilance";
+import { launchExpedition } from "./expedition";
+import type { SiteId } from "./sites";
 
 /** An order given from the cockpit, by the player or by MIRA. */
 export type Command =
@@ -14,7 +16,8 @@ export type Command =
   | { readonly type: "repair"; readonly machine: MachineId }
   | { readonly type: "choose"; readonly crisis: number; readonly option: number }
   | ({ readonly type: "steer" } & StickOrder)
-  | { readonly type: "autopilot"; readonly autopilot: Autopilot | null };
+  | { readonly type: "autopilot"; readonly autopilot: Autopilot | null }
+  | { readonly type: "expedition"; readonly site: SiteId };
 
 /**
  * The mission once an order is carried out. Orders are ignored once the mission is over.
@@ -56,5 +59,7 @@ function carryOut(state: MissionState, command: Command): MissionState {
       return steer(state, command);
     case "autopilot":
       return engage(state, command.autopilot);
+    case "expedition":
+      return launchExpedition(state, command.site);
   }
 }

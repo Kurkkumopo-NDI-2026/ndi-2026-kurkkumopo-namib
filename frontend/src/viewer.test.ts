@@ -51,7 +51,9 @@ function fakeRenderer(): { renderer: Renderer; passes: Pass[]; log: string[] } {
 /** A canvas whose pen takes any style and draws nothing but the texts, written down in `texts`. */
 function fakeCanvas(texts: string[] = []): HTMLCanvasElement {
   const write = (text: string) => texts.push(text);
-  const pen = new Proxy({}, { get: (_, name) => (name === "fillText" ? write : () => undefined) });
+  const image = (width: number, height: number) => ({ data: new Uint8ClampedArray(width * height * 4) });
+  const pens: Record<string, unknown> = { fillText: write, createImageData: image };
+  const pen = new Proxy({}, { get: (_, name: string) => pens[name] ?? (() => undefined) });
   return { getContext: () => pen } as unknown as HTMLCanvasElement;
 }
 
@@ -81,7 +83,8 @@ function setup(models = wall()) {
 const mission = startMission(1);
 
 describe("createViewer", () => {
-  it("films the camp with the drone, then draws the cockpit, then the holograms on top", () => {
+  // The first viewer shapes the ground of the territory and draws the relief of the map, once for all the others.
+  it("films the camp with the drone, then draws the cockpit, then the holograms on top", { timeout: 20_000 }, () => {
     const { viewer, passes, log } = setup();
     viewer.render(1, mission);
     expect(passes.map((pass) => pass.target)).toEqual(["target 768x576", "screen", "screen"]);
@@ -283,6 +286,18 @@ describe("focusing a monitor", () => {
     expect(viewer.render(1, mission).focused).toBeNull();
   });
 
+  it("takes the keys of the map in full view: the scale, the site picked, the mule sent there", () => {
+    const { viewer, orders } = setup();
+    const found = { ...mission, exploration: { ...mission.exploration, found: [{ site: "arch" as const, day: 1, minute: 300 }] } };
+    viewer.focusOn("Screen_Map");
+    viewer.render(0, found);
+    expect(viewer.type("t", "KeyT")).toBe(true);
+    expect(viewer.type("Enter", "Enter")).toBe(true);
+    expect(orders.at(-1)).toEqual({ type: "expedition", site: "arch" });
+    expect(viewer.type("w", "KeyW")).toBe(false);
+    viewer.render(1, found);
+  });
+
   it("ignores clicks while the picture is broken", () => {
     const { viewer } = setup();
     viewer.render(0, mission);
@@ -333,6 +348,15 @@ describe("typing on the Minitel", () => {
     other.say(["JE SUIS MIRA."]);
     other.render(10, mission);
     expect(texts).toContain("MIRA> JE SUIS MIRA.");
+  });
+
+  it("has MIRA tell of a site the drone just discovered", () => {
+    const { viewer, texts } = setupMinitel();
+    viewer.render(5, mission);
+    const found = { ...mission, exploration: { ...mission.exploration, found: [{ site: "arch" as const, day: 1, minute: 300 }] } };
+    viewer.render(6, found);
+    viewer.render(20, found);
+    expect(texts).toContain("MIRA> DECOUVERTE : ARCHE DE PIERRE.");
   });
 
   it("keeps talking while the player is elsewhere", () => {

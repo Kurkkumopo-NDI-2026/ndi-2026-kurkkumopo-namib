@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { type MachineId, type MissionState, startMission } from "../game/state";
-import { DESTINATIONS, followable, menuLines, pilotAction } from "./pilot";
+import { DESTINATIONS, destinations, followable, menuLines, pilotAction } from "./pilot";
 
 const start = startMission(1);
 
@@ -73,6 +73,15 @@ describe("menuLines", () => {
       "5 HELISURFACE",
     ]);
     expect(DESTINATIONS).toHaveLength(5);
+  });
+
+  it("adds the sites discovered after the zones, the last four found", () => {
+    const sites = ["belvedere", "seep", "mouth", "arch", "wreck"] as const;
+    const found = sites.map((site) => ({ site, day: 1, minute: 300 }));
+    const explored = { ...start, exploration: { ...start.exploration, found } };
+    expect(destinations(explored)).toEqual([...DESTINATIONS, "seep", "mouth", "arch", "wreck"]);
+    expect(menuLines("goto", explored).slice(-2)).toEqual(["8 ARCHE DE PIERRE", "9 EPAVE DU BALLON-SONDE"]);
+    expect(pilotAction("goto", "Digit6", explored)).toEqual({ kind: "engage", autopilot: { mode: "goto", zone: "seep" } });
   });
 
   it("lists the machines out, or says there is none", () => {

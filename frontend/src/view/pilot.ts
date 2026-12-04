@@ -1,6 +1,7 @@
 import { type Autopilot, MACHINE_IDS, type MachineId, type MissionState } from "../game/state";
 import { surveyDrone } from "../game/survey";
-import { type ZoneId, ZONES } from "../game/zones";
+import { type Destination, destination } from "../game/sites";
+import type { ZoneId } from "../game/zones";
 import { MACHINE_NAMES } from "./activity";
 import { shout } from "./pages";
 
@@ -9,6 +10,14 @@ export type PilotMenu = "goto" | "follow" | null;
 
 /** The zones the autopilot flies to, in the order of their digit. */
 export const DESTINATIONS: readonly ZoneId[] = ["dune7", "camp", "solarField", "sampling", "helisurface"];
+/** Digits left after the zones for the sites discovered: the last ones found take them. */
+const SITE_DIGITS = 9 - DESTINATIONS.length;
+
+/** Where the autopilot may fly, by digit: the zones, then the sites discovered last. */
+export function destinations(mission: MissionState): readonly Destination[] {
+  const sites = mission.exploration.found.map(({ site }) => site).slice(-SITE_DIGITS);
+  return [...DESTINATIONS, ...sites];
+}
 
 /** What a key does to the autopilot from the drone screen: open or close a list, or give an order. */
 export type PilotAction =
@@ -29,7 +38,7 @@ export function followable(mission: MissionState): readonly MachineId[] {
 /** The order for an entry of a list, by its rank from 0, or `null` past its end. */
 function chosen(menu: Exclude<PilotMenu, null>, rank: number, mission: MissionState): Autopilot | null {
   if (menu === "goto") {
-    const zone = DESTINATIONS.at(rank);
+    const zone = destinations(mission).at(rank);
     return zone ? { mode: "goto", zone } : null;
   }
   const machine = followable(mission).at(rank);
@@ -77,7 +86,7 @@ export function pilotAction(menu: PilotMenu, code: string, mission: MissionState
 /** The lines of a list open over the feed, a title then one entry per digit; none while closed. */
 export function menuLines(menu: PilotMenu, mission: MissionState): readonly string[] {
   if (menu === "goto") {
-    return ["ALLER A :", ...DESTINATIONS.map((zone, rank) => `${rank + 1} ${shout(ZONES[zone].label)}`)];
+    return ["ALLER A :", ...destinations(mission).map((zone, rank) => `${rank + 1} ${shout(destination(zone).label)}`)];
   }
   if (menu === "follow") {
     const machines = followable(mission);

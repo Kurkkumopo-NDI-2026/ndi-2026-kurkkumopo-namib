@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { openCrisis } from "../game/decisions";
 import { type DeviceId, DEVICE_IDS, type MachineId, type MissionState, startMission } from "../game/state";
+import { explorationLabel } from "../game/territory";
 import { AMBER, BLUE, GREEN } from "../scene/palette";
 import { LIVE_SCREENS, type ScreenLine, type ScreenPage } from "../scene/screens";
 import {
@@ -69,7 +70,7 @@ describe("text helpers", () => {
 });
 
 describe("checklistPage", () => {
-  it("shows the day, the objectives and what the one of the day needs", () => {
+  it("shows the day, the objectives, the exploration and what the one of the day needs", () => {
     const page = checklistPage(fresh);
     expect(page).toMatchObject({ title: "CHECK-LIST  OBJECTIFS DU RAID", ink: GREEN, keys: "" });
     expect(read(page)).toEqual([
@@ -79,6 +80,7 @@ describe("checklistPage", () => {
       "[ ] J2 NETTOYER LES PANNEAUX SOLAIRES",
       "[ ] J3 RAPPORTER LES RELEVES DE LA MULE",
       "[ ] J4 ENVOYER LE RAPPORT AU QG",
+      explorationLabel(fresh),
       "",
       "OBJECTIF DU JOUR  0 %  [..............]",
       "IL FAUT : PILOTER UN DRONE SUR LA DUNE 7",
@@ -193,6 +195,11 @@ describe("alertsPage", () => {
     const page = alertsPage(fresh);
     expect(page).toMatchObject({ title: "ALERTES", ink: GREEN, keys: "" });
     expect(read(page)).toEqual(["RIEN A SIGNALER"]);
+  });
+
+  it("names the site discovered last while it is news", () => {
+    const found = { ...fresh, exploration: { ...fresh.exploration, found: [{ site: "seep" as const, day: 1, minute: fresh.minute }] } };
+    expect(read(alertsPage(found))).toEqual(["DECOUVERTE : SOURCE DU CANYON"]);
   });
 
   it("turns into the open crisis, with its countdown and its options by number", () => {
