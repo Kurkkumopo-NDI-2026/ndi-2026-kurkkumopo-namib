@@ -129,7 +129,7 @@ const DILEMMAS: Readonly<Record<CrisisKind, Dilemma>> = {
         apply: asIs,
       },
     ],
-    then: asIs,
+    after: asIs,
   },
   snake: {
     title: () => "CH2019 : SERPENT PRES DU CAMP",
@@ -151,7 +151,7 @@ const DILEMMAS: Readonly<Record<CrisisKind, Dilemma>> = {
         apply: carryOn,
       },
     ],
-    then: asIs,
+    after: asIs,
   },
 };
 
