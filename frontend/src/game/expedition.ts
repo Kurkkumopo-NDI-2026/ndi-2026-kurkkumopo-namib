@@ -56,7 +56,7 @@ function hotMinutes(start: number, minutes: number): number {
 function hazardsOf(itinerary: Itinerary, start: number, minutes: number): string[] {
   const grounds = groundsAlong(itinerary.path);
   const passages = PASSAGES.filter(([ground]) => grounds.includes(ground)).map(([, text]) => text);
-  const heat = hotMinutes(start, minutes) > OVERHEAT_DEGRADED ? ["CHALEUR : LA MULE VA SURCHAUFFER"] : [];
+  const heat = hotMinutes(start, minutes) > OVERHEAT_DEGRADED ? ["CHALEUR : MULE EN SURCHAUFFE"] : [];
   return [...passages, ...heat];
 }
 

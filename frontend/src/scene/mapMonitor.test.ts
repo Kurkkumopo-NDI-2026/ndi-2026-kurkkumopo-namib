@@ -14,8 +14,9 @@ function fakePen(): { pen: MapPen; calls: string[] } {
       calls.push(`${name} ${args.join(",")}`);
     };
   const styles: Record<string, unknown> = {};
+  const image = (width: number, height: number) => ({ data: new Uint8ClampedArray(width * height * 4) });
   const pen = new Proxy(styles, {
-    get: (_, name: string) => log(name),
+    get: (_, name: string) => (name === "createImageData" ? image : log(name)),
     set: (_, name: string, value: unknown) => {
       calls.push(`${name}=${String(value)}`);
       return true;
@@ -70,6 +71,21 @@ describe("paintMap", () => {
       },
     ]);
     expect(calls.slice(4)).toEqual(["lineWidth=1", "beginPath ", "moveTo 0,0", "lineTo 4,5", "lineTo 6,7", "stroke ", "lineWidth=2"]);
+  });
+
+  it("dashes a planned way, and takes the dashes off after it", () => {
+    const { pen, calls } = fakePen();
+    paintMap(pen, [{ kind: "line", points: [[0, 0], [4, 5]], tone: "warning", width: 2, dashed: true }]);
+    expect(calls.slice(4, 5)).toEqual(["setLineDash 6,6"]);
+    expect(calls.at(-1)).toBe("setLineDash ");
+  });
+
+  it("lays the relief of a scale as a picture, made once", () => {
+    const { pen, calls } = fakePen();
+    const relief: Shape = { kind: "relief", scale: "camp", x: 16, y: 52, width: 540, height: 448, tone: "back" };
+    paintMap(pen, [relief, relief]);
+    expect(calls.filter((call) => call.startsWith("putImageData"))).toHaveLength(2);
+    expect(calls.filter((call) => call.endsWith(",16,52") && call.startsWith("putImageData"))).toHaveLength(2);
   });
 
   it("writes text in a bold monospace of its size, aligned as asked", () => {

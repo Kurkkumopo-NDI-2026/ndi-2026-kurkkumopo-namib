@@ -1,0 +1,103 @@
+import { describe, expect, it } from "vitest";
+import { launchExpedition } from "../game/expedition";
+import { TERRITORY_CELLS } from "../game/exploration";
+import { itineraryTo } from "../game/itinerary";
+import { SITE_IDS, SITES } from "../game/sites";
+import { type MissionState, startMission } from "../game/state";
+import { toMapAt } from "./mapDraw";
+import type { MapView, Shape } from "./mapShapes";
+import { fogShapes, formatDuration, panelShapes, pickedSite, routeShapes, siteShapes } from "./mapTerritory";
+
+const start = startMission(3);
+const territory: MapView = { scale: "territory", selected: 0 };
+
+function withFound(state: MissionState, sites: readonly (typeof SITE_IDS)[number][]): MissionState {
+  const found = sites.map((site) => ({ site, day: 1, minute: 300 }));
+  return { ...state, exploration: { ...state.exploration, found } };
+}
+
+function texts(shapes: readonly Shape[]): string[] {
+  return shapes.flatMap((shape) => (shape.kind === "text" ? [shape.text] : []));
+}
+
+describe("fogShapes", () => {
+  it("darkens the territory not explored, in runs along each row, and nothing once all is known", () => {
+    const fog = fogShapes(start, "territory");
+    expect(fog.length).toBeGreaterThan(10);
+    expect(fog.every((shape) => shape.kind === "rect" && shape.tone === "back" && shape.fill)).toBe(true);
+    const all = { ...start, exploration: { ...start.exploration, explored: TERRITORY_CELLS.map((_, index) => index) } };
+    expect(fogShapes(all, "territory")).toEqual([]);
+    const none = { ...start, exploration: { ...start.exploration, explored: [] } };
+    expect(fogShapes(none, "territory")).toHaveLength(16);
+  });
+
+  it("leaves out what falls outside the frame of the camp", () => {
+    const none = { ...start, exploration: { ...start.exploration, explored: [] } };
+    expect(fogShapes(none, "camp").length).toBeLessThan(16);
+  });
+});
+
+describe("siteShapes", () => {
+  it("draws the sites discovered only, named, the one picked brighter", () => {
+    expect(siteShapes(start, territory)).toEqual([]);
+    const shapes = siteShapes(withFound(start, ["seep", "arch"]), { ...territory, selected: 1 });
+    expect(texts(shapes)).toEqual(["SOURCE DU CANYON", "ARCHE DE PIERRE"]);
+    const [x, y] = toMapAt("territory", SITES.arch.x, SITES.arch.z);
+    expect(shapes).toContainEqual({ kind: "circle", x, y, r: 13, tone: "ink", fill: false, dashed: false });
+    expect(pickedSite(withFound(start, ["seep", "arch"]), { ...territory, selected: 3 })).toBe(SITES.arch);
+    expect(pickedSite(start, territory)).toBeNull();
+  });
+});
+
+describe("routeShapes", () => {
+  it("dashes the itinerary planned to the site picked, and draws the one driven solid", () => {
+    const known = withFound(start, ["seep"]);
+    const [planned] = routeShapes(known, territory);
+    expect(planned).toMatchObject({ kind: "line", tone: "warning", dashed: true });
+    const driven = routeShapes(launchExpedition(known, "seep"), territory);
+    expect(driven).toEqual([
+      { kind: "line", points: itineraryTo("seep")!.path.map(([x, z]) => toMapAt("territory", x, z)), tone: "ink", width: 3 },
+    ]);
+    expect(routeShapes(start, territory)).toEqual([]);
+    expect(routeShapes(withFound(start, ["summit"]), territory)).toEqual([]);
+  });
+});
+
+describe("formatDuration", () => {
+  it("gives hours and minutes", () => {
+    expect(formatDuration(65.4)).toBe("1 H 05");
+    expect(formatDuration(600)).toBe("10 H 00");
+  });
+});
+
+describe("panelShapes", () => {
+  it("asks to fly the drone while no site is known", () => {
+    const words = texts(panelShapes(start, territory));
+    expect(words[0]).toMatch(/^0 \/ 10 SITES · \d/);
+    expect(words).toContain("AUCUN SITE CONNU");
+    expect(words).toContain("T : ECHELLE CAMP");
+  });
+
+  it("lists the sites by digit, the one picked on a bright band, and the expedition there", () => {
+    const shapes = panelShapes(withFound(start, ["belvedere", "seep"]), { ...territory, selected: 1 });
+    const words = texts(shapes);
+    expect(words).toEqual(expect.arrayContaining(["1 BELVEDERE DU CANYON", "2 SOURCE DU CANYON", "MULE VERS CE SITE"]));
+    expect(shapes).toContainEqual(expect.objectContaining({ kind: "text", text: "2 SOURCE DU CANYON", tone: "back" }));
+    expect(words).toContain("PASSAGE ETROIT : LIT DU CANYON");
+    expect(words).toContain("ENTREE : ENVOYER LA MULE");
+    expect(words.some((word) => word.startsWith("ALLER-RETOUR "))).toBe(true);
+  });
+
+  it("says why the mule cannot go", () => {
+    const words = texts(panelShapes(withFound(start, ["summit"]), territory));
+    expect(words).toContain("AUCUN PASSAGE POUR LA MULE");
+    expect(words.some((word) => word.startsWith("ALLER-RETOUR"))).toBe(false);
+  });
+
+  it("follows the expedition under way", () => {
+    const sent = launchExpedition(withFound(start, ["arch"]), "arch");
+    const words = texts(panelShapes(sent, territory));
+    expect(words).toContain("MULE EN EXPEDITION");
+    expect(words.some((word) => word.startsWith("RESTE "))).toBe(true);
+  });
+});

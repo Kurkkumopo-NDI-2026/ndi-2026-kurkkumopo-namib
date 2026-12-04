@@ -46,7 +46,7 @@ describe("planExpedition", () => {
     expect(planExpedition(known, "crevasses").hazards).toContain("PASSAGE DIFFICILE : CREVASSES");
     expect(planExpedition(known, "seep").hazards).toContain("PASSAGE ETROIT : LIT DU CANYON");
     const noon = { ...known, minute: 11 * 60 };
-    expect(planExpedition(noon, "arch").hazards).toEqual(["CHALEUR : LA MULE VA SURCHAUFFER"]);
+    expect(planExpedition(noon, "arch").hazards).toEqual(["CHALEUR : MULE EN SURCHAUFFE"]);
   });
 
   it("is slower and dearer for a degraded mule", () => {

@@ -180,3 +180,29 @@ describe("mapShapes", () => {
     expect(names).toContain("N");
   });
 });
+
+describe("the map of the territory", () => {
+  const territory = { scale: "territory" as const, selected: 0 };
+
+  it("lays the relief under the frame, then the dark of the territory not explored", () => {
+    const shapes = mapShapes(mission, fixes, territory);
+    expect(shapes[4]).toEqual({ kind: "relief", scale: "territory", x: 16, y: 52, width: 540, height: 448, tone: "back" });
+    expect(shapes[5]).toMatchObject({ kind: "rect", tone: "back", fill: true });
+    expect(texts(shapes)).toContain("CARTE DU TERRITOIRE");
+    expect(texts(shapes)).toContain("100 M");
+  });
+
+  it("names the camp and Dune 7 small, and leaves out the names of the zones inside the camp", () => {
+    const names = texts(mapShapes(mission, fixes, territory));
+    expect(names).toContain("CAMP");
+    expect(names).not.toContain("HELISURFACE");
+    expect(names).not.toContain("TENTE LABO");
+  });
+
+  it("shows the panel of the sites in place of the legend", () => {
+    const names = texts(mapShapes(mission, fixes, territory));
+    expect(names).toContain("AUCUN SITE CONNU");
+    expect(names).not.toContain("LEGENDE");
+    expect(texts(mapShapes(mission, fixes))).toContain("T : ECHELLE TERRITOIRE");
+  });
+});

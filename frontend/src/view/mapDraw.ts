@@ -1,0 +1,145 @@
+import { PLAY_AREA } from "../game/zones";
+
+/** The map is drawn for a 4:3 tube, sharper than the text pages so that it reads in full view. */
+export const MAP_SIZE = { width: 800, height: 600 } as const;
+
+/** Ink of a shape: the phosphor, its dim shade, the tones of a warning and of a danger, or the dark of the tube. */
+export type MapTone = "ink" | "dim" | "warning" | "danger" | "back";
+
+/** A point of the canvas, in pixels. */
+export type Dot = readonly [number, number];
+
+/** The two scales of the map TV: the whole territory, or a zoom on the camp. */
+export type MapScale = "territory" | "camp";
+
+/** What the map is drawn with, in pixels of the canvas. */
+export type Shape =
+  | {
+      readonly kind: "rect";
+      readonly x: number;
+      readonly y: number;
+      readonly width: number;
+      readonly height: number;
+      readonly tone: MapTone;
+      readonly fill: boolean;
+    }
+  | {
+      readonly kind: "circle";
+      readonly x: number;
+      readonly y: number;
+      readonly r: number;
+      readonly tone: MapTone;
+      readonly fill: boolean;
+      readonly dashed: boolean;
+    }
+  | {
+      readonly kind: "line";
+      readonly points: readonly Dot[];
+      readonly tone: MapTone;
+      readonly width: number;
+      /** Drawn in dashes: a way planned, not driven yet. */
+      readonly dashed?: boolean;
+    }
+  | {
+      readonly kind: "text";
+      readonly x: number;
+      readonly y: number;
+      readonly text: string;
+      readonly tone: MapTone;
+      readonly size: number;
+      readonly align: "left" | "center" | "right";
+    }
+  | {
+      readonly kind: "hatch";
+      readonly x: number;
+      readonly y: number;
+      readonly width: number;
+      readonly height: number;
+      readonly tone: MapTone;
+    }
+  | {
+      /** The relief of the ground at a scale, computed once and laid as a picture over the frame. */
+      readonly kind: "relief";
+      readonly scale: MapScale;
+      readonly x: number;
+      readonly y: number;
+      readonly width: number;
+      readonly height: number;
+      readonly tone: MapTone;
+    };
+
+/** The frame of the ground on the tube, in pixels: the side panel lies to its right. */
+export const FRAME = { left: 16, top: 52, width: 540, height: 448 } as const;
+
+/** The window of the ground a scale shows: its north-west corner, in metres, and its pixels per metre. */
+export interface MapWindow {
+  readonly minX: number;
+  readonly minZ: number;
+  readonly scale: number;
+}
+
+/** Pixels per metre of the territory: the 400 m of the play area fill the height of the frame. */
+const TERRITORY_SCALE = 1.1;
+
+/**
+ * The windows of the two scales, top-down, east (+X, where the sun rises) to the right, north (-Z) up. The camp one
+ * holds every zone at a scale that keeps the camp from being a dot; the territory one the whole play area, centred.
+ */
+export const WINDOWS: Readonly<Record<MapScale, MapWindow>> = {
+  camp: { minX: -62, minZ: -58, scale: 4 },
+  territory: {
+    minX: PLAY_AREA.minX - (FRAME.width / TERRITORY_SCALE - (PLAY_AREA.maxX - PLAY_AREA.minX)) / 2,
+    minZ: PLAY_AREA.minZ - (FRAME.height / TERRITORY_SCALE - (PLAY_AREA.maxZ - PLAY_AREA.minZ)) / 2,
+    scale: TERRITORY_SCALE,
+  },
+};
+
+function clamp(value: number, low: number, high: number): number {
+  return Math.min(high, Math.max(low, value));
+}
+
+/** Where a point of the ground falls on the map at a scale, kept inside the frame so that a machine far out stays in sight. */
+export function toMapAt(scale: MapScale, x: number, z: number): Dot {
+  const window = WINDOWS[scale];
+  return [
+    Math.round(clamp(FRAME.left + (x - window.minX) * window.scale, FRAME.left, FRAME.left + FRAME.width)),
+    Math.round(clamp(FRAME.top + (z - window.minZ) * window.scale, FRAME.top, FRAME.top + FRAME.height)),
+  ];
+}
+
+/** The point of the ground under a pixel of the frame at a scale. */
+export function groundOf(scale: MapScale, px: number, py: number): Dot {
+  const window = WINDOWS[scale];
+  return [window.minX + (px - FRAME.left) / window.scale, window.minZ + (py - FRAME.top) / window.scale];
+}
+
+export const rect = (x: number, y: number, width: number, height: number, tone: MapTone, fill: boolean): Shape => ({
+  kind: "rect",
+  x,
+  y,
+  width,
+  height,
+  tone,
+  fill,
+});
+
+export const circle = (x: number, y: number, r: number, tone: MapTone, fill: boolean, dashed = false): Shape => ({
+  kind: "circle",
+  x,
+  y,
+  r,
+  tone,
+  fill,
+  dashed,
+});
+
+export const line = (points: readonly Dot[], tone: MapTone, width = 2): Shape => ({ kind: "line", points, tone, width });
+
+export const text = (
+  x: number,
+  y: number,
+  words: string,
+  tone: MapTone,
+  size: number,
+  align: "left" | "center" | "right" = "left",
+): Shape => ({ kind: "text", x, y, text: words, tone, size, align });

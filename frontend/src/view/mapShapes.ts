@@ -6,116 +6,53 @@ import { snakeAbout } from "../scene/campLook";
 import { VIPER } from "../scene/outdoor";
 import { type Fix, type Fixes, linkUp } from "./mapFixes";
 import { formatClock } from "./hud";
+import {
+  circle,
+  type Dot,
+  FRAME,
+  line,
+  MAP_SIZE,
+  type MapScale,
+  type MapTone,
+  rect,
+  type Shape,
+  text,
+  toMapAt,
+  WINDOWS,
+} from "./mapDraw";
+import { fogShapes, panelShapes, routeShapes, siteShapes } from "./mapTerritory";
 import { shout } from "./pages";
 
-/** The map is drawn for a 4:3 tube, sharper than the text pages so that it reads in full view. */
-export const MAP_SIZE = { width: 800, height: 600 } as const;
+export type { Dot, MapScale, MapTone, Shape } from "./mapDraw";
+export { MAP_SIZE } from "./mapDraw";
 
-/** Ink of a shape: the phosphor, its dim shade, the tones of a warning and of a danger, or the dark of the tube. */
-export type MapTone = "ink" | "dim" | "warning" | "danger" | "back";
+/** What the map TV shows: at which scale, and which of the sites discovered is picked in the side panel. */
+export interface MapView {
+  readonly scale: MapScale;
+  /** Rank of the picked site among the sites discovered, in the order they were. */
+  readonly selected: number;
+}
 
-/** A point of the canvas, in pixels. */
-export type Dot = readonly [number, number];
+/** The map as it first shows on the TV: the whole territory, the first site found picked. */
+export const MAP_START: MapView = { scale: "territory", selected: 0 };
+const CAMP_VIEW: MapView = { scale: "camp", selected: 0 };
 
-/** What the map is drawn with, in pixels of the canvas. */
-export type Shape =
-  | {
-      readonly kind: "rect";
-      readonly x: number;
-      readonly y: number;
-      readonly width: number;
-      readonly height: number;
-      readonly tone: MapTone;
-      readonly fill: boolean;
-    }
-  | {
-      readonly kind: "circle";
-      readonly x: number;
-      readonly y: number;
-      readonly r: number;
-      readonly tone: MapTone;
-      readonly fill: boolean;
-      readonly dashed: boolean;
-    }
-  | { readonly kind: "line"; readonly points: readonly Dot[]; readonly tone: MapTone; readonly width: number }
-  | {
-      readonly kind: "text";
-      readonly x: number;
-      readonly y: number;
-      readonly text: string;
-      readonly tone: MapTone;
-      readonly size: number;
-      readonly align: "left" | "center" | "right";
-    }
-  | {
-      readonly kind: "hatch";
-      readonly x: number;
-      readonly y: number;
-      readonly width: number;
-      readonly height: number;
-      readonly tone: MapTone;
-    };
-
-/**
- * The window of the ground the map shows, top-down: east (+X, where the sun rises) to the right, north (-Z) up.
- * It holds every zone and the routes around the camp, at a scale that keeps the camp from being a dot.
- */
-const FRAME = { left: 16, top: 52, width: 540, height: 448 } as const;
-const WINDOW = { minX: -62, minZ: -58 } as const;
-/** Pixels per metre. */
-const SCALE = 4;
-/** Zones smaller than this radius, in metres, lie inside the camp: their name goes under them, small. */
-const SMALL_ZONE = 8;
-/** Length of the scale bar, in metres. */
-const SCALE_METRES = 20;
+/** Zones smaller than this many pixels of radius lie inside the camp: their name goes under them, small, or none. */
+const SMALL_ZONE = 32;
+const TINY_ZONE = 10;
+/** Length of the scale bar at each scale, in metres. */
+const SCALE_METRES: Readonly<Record<MapScale, number>> = { camp: 20, territory: 100 };
+const TITLES: Readonly<Record<MapScale, string>> = { camp: "CARTE DU RAID", territory: "CARTE DU TERRITOIRE" };
 const LEGEND = { left: 572, top: 96, step: 24 } as const;
 /** Short names of the machines, as on the hologram captions. */
 export const SHORT_NAMES: Readonly<Record<MachineId, string>> = { mule: "MULE", scout: "CH2019", drone1: "D1", drone2: "D2" };
 const MARKER_RADIUS = 6;
 const TICK_LENGTH = 14;
 
-function clamp(value: number, low: number, high: number): number {
-  return Math.min(high, Math.max(low, value));
-}
-
-/** Where a point of the ground falls on the map, kept inside the frame so that a machine far out stays in sight. */
+/** Where a point of the ground falls on the map of the camp, kept inside the frame so that a machine far out stays in sight. */
 export function toMap(x: number, z: number): Dot {
-  return [
-    Math.round(clamp(FRAME.left + (x - WINDOW.minX) * SCALE, FRAME.left, FRAME.left + FRAME.width)),
-    Math.round(clamp(FRAME.top + (z - WINDOW.minZ) * SCALE, FRAME.top, FRAME.top + FRAME.height)),
-  ];
+  return toMapAt("camp", x, z);
 }
-
-const rect = (x: number, y: number, width: number, height: number, tone: MapTone, fill: boolean): Shape => ({
-  kind: "rect",
-  x,
-  y,
-  width,
-  height,
-  tone,
-  fill,
-});
-
-const circle = (x: number, y: number, r: number, tone: MapTone, fill: boolean, dashed = false): Shape => ({
-  kind: "circle",
-  x,
-  y,
-  r,
-  tone,
-  fill,
-  dashed,
-});
-
-const line = (points: readonly Dot[], tone: MapTone, width = 2): Shape => ({ kind: "line", points, tone, width });
-
-const text = (
-  x: number,
-  y: number,
-  words: string,
-  tone: MapTone,
-  size: number,
-  align: "left" | "center" | "right" = "left",
-): Shape => ({ kind: "text", x, y, text: words, tone, size, align });
 
 /** The symbol of each piece of camp equipment, centred on a point of the canvas. */
 const GLYPHS: Partial<Readonly<Record<ModelName, (x: number, y: number) => Shape[]>>> = {
@@ -210,22 +147,27 @@ function zoneName(zone: Zone, state: MissionState): string {
   return `${name}  ${state.survey.mapped.length} / ${DUNE_CELLS.length}`;
 }
 
-function zoneShapes(state: MissionState): Shape[] {
+function zoneLabel(zone: Zone, state: MissionState, at: Dot, r: number): Shape[] {
+  if (r < TINY_ZONE) {
+    return [];
+  }
+  return r < SMALL_ZONE
+    ? [text(at[0], at[1] + r + 9, zoneName(zone, state), "dim", 11, "center")]
+    : [text(at[0], at[1] - r - 10, zoneName(zone, state), "ink", 16, "center")];
+}
+
+function zoneShapes(state: MissionState, scale: MapScale): Shape[] {
   return Object.values(ZONES).flatMap((zone) => {
-    const [x, y] = toMap(zone.x, zone.z);
-    const r = zone.radius * SCALE;
-    const small = zone.radius < SMALL_ZONE;
-    const label = small
-      ? text(x, y + r + 9, zoneName(zone, state), "dim", 11, "center")
-      : text(x, y - r - 10, zoneName(zone, state), "ink", 16, "center");
-    return [circle(x, y, r, "dim", false, true), label];
+    const at = toMapAt(scale, zone.x, zone.z);
+    const r = zone.radius * WINDOWS[scale].scale;
+    return [circle(at[0], at[1], r, "dim", false, true), ...zoneLabel(zone, state, at, r)];
   });
 }
 
-function cellShapes(state: MissionState): Shape[] {
-  const side = CELL_SIZE * SCALE - 2;
+function cellShapes(state: MissionState, scale: MapScale): Shape[] {
+  const side = Math.max(1, Math.round(CELL_SIZE * WINDOWS[scale].scale - 2));
   return surveyCells(state).map((cell) => {
-    const [x, y] = toMap(cell.x - CELL_SIZE / 2, cell.z - CELL_SIZE / 2);
+    const [x, y] = toMapAt(scale, cell.x - CELL_SIZE / 2, cell.z - CELL_SIZE / 2);
     return rect(x + 1, y + 1, side, side, "dim", cell.mapped);
   });
 }
@@ -234,7 +176,7 @@ function campShapes(): Shape[] {
   return CAMP_LAYOUT.flatMap((placement) => GLYPHS[placement.model]?.(...toMap(placement.x, placement.z)) ?? []);
 }
 
-function threatShapes(state: MissionState): Shape[] {
+function threatShapes(state: MissionState, scale: MapScale): Shape[] {
   const shapes: Shape[] = [];
   if (state.storm) {
     shapes.push(
@@ -243,20 +185,20 @@ function threatShapes(state: MissionState): Shape[] {
     );
   }
   if (snakeAbout(state)) {
-    const [x, y] = toMap(VIPER.x, VIPER.z);
+    const [x, y] = toMapAt(scale, VIPER.x, VIPER.z);
     shapes.push(circle(x, y, 8, "danger", false), circle(x, y, 3, "danger", true), text(x + 12, y, "SERPENT", "danger", 13));
   }
   return shapes;
 }
 
-function trailShape(fix: Fix): Shape {
-  return line([...fix.trail, [fix.x, fix.z] as const].map(([x, z]) => toMap(x, z)), "dim", 1);
+function trailShape(fix: Fix, scale: MapScale): Shape {
+  return line([...fix.trail, [fix.x, fix.z] as const].map(([x, z]) => toMapAt(scale, x, z)), "dim", 1);
 }
 
-function machineShapes(id: MachineId, fix: Fix, state: MissionState, live: boolean): Shape[] {
+function machineShapes(id: MachineId, fix: Fix, state: MissionState, live: boolean, scale: MapScale): Shape[] {
   const down = state.machines[id].status === "down";
   const tone: MapTone = down ? "danger" : "ink";
-  const [x, y] = toMap(fix.x, fix.z);
+  const [x, y] = toMapAt(scale, fix.x, fix.z);
   const tip: Dot = [
     Math.round(x + TICK_LENGTH * Math.sin(fix.heading)),
     Math.round(y + TICK_LENGTH * Math.cos(fix.heading)),
@@ -270,9 +212,9 @@ function machineShapes(id: MachineId, fix: Fix, state: MissionState, live: boole
   ];
 }
 
-function scaleShapes(live: boolean): Shape[] {
+function scaleShapes(live: boolean, scale: MapScale): Shape[] {
   const y = FRAME.top + FRAME.height + 22;
-  const end = FRAME.left + SCALE_METRES * SCALE;
+  const end = FRAME.left + Math.round(SCALE_METRES[scale] * WINDOWS[scale].scale);
   const north = FRAME.left + FRAME.width - 20;
   return [
     line(
@@ -284,7 +226,7 @@ function scaleShapes(live: boolean): Shape[] {
       ],
       "ink",
     ),
-    text(end + 8, y - 2, `${SCALE_METRES} M`, "ink", 14),
+    text(end + 8, y - 2, `${SCALE_METRES[scale]} M`, "ink", 14),
     line(
       [
         [north, FRAME.top + 52],
@@ -335,6 +277,7 @@ const LEGEND_ROWS: readonly (readonly [(x: number, y: number) => Shape[], string
   [(x, y) => [rect(x - 6, y - 6, 12, 12, "dim", true)], "CASE CARTOGRAPHIEE"],
   [(x, y) => [rect(x - 6, y - 6, 12, 12, "dim", false)], "CASE A CARTOGRAPHIER"],
   [(x, y) => [circle(x, y, 7, "dim", false, true)], "ZONE"],
+  [(x, y) => [circle(x, y, 7, "warning", false)], "SITE DECOUVERT"],
   [(x, y) => [circle(x, y, 7, "danger", false), circle(x, y, 3, "danger", true)], "SERPENT"],
   [(x, y) => [{ kind: "hatch", x: x - 8, y: y - 6, width: 16, height: 12, tone: "warning" }], "TEMPETE"],
   ...GLYPH_NAMES.map(([model, name]): readonly [(x: number, y: number) => Shape[], string] => [
@@ -354,26 +297,33 @@ function legendShapes(): Shape[] {
 }
 
 /**
- * Everything the map TV draws, back to front, for the mission as it stands and the last fixes of the machines:
- * the zones, the camp, the cells of Dune 7, the threats, the machines live or as last known, the scale and the legend.
+ * Everything the map TV draws, back to front, for the mission as it stands, the last fixes of the machines and the
+ * view picked: the relief, the territory not explored yet in the dark, the zones, the camp, the cells of Dune 7, the
+ * sites discovered, the itinerary of the mule, the threats, the machines live or as last known, the scale, and the
+ * legend on the map of the camp or the sites and the expedition of the mule on the map of the territory.
  */
-export function mapShapes(state: MissionState, fixes: Fixes): Shape[] {
+export function mapShapes(state: MissionState, fixes: Fixes, view: MapView = CAMP_VIEW): Shape[] {
+  const { scale } = view;
   const live = linkUp(state);
   const clock = `JOUR ${state.day} / ${RAID_DAYS}  ${formatClock(state.minute)}`;
   return [
     rect(0, 0, MAP_SIZE.width, MAP_SIZE.height, "back", true),
     rect(0, 0, MAP_SIZE.width, 40, "ink", true),
-    text(FRAME.left, 20, "CARTE DU RAID", "back", 22),
+    text(FRAME.left, 20, TITLES[scale], "back", 22),
     text(MAP_SIZE.width - FRAME.left, 20, clock, "back", 22, "right"),
+    { kind: "relief", scale, x: FRAME.left, y: FRAME.top, width: FRAME.width, height: FRAME.height, tone: "back" },
+    ...fogShapes(state, scale),
     rect(FRAME.left, FRAME.top, FRAME.width, FRAME.height, "dim", false),
-    ...cellShapes(state),
-    ...zoneShapes(state),
-    ...campShapes(),
-    ...threatShapes(state),
-    ...MACHINE_IDS.map((id) => trailShape(fixes[id])),
-    ...MACHINE_IDS.flatMap((id) => machineShapes(id, fixes[id], state, live)),
-    ...scaleShapes(live),
+    ...cellShapes(state, scale),
+    ...zoneShapes(state, scale),
+    ...(scale === "camp" ? campShapes() : []),
+    ...siteShapes(state, view),
+    ...routeShapes(state, view),
+    ...threatShapes(state, scale),
+    ...MACHINE_IDS.map((id) => trailShape(fixes[id], scale)),
+    ...MACHINE_IDS.flatMap((id) => machineShapes(id, fixes[id], state, live, scale)),
+    ...scaleShapes(live, scale),
     ...(live ? [] : bannerShapes()),
-    ...legendShapes(),
+    ...(scale === "camp" ? [...legendShapes(), text(LEGEND.left, 576, "T : ECHELLE TERRITOIRE", "ink", 13)] : panelShapes(state, view)),
   ];
 }

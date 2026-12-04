@@ -1,7 +1,8 @@
 import { CanvasTexture, SRGBColorSpace } from "three";
 import type { MachineId, MissionState } from "../game/state";
 import { type Fixes, machineBearings, trackFixes } from "../view/mapFixes";
-import { MAP_SIZE, type MapTone, mapShapes, type Shape } from "../view/mapShapes";
+import { MAP_SIZE, type MapScale, type MapTone, mapShapes, type MapView, type Shape } from "../view/mapShapes";
+import { reliefPixels } from "../view/mapRelief";
 import { AMBER, GREEN, RED } from "./palette";
 import type { Pose } from "./routes";
 import { penOf } from "./screens";
@@ -40,7 +41,12 @@ export type MapPen = Pick<
   | "restore"
   | "rect"
   | "clip"
+  | "createImageData"
+  | "putImageData"
 >;
+
+/** The pictures of the relief at each scale, made once for every map TV. */
+const RELIEFS = new Map<MapScale, ImageData>();
 
 type Painters = { readonly [K in Shape["kind"]]: (pen: MapPen, shape: Extract<Shape, { kind: K }>) => void };
 
@@ -63,7 +69,11 @@ const PAINTERS: Painters = {
     }
     pen.setLineDash([]);
   },
-  line: (pen, { points, width }) => {
+  line: (pen, { points, width, dashed }) => {
+    // Only a dashed line touches the dashes, and takes them off after itself.
+    if (dashed) {
+      pen.setLineDash(DASH);
+    }
     pen.lineWidth = width;
     pen.beginPath();
     points.forEach(([x, y], index) => {
@@ -75,11 +85,23 @@ const PAINTERS: Painters = {
     });
     pen.stroke();
     pen.lineWidth = 2;
+    if (dashed) {
+      pen.setLineDash([]);
+    }
   },
   text: (pen, { x, y, text, size, align }) => {
     pen.font = `bold ${size}px monospace`;
     pen.textAlign = align;
     pen.fillText(text, x, y);
+  },
+  relief: (pen, { scale, x, y, width, height }) => {
+    let image = RELIEFS.get(scale);
+    if (!image) {
+      image = pen.createImageData(width, height);
+      image.data.set(reliefPixels(scale));
+      RELIEFS.set(scale, image);
+    }
+    pen.putImageData(image, x, y);
   },
   hatch: (pen, { x, y, width, height }) => {
     pen.save();
@@ -112,7 +134,7 @@ export function paintMap(pen: MapPen, shapes: readonly Shape[]): void {
 export interface MapMonitor {
   readonly texture: CanvasTexture;
   /** Takes the fixes of the frame and repaints the tube when the map differs from the one shown. */
-  update(mission: MissionState, poseOf: (id: MachineId) => Pose): void;
+  update(mission: MissionState, poseOf: (id: MachineId) => Pose, view?: MapView): void;
 }
 
 /** A map TV, dark until its first update. It keeps the last fixes of the machines itself. */
@@ -127,9 +149,9 @@ export function createMapMonitor(canvas: HTMLCanvasElement): MapMonitor {
 
   return {
     texture,
-    update(mission, poseOf) {
+    update(mission, poseOf, view) {
       fixes = trackFixes(fixes, mission, machineBearings(mission, poseOf));
-      const shapes = mapShapes(mission, fixes);
+      const shapes = mapShapes(mission, fixes, view);
       const drawn = JSON.stringify(shapes);
       if (drawn === shown) {
         return;
