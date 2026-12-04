@@ -28,6 +28,10 @@ describe("drawMap", () => {
     expect(plain([rect(0, 0, 30, 20, "ink", false)])).toEqual(["░░"]);
   });
 
+  it("keeps a rectangle lower than a row on the row of its middle", () => {
+    expect(drawn([rect(0, 10, 30, 20, "ink", false)]).plain().slice(0, 2)).toEqual(["", "░░"]);
+  });
+
   it("paints a wide filled rectangle as a block of colour", () => {
     expect(drawn([rect(0, 0, 60, 40, "warning", true)]).colored()[1]).toContain("48;5;215m      ");
   });

@@ -10,11 +10,13 @@ import { type Conversation, hush, pressKey, speak, startConversation, tick as ti
 import { crisisAnswer, nowLines } from "../mira/reply";
 import { suggest } from "../mira/suggestions";
 import { bindControl, CONTROLS, type ControlSpec } from "../scene/controlLayout";
+import { nextVision, type Vision } from "../scene/crt";
 import { DOCKS, type Motion, stepMotion } from "../scene/routes";
 import { SCREEN_PAGES } from "../scene/screens";
-import type { EndingChoice } from "../view/ending";
+import { type EndingChoice, endingEntries } from "../view/ending";
 import type { FocusTarget } from "../view/focus";
-import { type Fixes, machineBearings, trackFixes } from "../view/mapFixes";
+import { type CameraId, canSteer } from "../view/feed";
+import { type Bearing, type Fixes, machineBearings, trackFixes } from "../view/mapFixes";
 import {
   dawnBreaks,
   DAYLIGHT,
@@ -25,7 +27,22 @@ import {
   pressNightfall,
   runNightfall,
 } from "../view/nightfall";
-import { advance, isRunning, openingLines, pass, type Tutorial, TUTORIAL_START, type TutorialSignal } from "../view/tutorial";
+import { pauseMenu } from "../view/pause";
+import { type PilotMenu, pilotAction } from "../view/pilot";
+import { MAP_START, type MapView } from "../view/mapShapes";
+import { mapAction } from "../view/mapKeys";
+import {
+  advance,
+  allows,
+  HELD_BACK,
+  isRunning,
+  openingLines,
+  pass,
+  type Tutorial,
+  TUTORIAL_START,
+  type TutorialSignal,
+  VISIT_MINUTES_PER_SECOND,
+} from "../view/tutorial";
 
 export const DEMO_SEED = 2019;
 const STEP_SECONDS = 0.25;
@@ -40,6 +57,10 @@ export function controlOf(id: string): ControlSpec | undefined {
   return CONTROLS.find((control) => controlId(control.plate) === id);
 }
 
+function keyCode(key: string): string {
+  return /^\d$/.test(key) ? `Digit${key}` : `Key${key.toUpperCase()}`;
+}
+
 function docked(): Record<MachineId, Motion> {
   return Object.fromEntries(MACHINE_IDS.map((id) => [id, { ...DOCKS[id], travelled: 0 }])) as Record<MachineId, Motion>;
 }
@@ -52,7 +73,12 @@ export class Game {
   evening: Nightfall = DAYLIGHT;
   paused = false;
   seconds = 0;
+  camera: CameraId = "mast";
+  vision: Vision = "JOUR";
+  menu: PilotMenu = null;
+  mapView: MapView = MAP_START;
   fixes: Fixes;
+  speeds: Readonly<Record<MachineId, number>> = { mule: 0, scout: 0, drone1: 0, drone2: 0 };
   private checkpoint: Checkpoint;
   private motions = docked();
   private readonly suggestions = remembered(suggest);
@@ -89,8 +115,7 @@ export class Game {
     }
     const binding = bindControl(control.target, this.mission);
     this.stir();
-    this.dispatch(binding.order);
-    return { ok: true, text: `${binding.name} : ${binding.action}` };
+    return this.order(binding.order, `${binding.name} : ${binding.action}`);
   }
 
   choose(option: number): Result {
@@ -99,8 +124,7 @@ export class Game {
       return { ok: false, error: "Aucune décision à prendre avec ce choix" };
     }
     this.stir();
-    this.dispatch({ type: "choose", ...answer });
-    return { ok: true, text: `Choix ${option} retenu` };
+    return this.order({ type: "choose", ...answer }, `Choix ${option} retenu`);
   }
 
   send(text: string): void {
@@ -116,9 +140,79 @@ export class Game {
     }
   }
 
+  pickCamera(camera: CameraId): void {
+    this.camera = camera;
+  }
+
+  switchVision(): void {
+    this.vision = nextVision(this.vision);
+  }
+
+  pilot(key: string): Result {
+    if (!canSteer(this.mission, this.camera)) {
+      return { ok: false, error: "Le pilotage se fait depuis la caméra du drone en vol" };
+    }
+    if (key.toLowerCase() === "p") {
+      this.stir();
+      return this.order({ type: "photo" }, "Photo prise");
+    }
+    const action = pilotAction(this.menu, keyCode(key), this.mission);
+    if (!action) {
+      return { ok: false, error: `Touche « ${key} » inconnue du pilote` };
+    }
+    this.stir();
+    if (action.kind === "menu") {
+      this.menu = action.menu;
+      return { ok: true, text: "Choisissez dans la liste" };
+    }
+    this.menu = null;
+    return this.order({ type: "autopilot", autopilot: action.autopilot }, action.autopilot ? "Ordre donné au drone" : "Drone à l'arrêt");
+  }
+
+  mapKey(key: string): Result {
+    const code = key === "entree" ? "Enter" : keyCode(key);
+    const action = mapAction(this.mapView, code, this.mission);
+    if (!action) {
+      return { ok: false, error: `Touche « ${key} » inconnue de la carte` };
+    }
+    this.mapView = action.view;
+    if (!action.command) {
+      return { ok: true, text: "Carte mise à jour" };
+    }
+    this.stir();
+    return this.order(action.command, "La mule part explorer le site");
+  }
+
+  bearingOf(id: MachineId): Bearing {
+    return machineBearings(this.mission, (machine) => this.motions[machine])[id];
+  }
+
   skip(): void {
     this.conversation = hush(this.conversation, this.seconds);
     this.learn({ kind: "skip" });
+  }
+
+  menuChoice(key: string): Result {
+    const entry = pauseMenu("open", isRunning(this.tutorial)).entries.find((item) => item.shown && item.key === key);
+    if (!entry) {
+      return { ok: false, error: `Pas de choix ${key} dans le menu` };
+    }
+    this.paused = false;
+    if (entry.choice === "skip") {
+      this.skip();
+    } else if (entry.choice !== "resume") {
+      this.startAgain(entry.choice);
+    }
+    return { ok: true, text: entry.label };
+  }
+
+  endingChoice(key: string): Result {
+    const entry = endingEntries(this.mission).find((item) => item.key === key);
+    if (!entry) {
+      return { ok: false, error: `Pas de choix ${key} en fin de partie` };
+    }
+    this.startAgain(entry.choice);
+    return { ok: true, text: entry.label };
   }
 
   moveOn(): void {
@@ -151,16 +245,22 @@ export class Game {
     this.mission = runVigilance(this.mission, elapsed);
     this.mission = runCountdown(this.mission, elapsed);
     this.mission = flySurvey(this.mission, this.focused === "Screen_Drone" ? played : elapsed);
-    this.mission = tick(this.mission, elapsed * MISSION_MINUTES_PER_SECOND);
+    const minutes = isRunning(this.tutorial) ? played * VISIT_MINUTES_PER_SECOND : elapsed * MISSION_MINUTES_PER_SECOND;
+    this.mission = tick(this.mission, minutes);
     if (!held && atDusk(this.mission) && this.mission.crises.length === 0) {
       this.evening = nightfall(this.checkpoint.dawn, this.mission);
     }
     this.tutorial = pass(this.tutorial, played, this.focused);
     this.conversation = tickConversation(this.conversation, this.seconds);
+    const before = machineBearings(this.mission, (id) => this.motions[id]);
     this.motions = Object.fromEntries(
       MACHINE_IDS.map((id) => [id, stepMotion(this.motions[id], id, this.mission, elapsed)]),
     ) as Record<MachineId, Motion>;
-    this.fixes = this.track(this.fixes);
+    const after = machineBearings(this.mission, (id) => this.motions[id]);
+    this.speeds = Object.fromEntries(
+      MACHINE_IDS.map((id) => [id, Math.hypot(after[id].x - before[id].x, after[id].z - before[id].z) / played]),
+    ) as Record<MachineId, number>;
+    this.fixes = trackFixes(this.fixes, this.mission, after);
   }
 
   private track(previous: Fixes | null): Fixes {
@@ -169,6 +269,14 @@ export class Game {
 
   private stir(): void {
     this.mission = heedOrder(this.mission);
+  }
+
+  private order(command: Command, text: string): Result {
+    if (!allows(this.tutorial, command)) {
+      return { ok: false, error: HELD_BACK };
+    }
+    this.dispatch(command);
+    return { ok: true, text };
   }
 
   private dispatch(command: Command): void {

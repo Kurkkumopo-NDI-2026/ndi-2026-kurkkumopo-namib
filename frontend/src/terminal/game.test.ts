@@ -43,11 +43,34 @@ describe("Game", () => {
     expect(game.mission.seed).toBe(DEMO_SEED);
   });
 
-  it("holds the clock of the mission while the visit runs", () => {
+  it("runs the clock like a real one while the visit runs", () => {
     const game = new Game();
     const minute = game.mission.minute;
-    game.run(30);
-    expect(game.mission.minute).toBe(minute);
+    game.run(60);
+    expect(game.mission.minute).toBeCloseTo(minute + 1);
+  });
+
+  it("holds back an order the visit does not ask for yet", () => {
+    expect(new Game().work("groupe")).toEqual({ ok: false, error: "Pas maintenant : suis la visite de MIRA" });
+  });
+
+  it("takes a photo and moves the map with their keys", () => {
+    const game = started();
+    expect(game.pilot("p")).toMatchObject({ ok: false });
+    game.pickCamera("drone1");
+    game.view("Screen_Drone");
+    game.run(5);
+    expect(game.pilot("p")).toEqual({ ok: true, text: "Photo prise" });
+    expect(game.mapKey("t")).toEqual({ ok: true, text: "Carte mise à jour" });
+    expect(game.mapKey("z")).toEqual({ ok: false, error: "Touche « z » inconnue de la carte" });
+  });
+
+  it("sends the mule to a site picked on the map", () => {
+    const game = started();
+    game.mission = { ...game.mission, survey: { ...game.mission.survey, shots: [0, 1, 2], analysis: 1 } };
+    game.mission = { ...game.mission, exploration: { ...game.mission.exploration, found: [{ site: "mouth", day: 1, minute: 0 }] } };
+    expect(game.mapKey("entree")).toEqual({ ok: true, text: "La mule part explorer le site" });
+    expect(game.mission.exploration.expedition).not.toBeNull();
   });
 
   it("lets the mission run once the visit is skipped", () => {
@@ -139,6 +162,26 @@ describe("Game", () => {
     expect(game.mission.day).toBe(dawn.day + 1);
   });
 
+  it("resumes, skips the visit or starts again from the pause menu", () => {
+    const game = new Game();
+    game.paused = true;
+    expect(game.menuChoice("2")).toEqual({ ok: true, text: "Passer la visite" });
+    expect([game.paused, isRunning(game.tutorial)]).toEqual([false, false]);
+    game.paused = true;
+    expect(game.menuChoice("1")).toEqual({ ok: true, text: "Reprendre" });
+    expect(game.menuChoice("4")).toEqual({ ok: true, text: "Recommencer le raid" });
+    expect(isRunning(game.tutorial)).toBe(true);
+    expect(game.menuChoice("9")).toEqual({ ok: false, error: "Pas de choix 9 dans le menu" });
+  });
+
+  it("starts again from the end of the raid", () => {
+    const game = started();
+    expect(game.endingChoice("1")).toMatchObject({ ok: false });
+    game.mission = { ...game.mission, outcome: "lost" };
+    expect(game.endingChoice("2")).toEqual({ ok: true, text: "Recommencer le raid" });
+    expect(game.mission.outcome).toBe("running");
+  });
+
   it("starts the day again from its dawn", () => {
     const game = started();
     game.run(60);
@@ -153,6 +196,40 @@ describe("Game", () => {
     game.startAgain("raid");
     expect(isRunning(game.tutorial)).toBe(true);
     expect(game.focused).toBe("Screen_Minitel");
+  });
+
+  it("picks the camera of the feed and steps through the visions", () => {
+    const game = started();
+    game.pickCamera("drone1");
+    game.switchVision();
+    expect([game.camera, game.vision]).toEqual(["drone1", "NUIT"]);
+  });
+
+  it("refuses pilot orders away from the camera of the survey drone", () => {
+    expect(started().pilot("c")).toMatchObject({ ok: false });
+  });
+
+  it("gives the survey drone the orders of its pilot keys", () => {
+    const game = started();
+    game.pickCamera("drone1");
+    game.view("Screen_Drone");
+    game.run(5);
+    expect(game.pilot("c")).toEqual({ ok: true, text: "Ordre donné au drone" });
+    expect(game.mission.survey.autopilot).toEqual({ mode: "map" });
+    expect(game.pilot("g")).toEqual({ ok: true, text: "Choisissez dans la liste" });
+    expect(game.menu).toBe("goto");
+    expect(game.pilot("1")).toMatchObject({ ok: true });
+    expect(game.menu).toBeNull();
+    expect(game.pilot("x")).toEqual({ ok: true, text: "Drone à l'arrêt" });
+    expect(game.pilot("w")).toEqual({ ok: false, error: "Touche « w » inconnue du pilote" });
+  });
+
+  it("knows where each machine stands and how fast it moves", () => {
+    const game = started();
+    game.work("mule");
+    game.run(60);
+    expect(game.bearingOf("mule")).toMatchObject({ x: expect.any(Number), z: expect.any(Number) });
+    expect(Object.values(game.speeds).every((speed) => speed >= 0)).toBe(true);
   });
 
   it("tracks where each machine is for the map", () => {
