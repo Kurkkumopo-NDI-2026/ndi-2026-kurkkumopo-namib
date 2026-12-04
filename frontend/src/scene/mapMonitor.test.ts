@@ -80,12 +80,21 @@ describe("paintMap", () => {
     expect(calls.at(-1)).toBe("setLineDash ");
   });
 
-  it("lays the relief of a scale as a picture, made once", () => {
+  it("lays a tile of the relief as a picture, made once, cropped to what shows of it", () => {
     const { pen, calls } = fakePen();
-    const relief: Shape = { kind: "relief", scale: "camp", x: 16, y: 52, width: 540, height: 448, tone: "back" };
+    const relief: Shape = { kind: "relief", scale: "camp", column: -1, row: 0, x: -20, y: 52, cropX: 36, cropY: 0, width: 28, height: 64, tone: "back" };
     paintMap(pen, [relief, relief]);
     expect(calls.filter((call) => call.startsWith("putImageData"))).toHaveLength(2);
-    expect(calls.filter((call) => call.endsWith(",16,52") && call.startsWith("putImageData"))).toHaveLength(2);
+    expect(calls.filter((call) => call.startsWith("putImageData") && call.endsWith(",-20,52,36,0,28,64"))).toHaveLength(2);
+  });
+
+  it("draws the shapes between a clip and an unclip inside its rectangle only", () => {
+    const { pen, calls } = fakePen();
+    paintMap(pen, [
+      { kind: "clip", x: 16, y: 52, width: 540, height: 448, tone: "back" },
+      { kind: "unclip", tone: "back" },
+    ]);
+    expect(calls.filter((call) => !call.includes("="))).toEqual(["save ", "beginPath ", "rect 16,52,540,448", "clip ", "restore "]);
   });
 
   it("writes text in a bold monospace of its size, aligned as asked", () => {

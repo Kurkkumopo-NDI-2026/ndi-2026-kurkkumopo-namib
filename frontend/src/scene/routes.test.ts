@@ -78,8 +78,8 @@ describe("workPose", () => {
   });
 
   it("keeps the mule on the sand, facing the way it drives", () => {
-    const pose = workPose("mule", onDay(1, 20));
-    const ahead = workPose("mule", onDay(1, 21));
+    const pose = workPose("mule", onDay(1, 10));
+    const ahead = workPose("mule", onDay(1, 11));
     expect(pose.y).toBe(heightAt(pose.x, pose.z));
     expect(Math.atan2(ahead.x - pose.x, ahead.z - pose.z)).toBeCloseTo(pose.heading);
   });

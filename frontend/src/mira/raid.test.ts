@@ -2,19 +2,17 @@ import { describe, expect, it } from "vitest";
 import { applyCommand } from "../game/commands";
 import { runCountdown } from "../game/decisions";
 import { remembered } from "../game/projection";
-import { MISSION_MINUTES_PER_SECOND, type MissionState, RAID_DAYS, startMission } from "../game/state";
+import { DAY_SECONDS, MISSION_MINUTES_PER_SECOND, type MissionState, RAID_DAYS, startMission } from "../game/state";
 import { flySurvey } from "../game/survey";
 import { playThrough } from "../game/tick";
 import { runVigilance } from "../game/vigilance";
 import { type Suggestion, suggest } from "./suggestions";
 import { CHANGE_OF_MIND_SECONDS, listen, SILENT_VOICE, undoes } from "./voice";
 
-/** Real seconds of play of a day. */
-const DAY_SECONDS = 270;
 /** Real seconds of each step of the simulated raid, as a few frames of the game. */
 const STEP = 0.5;
 /** Long enough for four days of watch and their crises. */
-const LONGEST_RAID = 2000;
+const LONGEST_RAID = 2 * RAID_DAYS * DAY_SECONDS;
 
 /** Seconds of play the objective of the day may stay open with no step of it suggested. */
 const STEP_GAP = 45;
@@ -95,12 +93,12 @@ describe("a whole raid by MIRA's suggestions", () => {
     }
   });
 
-  it("brings up one suggestion every twenty to forty-five seconds of play on average, without ever flooding", () => {
+  it("brings up one suggestion every one to two and a half hours of the day on average, without ever flooding", () => {
     for (const { accepted, refused } of raids) {
       const days = perDay(accepted.said).filter((count) => count > 0);
       const average = days.reduce((sum, count) => sum + count, 0) / days.length;
-      expect(DAY_SECONDS / average).toBeGreaterThanOrEqual(20);
-      expect(DAY_SECONDS / average).toBeLessThanOrEqual(45);
+      expect(DAY_SECONDS / average).toBeGreaterThanOrEqual(60 / MISSION_MINUTES_PER_SECOND);
+      expect(DAY_SECONDS / average).toBeLessThanOrEqual(150 / MISSION_MINUTES_PER_SECOND);
       expect(burst(accepted.said)).toBeLessThanOrEqual(2);
       expect(burst(refused.said)).toBeLessThanOrEqual(2);
     }

@@ -21,7 +21,7 @@ const HYDRATION_PER_DEGREE_MINUTE = 0.01;
 const HYDRATION_RECOVERY_PER_MINUTE = 0.5;
 /**
  * Body heat gained per degree of air above HOT_AIR and per minute: at 47 °C, a heat stroke
- * comes after about 90 mission minutes, some 27 real seconds to react.
+ * comes after about 90 mission minutes, a minute of play to react.
  */
 const HEATING_PER_DEGREE_MINUTE = 0.003;
 /** Body heat lost per minute back towards BODY_TEMPERATURE. */

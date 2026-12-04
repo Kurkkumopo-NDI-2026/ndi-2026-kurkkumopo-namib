@@ -1,4 +1,4 @@
-import { AMBER, BLUE, GREEN, GREY, RED } from "../scene/palette";
+import { AMBER, BLUE, CYAN, GREEN, GREY, PINK, RED, YELLOW } from "../scene/palette";
 import type { ScreenLine, ScreenPage, Tone } from "../scene/screens";
 import type { Canvas } from "./canvas";
 
@@ -9,8 +9,23 @@ export interface Box {
   readonly height: number;
 }
 
-const INKS: Readonly<Record<string, number>> = { [GREEN]: 84, [AMBER]: 215, [RED]: 203, [GREY]: 254, [BLUE]: 111 };
-const TONES: Readonly<Record<Tone, number>> = { warning: INKS[AMBER], danger: INKS[RED] };
+const INKS: Readonly<Record<string, number>> = {
+  [GREEN]: 84,
+  [AMBER]: 215,
+  [RED]: 203,
+  [GREY]: 254,
+  [BLUE]: 111,
+  [YELLOW]: 227,
+  [CYAN]: 87,
+  [PINK]: 205,
+};
+const TONES: Readonly<Record<Tone, number>> = {
+  warning: INKS[AMBER],
+  danger: INKS[RED],
+  question: INKS[YELLOW],
+  typed: INKS[CYAN],
+  alert: INKS[PINK],
+};
 const LABEL_INK = 117;
 const LOOSE_ENDS = new Set([" ", ",", ";", ":", ".", "·"]);
 

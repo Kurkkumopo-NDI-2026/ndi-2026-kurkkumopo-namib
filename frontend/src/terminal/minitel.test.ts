@@ -22,12 +22,12 @@ describe("minitelPage", () => {
     const lines = minitelPage(conversation, later, 3).lines;
     expect(lines).toHaveLength(3);
     expect(lines.at(-2)).toBe(said.at(-1));
-    expect(lines.at(-1)).toMatch(/^> _?$/);
+    expect(lines.at(-1)).toEqual({ text: expect.stringMatching(/^> _?$/), tone: "typed" });
   });
 
   it("shows what the explorer is typing", () => {
     const typing = pressKey(conversation, "e", later, startMission(1));
-    expect(minitelPage(typing, later, 1).lines[0]).toMatch(/^> E_?$/);
+    expect(minitelPage(typing, later, 1).lines[0]).toEqual({ text: expect.stringMatching(/^> E_?$/), tone: "typed" });
   });
 
   it("shows nothing when no line fits", () => {

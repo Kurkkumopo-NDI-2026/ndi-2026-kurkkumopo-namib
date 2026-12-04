@@ -50,7 +50,7 @@ import { buildMapConsole } from "./scene/mapConsole";
 import { createMapMonitor } from "./scene/mapMonitor";
 import { createMinitel } from "./scene/minitel";
 import { buildOutdoor, type Models, pickModel } from "./scene/outdoor";
-import { LIVE_SCREENS, SCREEN_LABELS, SCREEN_NAMES, type ScreenName, type ToolScreen } from "./scene/screens";
+import { LIVE_SCREENS, SCREEN_LABELS, SCREEN_NAMES, type ScreenName, type Tone, type ToolScreen } from "./scene/screens";
 import { heightAt } from "./scene/terrain";
 import { createThermal } from "./scene/thermal";
 import {
@@ -80,7 +80,7 @@ import {
   telemetry,
 } from "./view/feed";
 import { discoveryLines } from "./view/discovery";
-import { mapAction } from "./view/mapKeys";
+import { mapAction, panMap, zoomMap } from "./view/mapKeys";
 import { MAP_START, type MapView } from "./view/mapShapes";
 import { applyLook, droneYaw, GIMBAL, type Look, tiltGimbal } from "./view/look";
 import { menuLines, type PilotMenu, pilotAction } from "./view/pilot";
@@ -132,13 +132,22 @@ function aimLabel(aim: Aim, mission: MissionState): string {
 }
 
 export interface Viewer {
-  /** Draws one frame at a time since start, in seconds, of the mission as it stands. */
-  render(seconds: number, mission: MissionState): Frame;
+  /**
+   * Draws one frame at a time since start, in seconds, of the mission as it stands. While `quiet`, a question waits
+   * for its answer on the Minitel: MIRA keeps what she found and her vigilance check for after it.
+   */
+  render(seconds: number, mission: MissionState, quiet?: boolean): Frame;
   /**
    * A pointer movement, in pixels. Seated, it turns the head. On the camera of the survey drone, across it turns
-   * the drone, sent once per frame, and up and down it tilts the camera. Ignored on any other monitor.
+   * the drone, sent once per frame, and up and down it tilts the camera. On the map, it moves the map of the camp
+   * over the territory. Ignored on any other monitor.
    */
   look(dx: number, dy: number): void;
+  /**
+   * A turn of the mouse wheel, by its `WheelEvent.deltaY`: on the map, away from the explorer it zooms in on the camp,
+   * towards them out on the territory. False when the monitor in view has no use for it.
+   */
+  zoom(deltaY: number): boolean;
   /** Where the screens last saw a machine, for the autopilot to follow it. */
   readonly sight: Sight;
   resize(width: number, height: number): void;
@@ -152,10 +161,15 @@ export interface Viewer {
   leave(): void;
   /** Fills the view with a monitor at once, without the glitch of a move. */
   focusOn(screen: ScreenName): void;
-  /** MIRA writes sentences on the Minitel, uppercase without accents, once done with what she was saying. */
-  say(sentences: readonly string[]): void;
+  /**
+   * MIRA writes sentences on the Minitel, uppercase without accents, once done with what she was saying, in a tone or
+   * the page ink.
+   */
+  say(sentences: readonly string[], tone?: Tone): void;
   /** MIRA stops short on the Minitel: what she has not finished typing is dropped. */
   hush(): void;
+  /** An alert takes the whole Minitel: it is wiped, ALERTE blinks, then MIRA writes the sentences about it. */
+  alert(sentences: readonly string[]): void;
   /**
    * A key pressed on the keyboard, by its `KeyboardEvent.key` and `KeyboardEvent.code`. False when the monitor in
    * view has no use for it. The Minitel takes text; the Alerts screen takes 1 to 3 to pick an option of the oldest
@@ -244,6 +258,8 @@ export function createViewer(
   let lastMission = startMission(0);
   /** The mission as last drawn: what the player sees when clicking. */
   let shown: MissionState | null = null;
+  /** The mission as MIRA last told its discoveries: they wait while a question does. */
+  let told: MissionState | null = null;
   let width = 1;
   let height = 1;
 
@@ -438,6 +454,9 @@ export function createViewer(
     return true;
   };
 
+  /** True while the map fills the view, settled. */
+  const onMap = (): boolean => focus.to === "Screen_Map" && isSettled(focus, now);
+
   const choose = (key: string): boolean => {
     const crisis = shown?.crises[0];
     const option = OPTION_KEYS.indexOf(key);
@@ -457,7 +476,16 @@ export function createViewer(
       } else if (steering()) {
         yawDue += droneYaw(dx);
         gimbal = tiltGimbal(gimbal, dy);
+      } else if (onMap()) {
+        mapView = panMap(mapView, dx, dy);
       }
+    },
+    zoom(deltaY) {
+      if (!onMap() || deltaY === 0) {
+        return false;
+      }
+      mapView = zoomMap(mapView, deltaY < 0);
+      return true;
     },
     sight,
     click(x, y) {
@@ -482,11 +510,14 @@ export function createViewer(
     focusOn(screen) {
       focus = { from: screen, to: screen, since: -Infinity };
     },
-    say(sentences) {
-      minitel.say(sentences, now);
+    say(sentences, tone) {
+      minitel.say(sentences, now, tone);
     },
     hush() {
       minitel.hush(now);
+    },
+    alert(sentences) {
+      minitel.alert(sentences, now);
     },
     type(key, code = "") {
       if (!isSettled(focus, now)) {
@@ -515,15 +546,16 @@ export function createViewer(
       eye.aspect = width / height;
       eye.updateProjectionMatrix();
     },
-    render(seconds, mission) {
+    render(seconds, mission, quiet = false) {
       const elapsed = Math.max(0, seconds - now);
       now = seconds;
       lastMission = mission;
       const change = shown && newsOf(shown, mission);
-      const found = shown ? discoveryLines(shown, mission) : [];
+      const found = told && !quiet ? discoveryLines(told, mission) : [];
       if (found.length > 0) {
         minitel.say(found, now);
       }
+      told = quiet ? told : mission;
       if (change) {
         news = { about: change, until: seconds + NEWS_SECONDS };
       }
@@ -544,7 +576,7 @@ export function createViewer(
       map.update(mission, outdoor.poseOf, mapView);
       filmFeed(seconds, elapsed, mission);
       spinHolograms(holograms, seconds);
-      minitel.update(seconds);
+      minitel.update(seconds, quiet);
       for (const monitor of monitors) {
         monitor.update(mission);
       }

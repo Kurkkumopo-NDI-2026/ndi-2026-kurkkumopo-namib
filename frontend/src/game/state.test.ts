@@ -68,7 +68,7 @@ describe("startMission", () => {
 });
 
 describe("mission clock", () => {
-  it("plays a day of watch in four and a half minutes", () => {
-    expect((DAY_END - DAY_START) / MISSION_MINUTES_PER_SECOND).toBeCloseTo(270);
+  it("plays a day of watch in ten minutes", () => {
+    expect((DAY_END - DAY_START) / MISSION_MINUTES_PER_SECOND).toBeCloseTo(600);
   });
 });

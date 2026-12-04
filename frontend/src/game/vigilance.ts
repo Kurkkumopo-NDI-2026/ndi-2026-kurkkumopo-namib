@@ -1,4 +1,4 @@
-import type { MissionState, Reaction, Takeover, VigilanceLevel } from "./state";
+import { DAY_SECONDS, type MissionState, type Reaction, type Takeover, type VigilanceLevel } from "./state";
 import { BODY_TEMPERATURE, HEAT_STROKE, isCooled } from "./survival";
 
 /** Crises remembered to judge how promptly the explorer reacts: the last three. */
@@ -9,15 +9,16 @@ export const REACTIONS_KEPT = 3;
  * - a slow reaction: nothing while the crisis is closed within PROMPT_SHARE of its time
  *   (9 s of 30), up to REACTION_WEIGHT for a countdown that runs out, averaged over the
  *   last reactions. Answering with 3 s left already costs 43 points;
- * - inactivity: nothing for IDLE_GRACE seconds without an order, then up to IDLE_WEIGHT
- *   after IDLE_FULL seconds, a little more than a day of the game (270 s);
+ * - inactivity: nothing for IDLE_GRACE seconds without an order, a third of a day of the game,
+ *   then up to IDLE_WEIGHT after IDLE_FULL seconds, a little more than a day; both follow the
+ *   length of the day, as the orders to give come no more often than its events;
  * - the body: up to THIRST_WEIGHT as hydration falls from THIRST_START to 0, and up to
  *   FEVER_WEIGHT as the body heats from a degree above normal to a heat stroke.
  */
 const PROMPT_SHARE = 0.3;
 const REACTION_WEIGHT = 50;
-const IDLE_GRACE = 90;
-const IDLE_FULL = 330;
+const IDLE_GRACE = DAY_SECONDS / 3;
+const IDLE_FULL = DAY_SECONDS * 1.2;
 const IDLE_WEIGHT = 40;
 const THIRST_START = 50;
 const THIRST_WEIGHT = 20;
@@ -25,8 +26,8 @@ const FEVER_START = BODY_TEMPERATURE + 1;
 const FEVER_WEIGHT = 25;
 
 /**
- * Lowest scores of the levels. A missed countdown alone, or 4.5 idle minutes alone, leaves the
- * explorer tired; a missed countdown and 2.5 idle minutes make him unresponsive.
+ * Lowest scores of the levels. A missed countdown alone, or a whole day of the game idle alone, leaves
+ * the explorer tired; a missed countdown and half a day idle make him unresponsive.
  */
 export const ALERT_SCORE = 70;
 export const TIRED_SCORE = 40;

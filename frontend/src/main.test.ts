@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { type MissionState, startMission } from "./game/state";
+import { KIT_CHECK_MINUTE } from "./game/kit";
+import { DAY_SECONDS, DAY_START, MISSION_MINUTES_PER_SECOND, type MissionState, startMission } from "./game/state";
 import type { Suggestion } from "./mira/suggestions";
 import { MODEL_NAMES } from "./scene/assets";
 import { HELD_BACK, NUDGE, openingLines } from "./view/tutorial";
@@ -10,6 +11,7 @@ const OPENING = openingLines(startMission(2019));
 interface FakeEvent {
   movementX: number;
   movementY: number;
+  deltaY: number;
   pointerType: string;
   clientX: number;
   clientY: number;
@@ -27,6 +29,7 @@ const seatedFrame = { glitch: 0, focused: null as string | null, aim: "" };
 const viewer = {
   render: vi.fn((_seconds: number, _mission: { day: number; minute: number }) => seatedFrame),
   look: vi.fn(),
+  zoom: vi.fn((_deltaY: number) => false),
   sight: vi.fn(() => null),
   resize: vi.fn(),
   click: vi.fn(),
@@ -36,6 +39,7 @@ const viewer = {
   focusOn: vi.fn(),
   say: vi.fn(),
   hush: vi.fn(),
+  alert: vi.fn(),
 };
 const createViewer = vi.fn((..._args: unknown[]) => viewer);
 const loadAsync = vi.fn(async (url: string) => ({ scene: { url } }));
@@ -123,6 +127,7 @@ function fakePage() {
   const event = (movementX: number, movementY: number, pointerType: string, code: string, key: string): FakeEvent => ({
     movementX,
     movementY,
+    deltaY: movementY,
     pointerType,
     clientX: movementX,
     clientY: movementY,
@@ -229,7 +234,7 @@ it("carries out the orders given from the cockpit on the mission", async () => {
   dispatch({ type: "standby", device: "lab", standby: true });
   frames[0](1000);
   const asleep = expect.objectContaining({ lab: expect.objectContaining({ standby: true }) });
-  expect(viewer.render).toHaveBeenCalledWith(1, expect.objectContaining({ devices: asleep }));
+  expect(viewer.render).toHaveBeenCalledWith(1, expect.objectContaining({ devices: asleep }), false);
 });
 
 it("counts the real seconds since the last order on each frame", async () => {
@@ -295,7 +300,7 @@ describe("the first screen", () => {
     frames[0](30000);
     expect(firstScreen()).toMatchObject({ hidden: false });
     expect(menu()).toMatchObject({ hidden: true });
-    expect(viewer.render).toHaveBeenLastCalledWith(0, expect.objectContaining({ minute: 300 }));
+    expect(viewer.render).toHaveBeenLastCalledWith(0, expect.objectContaining({ minute: 300 }), false);
     press("Digit2", "2");
     press("Tab", "Tab");
     fire("pointermove", 10, 5, "touch");
@@ -326,7 +331,7 @@ describe("the first screen", () => {
     frames[1](32000);
     expect(firstScreen()).toMatchObject({ hidden: true });
     expect(menu()).toMatchObject({ hidden: true });
-    expect(viewer.render).toHaveBeenLastCalledWith(2, expect.anything());
+    expect(viewer.render).toHaveBeenLastCalledWith(2, expect.anything(), false);
   });
 
   it("starts on a click on the scene, without opening what lies under the cursor", async () => {
@@ -393,7 +398,7 @@ describe("the pause menu", () => {
     expect(viewer.leave).not.toHaveBeenCalled();
     expect(menu()).toMatchObject({ hidden: false });
     expect(shownEntries()).toEqual(["1 · Reprendre", "3 · Recommencer le jour", "4 · Recommencer le raid"]);
-    expect(viewer.render).toHaveBeenLastCalledWith(10, expect.anything());
+    expect(viewer.render).toHaveBeenLastCalledWith(10, expect.anything(), false);
     expect(shown()).toMatchObject({ minute, vigilance: { idleSeconds: 10 } });
   });
 
@@ -452,7 +457,7 @@ describe("the pause menu", () => {
     expect(canvas.requestPointerLock).toHaveBeenCalledTimes(2);
     frames[1](3000);
     expect(menu()).toMatchObject({ hidden: true });
-    expect(viewer.render).toHaveBeenLastCalledWith(2, expect.anything());
+    expect(viewer.render).toHaveBeenLastCalledWith(2, expect.anything(), false);
   });
 
   it("resumes on a click on its entry, or on the scene, without opening a monitor", async () => {
@@ -528,7 +533,7 @@ describe("the pause menu", () => {
     press("Digit1", "1");
     viewer.render.mockReturnValueOnce({ ...seatedFrame, focused: "Screen_Minitel" });
     frames[2](2000);
-    expect(viewer.say).toHaveBeenLastCalledWith(expect.arrayContaining(["LE PUPITRE DE COMMANDE EST DESSOUS."]));
+    expect(viewer.say).toHaveBeenLastCalledWith(expect.arrayContaining(["LE PUPITRE DE COMMANDE EST DESSOUS."]), undefined);
   });
 
   it("restarts the raid and the visit from the start on 4, or on a click on its entry", async () => {
@@ -541,7 +546,7 @@ describe("the pause menu", () => {
     pause();
     press("Digit4", "4");
     expect(viewer.focusOn).toHaveBeenLastCalledWith("Screen_Minitel");
-    expect(viewer.say).toHaveBeenLastCalledWith(OPENING);
+    expect(viewer.say).toHaveBeenLastCalledWith(OPENING, undefined);
     expect(canvas.requestPointerLock).toHaveBeenCalledTimes(3);
     // A minute of the visit again: the clock of the new raid runs at the pace of a real one.
     frames[1](160000);
@@ -569,7 +574,7 @@ describe("the pause menu", () => {
     frames[2](102000);
     // The title of the day does not hold the clock: one second of it went by.
     expect(shown()).toMatchObject({ day: 1, devices: { lab: { standby: false } } });
-    expect(shown().minute).toBeCloseTo(300 + 900 / 270);
+    expect(shown().minute).toBeCloseTo(300 + MISSION_MINUTES_PER_SECOND);
     expect(viewer.focusOn).toHaveBeenCalledOnce();
     expect(readouts.get("#nightfall")).toMatchObject({ hidden: false });
     expect(readouts.get('[data-nightfall="title"]')?.textContent).toBe(
@@ -668,6 +673,23 @@ it("shows the glitch, the focused state and what is aimed at on each frame", asy
   expect(readouts.get('[data-hud="aim"]')?.textContent).toBe("");
 });
 
+it("hands the wheel to the viewer, and keeps the page still when the map took it", async () => {
+  const { fire, start, pause, preventDefault } = fakePage();
+  await import("./main");
+  start();
+
+  fire("wheel", 0, -120);
+  expect(viewer.zoom).toHaveBeenLastCalledWith(-120);
+  expect(preventDefault).not.toHaveBeenCalled();
+  viewer.zoom.mockReturnValueOnce(true);
+  fire("wheel", 0, 120);
+  expect(preventDefault).toHaveBeenCalledTimes(1);
+  pause();
+  viewer.zoom.mockClear();
+  fire("wheel", 0, 120);
+  expect(viewer.zoom).not.toHaveBeenCalled();
+});
+
 it("turns the head only while the pointer is taken, or by touch", async () => {
   const { canvas, page, fire, start } = fakePage();
   await import("./main");
@@ -690,21 +712,22 @@ it("draws every frame and keeps the visor readouts up to date", async () => {
 
   expect(frames).toHaveLength(1);
   frames[0](60000);
-  expect(viewer.render).toHaveBeenCalledWith(60, expect.objectContaining({ day: 1, minute: 500 }));
+  const minute = DAY_START + 60 * MISSION_MINUTES_PER_SECOND;
+  expect(viewer.render).toHaveBeenCalledWith(60, expect.objectContaining({ day: 1, minute }), false);
   expect(readouts.get('[data-hud="day"]')?.textContent).toBe("Jour 1 / 4 · Désert du Namib");
-  expect(readouts.get('[data-hud="clock"]')?.textContent).toBe("08:20");
+  expect(readouts.get('[data-hud="clock"]')?.textContent).toBe("06:30");
   expect(readouts.get('[data-hud="air"]')?.textContent).toMatch(/^\d+ °C$/);
   expect(frames).toHaveLength(2);
 });
 
-it("runs the mission clock: a day of watch in four and a half minutes, then stops at dusk", async () => {
+it("runs the mission clock: a day of watch in ten minutes, then stops at dusk", async () => {
   const { frames, readouts, skipTutorial } = fakePage();
   await import("./main");
   skipTutorial();
 
-  frames[0](135000);
+  frames[0]((DAY_SECONDS / 2) * 1000);
   expect(readouts.get('[data-hud="clock"]')?.textContent).toBe("12:30");
-  expect(viewer.render).toHaveBeenLastCalledWith(135, expect.objectContaining({ day: 1, minute: 750 }));
+  expect(viewer.render).toHaveBeenLastCalledWith(DAY_SECONDS / 2, expect.objectContaining({ day: 1, minute: 750 }), false);
 });
 
 describe("the end of a day", () => {
@@ -719,7 +742,7 @@ describe("the end of a day", () => {
     await import("./main");
     page.skipTutorial();
     // The countdowns of the crises hold the clock some seconds more than the day lasts.
-    expect(page.playUntil(() => shown()?.minute === 1200, 400)).toBe(true);
+    expect(page.playUntil(() => shown()?.minute === 1200, DAY_SECONDS + 130)).toBe(true);
     return page;
   }
 
@@ -871,7 +894,7 @@ describe("the end of the raid", () => {
     pause();
     press("Digit3", "3");
     for (let evening = 0; evening < 4 && !over(); evening += 1) {
-      playUntil(() => prompt() !== "" || over());
+      playUntil(() => prompt() !== "" || over(), 2 * DAY_SECONDS);
       press("Space", " ");
       step(0);
     }
@@ -931,6 +954,9 @@ it("reports the errors of the page to the backend", async () => {
   });
 });
 
+/** Real time, in milliseconds, of a frame just after the kit check of the morning, for a mission started at `from`. */
+const kitChecked = (from = 1000) => from + 1000 * ((KIT_CHECK_MINUTE - DAY_START) / MISSION_MINUTES_PER_SECOND + 1);
+
 it("stops the clock on the kit check of the first morning, and lets its countdown run out in real time", async () => {
   const { frames, skipTutorial } = fakePage();
   await import("./main");
@@ -938,14 +964,14 @@ it("stops the clock on the kit check of the first morning, and lets its countdow
   const shown = () => viewer.render.mock.lastCall?.[1] as MissionState;
 
   frames[0](1000);
-  frames[1](20000);
+  frames[1](kitChecked());
   expect(shown()).toMatchObject({ day: 1, crises: [{ kind: "kit", secondsLeft: 30 }] });
   const stopped = shown().minute;
 
-  frames[2](30000);
+  frames[2](kitChecked() + 10000);
   expect(shown()).toMatchObject({ minute: stopped, crises: [{ secondsLeft: 20 }] });
 
-  frames[3](55000);
+  frames[3](kitChecked() + 35000);
   expect(shown().crises).toEqual([]);
   expect(shown().kit).toMatchObject({ day: 1, fixed: false });
   expect(shown().minute).toBeGreaterThan(stopped);
@@ -958,11 +984,11 @@ it("answers the crisis open with the number of an option typed on the Minitel", 
   const shown = () => viewer.render.mock.lastCall?.[1] as MissionState;
   const hear = createViewer.mock.calls[0][4] as (text: string, claimed: boolean) => void;
   frames[0](1000);
-  frames[1](20000);
+  frames[1](kitChecked());
   expect(shown().crises).toHaveLength(1);
   hear("3", false);
   hear("1", false);
-  frames[2](20100);
+  frames[2](kitChecked() + 100);
   expect(shown().crises).toEqual([]);
   expect(shown().decisions.at(-1)).toMatchObject({ option: 0, by: "explorer" });
 });
@@ -974,26 +1000,54 @@ it("marks a crisis waiting on the HUD, blinking until Stéphane looks at it on t
   const mark = () => readouts.get("#alert") as unknown as { hidden: boolean; textContent: string; className: string };
   frames[0](1000);
   expect(mark()).toMatchObject({ hidden: true, textContent: "", className: "hud-alert" });
-  frames[1](20000);
+  frames[1](kitChecked());
   expect(mark()).toMatchObject({
     hidden: false,
     textContent: "ALERTE · CONSULTE MIRA · 30 s",
     className: "hud-alert waiting",
   });
   viewer.render.mockReturnValueOnce({ ...seatedFrame, focused: "Screen_Alerts" });
-  frames[2](21000);
+  frames[2](kitChecked() + 1000);
   expect(mark()).toMatchObject({ textContent: "Décide au Minitel ou aux Alertes · 29 s", className: "hud-alert" });
-  frames[3](22000);
+  frames[3](kitChecked() + 2000);
   expect(mark().className).toBe("hud-alert");
   // A mission started again opens its own crises, not looked at yet.
   pause();
   press("Digit4", "4");
   pause();
   press("Digit2", "2");
-  frames[4](23000);
+  frames[4](kitChecked() + 3000);
   expect(mark().hidden).toBe(true);
-  frames[5](42000);
+  frames[5](kitChecked(kitChecked() + 3000));
   expect(mark().className).toBe("hud-alert waiting");
+});
+
+it("puts a crisis alone on the Minitel as it opens, and keeps MIRA quiet elsewhere until it is answered", async () => {
+  suggest.mockImplementation((state) =>
+    state.crises.map(({ id }) => ({
+      id: `crisis-${id}`,
+      priority: "vital" as const,
+      text: "Décide.",
+      command: { type: "choose" as const, crisis: id, option: 0 },
+      hint: "",
+      effect: [],
+      crisis: id,
+    })),
+  );
+  const { frames, skipTutorial } = fakePage();
+  await import("./main");
+  skipTutorial();
+  frames[0](1000);
+  expect(viewer.render).toHaveBeenLastCalledWith(expect.any(Number), expect.anything(), false);
+  frames[1](kitChecked());
+  expect(viewer.alert).toHaveBeenCalledOnce();
+  expect(viewer.alert.mock.calls[0][0][0]).toMatch(/^!! /);
+  frames[2](kitChecked() + 100);
+  expect(viewer.render).toHaveBeenLastCalledWith(expect.any(Number), expect.anything(), true);
+  viewer.say.mockClear();
+  viewer.render.mockReturnValueOnce({ ...seatedFrame, focused: "Screen_Minitel" });
+  frames[3](kitChecked() + 200);
+  expect(viewer.say).not.toHaveBeenCalled();
 });
 
 describe("the tutorial", () => {
@@ -1005,7 +1059,7 @@ describe("the tutorial", () => {
     await import("./main");
 
     expect(viewer.focusOn).toHaveBeenCalledWith("Screen_Minitel");
-    expect(viewer.say).toHaveBeenCalledExactlyOnceWith(OPENING);
+    expect(viewer.say).toHaveBeenCalledExactlyOnceWith(OPENING, undefined);
   });
 
   it("runs the mission clock at the pace of a real one while it runs, and holds the idle time", async () => {
@@ -1014,7 +1068,7 @@ describe("the tutorial", () => {
     start();
 
     frames[0](60000);
-    expect(viewer.render).toHaveBeenLastCalledWith(60, expect.anything());
+    expect(viewer.render).toHaveBeenLastCalledWith(60, expect.anything(), false);
     expect(shown()).toMatchObject({ day: 1, vigilance: { idleSeconds: 0 } });
     expect(shown().minute).toBeCloseTo(301);
     frames[1](150000);
@@ -1043,7 +1097,7 @@ describe("the tutorial", () => {
     const dispatch = createViewer.mock.calls[0][3] as (command: unknown) => void;
 
     const next = toFlying(frames, dispatch);
-    expect(viewer.say).toHaveBeenLastCalledWith(expect.arrayContaining(["OUVRE L'ECRAN DRONE, EN BAS AU MILIEU."]));
+    expect(viewer.say).toHaveBeenLastCalledWith(expect.arrayContaining(["OUVRE L'ECRAN DRONE, EN BAS AU MILIEU."]), undefined);
     expect(shown().survey.drone).toBeNull();
     viewing("Screen_Drone");
     frames[next](6000);
@@ -1066,7 +1120,7 @@ describe("the tutorial", () => {
       viewing(focused);
       frames[index](index * 1000);
     }
-    expect(viewer.say).toHaveBeenLastCalledWith(expect.arrayContaining(["CLIQUE SON LEVIER ECO."]));
+    expect(viewer.say).toHaveBeenLastCalledWith(expect.arrayContaining(["CLIQUE SON LEVIER ECO."]), undefined);
     dispatch({ type: "economy", on: true });
     viewing("Screen_Alerts");
     frames[4](4000);
@@ -1074,7 +1128,7 @@ describe("the tutorial", () => {
     viewing("Screen_Map");
     frames[5](5000);
     hear("ETAT");
-    expect(viewer.say).toHaveBeenLastCalledWith(expect.arrayContaining(["LA VISITE EST FINIE. JOUR 1 : A TOI DE JOUER."]));
+    expect(viewer.say).toHaveBeenLastCalledWith(expect.arrayContaining(["LA VISITE EST FINIE. JOUR 1 : A TOI DE JOUER."]), undefined);
     expect(shown()).toMatchObject({ modes: { economy: true } });
     expect(shown().minute).toBeCloseTo(300 + 5 / 60);
 
@@ -1149,7 +1203,7 @@ describe("the tutorial", () => {
     pause();
     press("Digit2", "2");
     expect(viewer.hush).toHaveBeenCalledOnce();
-    expect(viewer.say).toHaveBeenLastCalledWith(expect.arrayContaining(["VISITE PASSEE. JOUR 1 :"]));
+    expect(viewer.say).toHaveBeenLastCalledWith(expect.arrayContaining(["VISITE PASSEE. JOUR 1 :"]), undefined);
     expect(canvas.requestPointerLock).toHaveBeenCalledTimes(2);
     pause();
     press("Digit2", "2");
@@ -1210,10 +1264,13 @@ describe("MIRA's suggestions", () => {
     pause();
     press("Digit2", "2");
     frames[1](2000);
-    expect(viewer.say).toHaveBeenCalledWith(["LE LABO BOIT POUR RIEN : METS-LE EN VEILLE."]);
-    // A proposal comes up from the next frame on.
+    // A proposal comes up whole from the next frame on: why, the order and how to answer it, in the ink of questions.
+    expect(viewer.say).not.toHaveBeenCalledWith(["LE LABO BOIT POUR RIEN : METS-LE EN VEILLE."], undefined);
     frames[2](2100);
-    expect(viewer.say).toHaveBeenCalledWith(["JE PROPOSE : METTRE LE LABO EN VEILLE.", "O : OUI. N : NON. (20 S)"]);
+    expect(viewer.say).toHaveBeenCalledWith(
+      ["LE LABO BOIT POUR RIEN : METS-LE EN VEILLE.", "JE PROPOSE : METTRE LE LABO EN VEILLE.", "O : OUI. N : NON. (20 S)"],
+      "question",
+    );
 
     viewer.render.mockReturnValueOnce({ ...seatedFrame, focused: "Screen_Alerts" });
     frames[3](2500);
@@ -1230,7 +1287,7 @@ describe("MIRA's suggestions", () => {
     frames[0](1000);
     viewer.render.mockReturnValueOnce({ ...seatedFrame, focused: "Screen_Minitel" });
     frames[1](1100);
-    expect(viewer.say).toHaveBeenLastCalledWith(["MAINTENANT : LA DUNE 7 ATTEND.", "OUVRE LA VUE DRONE."]);
+    expect(viewer.say).toHaveBeenLastCalledWith(["MAINTENANT : LA DUNE 7 ATTEND.", "OUVRE LA VUE DRONE."], undefined);
   });
 });
 
@@ -1286,7 +1343,10 @@ describe("with a backend", () => {
     frames[1](2000);
     expect(viewer.say).not.toHaveBeenCalledWith(expect.arrayContaining(["LE QG PROPOSE : METTRE LE LABO EN VEILLE."]));
     frames[2](4000);
-    expect(viewer.say).toHaveBeenCalledWith(["LE QG PROPOSE : METTRE LE LABO EN VEILLE.", "O : OUI. N : NON. (20 S)"]);
+    expect(viewer.say).toHaveBeenCalledWith(
+      ["LE QG PROPOSE : METTRE LE LABO EN VEILLE.", "O : OUI. N : NON. (20 S)"],
+      "question",
+    );
 
     viewer.render.mockReturnValueOnce({ ...seatedFrame, focused: "Screen_Alerts" });
     frames[3](4500);
@@ -1323,8 +1383,8 @@ describe("with a backend", () => {
 
     expect(claims("que faire")).toBe(true);
     hear("que faire", true);
-    expect(viewer.say).toHaveBeenLastCalledWith(["..."]);
-    await vi.waitFor(() => expect(viewer.say).toHaveBeenLastCalledWith(expect.arrayContaining(["JE N'AI PAS COMPRIS."])));
+    expect(viewer.say).toHaveBeenLastCalledWith(["..."], undefined);
+    await vi.waitFor(() => expect(viewer.say).toHaveBeenLastCalledWith(expect.arrayContaining(["JE N'AI PAS COMPRIS."]), undefined));
     expect(fetch).toHaveBeenCalledWith("http://backend:8080/api/session", expect.objectContaining({ method: "POST" }));
   });
 });

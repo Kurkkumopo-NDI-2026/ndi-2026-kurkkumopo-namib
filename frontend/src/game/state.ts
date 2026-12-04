@@ -6,8 +6,10 @@ export const RAID_DAYS = 4;
 /** The watch starts before dawn and ends after dusk, in minutes of the day. */
 export const DAY_START = 5 * 60;
 export const DAY_END = 20 * 60;
-/** Mission minutes for one real second: a day of watch lasts four and a half minutes. */
-export const MISSION_MINUTES_PER_SECOND = (DAY_END - DAY_START) / 270;
+/** Mission minutes for one real second: a day of watch lasts ten minutes, so that events leave time to breathe. */
+export const MISSION_MINUTES_PER_SECOND = (DAY_END - DAY_START) / 600;
+/** Real seconds of play of a day of watch. */
+export const DAY_SECONDS = (DAY_END - DAY_START) / MISSION_MINUTES_PER_SECOND;
 
 /** What draws power in the camp. Each one can be put on standby from the cockpit. */
 export const DEVICE_IDS = ["climate", "antenna", "monitors", "droneCharger", "robotCharger", "lab"] as const;

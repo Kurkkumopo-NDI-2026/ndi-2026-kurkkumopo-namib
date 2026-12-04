@@ -1,10 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { startMission } from "../game/state";
 import { createMinitel } from "./minitel";
+import { CYAN, PINK, YELLOW } from "./palette";
 import { type Pen, SCREEN_PAGES } from "./screens";
 
 function fakeCanvas() {
   const texts: string[] = [];
+  /** The ink of each text, by the text. */
+  const inks = new Map<string, unknown>();
   const pen: Pen = {
     fillStyle: "",
     font: "",
@@ -12,10 +15,11 @@ function fakeCanvas() {
     fillRect: () => undefined,
     fillText: (text: string) => {
       texts.push(text);
+      inks.set(text, pen.fillStyle);
     },
   };
   const canvas = { width: 0, height: 0, getContext: () => pen } as unknown as HTMLCanvasElement;
-  return { canvas, texts };
+  return { canvas, texts, inks };
 }
 
 /** Text of the last paint of the tube, between the title and the keys. */
@@ -79,6 +83,41 @@ describe("createMinitel", () => {
     minitel.hush(0.1);
     minitel.update(20);
     expect(lastPaint(texts)).not.toContain("MIRA> JE SUIS MIRA.");
+  });
+
+  it("writes MIRA's questions, what the explorer types and the alerts each in its ink", () => {
+    const { canvas, inks } = fakeCanvas();
+    const minitel = createMinitel(canvas, () => undefined);
+    minitel.say(["JE PROPOSE : RAPPELER LA MULE."], 0, "question");
+    minitel.press("o", 1, startMission(2019));
+    minitel.update(20);
+    expect(inks.get("MIRA> JE PROPOSE : RAPPELER LA MULE.")).toBe(YELLOW);
+    expect([...inks].find(([text]) => text.startsWith("> O"))?.[1]).toBe(CYAN);
+  });
+
+  it("wipes the tube for an alert, blinks ALERTE, then writes it in pink", () => {
+    const { canvas, texts, inks } = fakeCanvas();
+    const minitel = createMinitel(canvas, () => undefined);
+    minitel.say(["JE SUIS MIRA."], 0);
+    minitel.update(10);
+    minitel.alert(["!! TEMPETE DE SABLE"], 10);
+    minitel.update(10);
+    expect(texts.at(-1)).toBe("ALERTE");
+    expect(inks.get("ALERTE")).toBe(PINK);
+    minitel.update(20);
+    expect(lastPaint(texts)).toEqual(["MIRA> !! TEMPETE DE SABLE", expect.stringMatching(/^> _?$/)]);
+    expect(inks.get("MIRA> !! TEMPETE DE SABLE")).toBe(PINK);
+  });
+
+  it("keeps the vigilance check for later while a question waits, then asks it", () => {
+    const { canvas, texts } = fakeCanvas();
+    const minitel = createMinitel(canvas, () => undefined);
+    minitel.update(45, true);
+    minitel.update(50, true);
+    expect(lastPaint(texts).join(" ")).not.toContain("TOUJOURS LA ?");
+    minitel.update(51);
+    minitel.update(56);
+    expect(lastPaint(texts).join(" ")).toContain("TOUJOURS LA ?");
   });
 
   it("leaves the other keys alone", () => {

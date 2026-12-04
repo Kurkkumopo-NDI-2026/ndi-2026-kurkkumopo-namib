@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { applyCommand } from "./commands";
 import type { Command } from "./commands";
-import { type Autopilot, type MachineId, type MissionState, type Stick, startMission } from "./state";
+import { type Autopilot, DAY_SECONDS, type MachineId, type MissionState, type Stick, startMission } from "./state";
 import {
   ALTITUDE,
   AUTOPILOT_DELAY,
@@ -301,7 +301,7 @@ describe("flySurvey", () => {
   });
 
   it("lets MIRA take the stick sooner from an explorer who is not alert", () => {
-    const tired = { ...startMission(1), vigilance: { reactions: [], idleSeconds: 330, takeover: null } };
+    const tired = { ...startMission(1), vigilance: { reactions: [], idleSeconds: 1.2 * DAY_SECONDS, takeover: null } };
     const left = flySurvey(tired, AUTOPILOT_DELAY.drowsy + 0.1);
     expect(left.survey.autopilot).toEqual({ mode: "mira" });
   });

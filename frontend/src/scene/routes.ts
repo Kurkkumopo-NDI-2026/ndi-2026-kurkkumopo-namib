@@ -1,5 +1,4 @@
 import { expeditionPose, MULE_SPEED } from "../game/expedition";
-import { WORK, type Work } from "../game/mission";
 import { type MachineId, type MachineStatus, MISSION_MINUTES_PER_SECOND, type MissionState, type Objective } from "../game/state";
 import { heightAt } from "./terrain";
 
@@ -37,7 +36,7 @@ const LANDING_RADIUS = 1.5;
 const FALL_SPEED = 4;
 /** Radians per second a machine turns at. */
 const TURN_SPEED = 3;
-/** Metres per real second along the routes of work: a trip to a site takes 10 to 20 seconds. */
+/** Metres per real second along the rounds and the sweeps; a trip to a site goes instead as the work goes. */
 const ROUTE_SPEEDS: Readonly<Record<MachineId, number>> = { mule: 2.5, scout: 3, drone1: 4.5, drone2: 4.5 };
 /** A machine travels faster than its route, so that it catches up with it once out. */
 const CATCH_UP = 1.5;
@@ -120,27 +119,32 @@ export function muleTrip(mission: MissionState): TripName {
   return (muleObjective(mission)?.id as TripName | undefined) ?? "round";
 }
 
+function tripPath({ out, work }: Trip): Point[] {
+  return [...out, ...work, ...[...out].reverse().slice(0, -1)];
+}
+
+/** Metres of a whole trip, out from the gate, at work and back to it. */
+function tripLength(trip: Trip): number {
+  return length([...tripPath(trip), trip.out[0]]);
+}
+
 /**
  * Metres the mule has driven on its trip. To a site, as far as the work of its objective went: it leaves the camp
- * when the work starts and is back about when it is done. On a round, by the mission clock.
+ * when the work starts and is back when it is done, however long the work takes. On a round, by the mission clock.
  */
 function muleDistance(mission: MissionState): number {
   const objective = muleObjective(mission);
   if (!objective) {
     return covered("mule", mission.minute);
   }
-  return covered("mule", objective.progress * (WORK[objective.id] as Work).minutes);
-}
-
-function tripPath({ out, work }: Trip): Point[] {
-  return [...out, ...work, ...[...out].reverse().slice(0, -1)];
+  return Math.min(objective.progress, 1) * tripLength(TRIPS[objective.id as TripName]);
 }
 
 /** Which part of its trip the mule is on. */
 export function muleLeg(mission: MissionState): Leg {
   const trip = TRIPS[muleTrip(mission)];
   const way = length(trip.out);
-  const total = length([...tripPath(trip), trip.out[0]]);
+  const total = tripLength(trip);
   const at = muleDistance(mission) % total;
   if (at < way) {
     return "out";

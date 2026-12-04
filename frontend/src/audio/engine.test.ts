@@ -141,6 +141,35 @@ describe("createSound", () => {
     expect(started()).toHaveLength(answered);
   });
 
+  it("hears the Minitel wiped by an alert: nothing typed while it blinks, then MIRA typing about it", () => {
+    const { sound, started, hear } = setup();
+    sound.wake();
+    hear(100);
+    sound.say(["BONJOUR, JE SUIS MIRA, JE PARLE LONGTEMPS."]);
+    sound.alert(["!! TEMPETE DE SABLE"]);
+    const quiet = started().length;
+    hear(100.5);
+    hear(102.5);
+    expect(started()).toHaveLength(quiet);
+    hear(103.2);
+    expect(started().length).toBeGreaterThan(quiet);
+  });
+
+  it("holds the vigilance check while a question waits, as the tube does", () => {
+    const { sound, started, hear } = setup();
+    const asking = { ...PLAYING, proposal: true };
+    sound.wake();
+    hear(30, MORNING, null, asking);
+    hear(31, MORNING, null, asking);
+    const held = started().length;
+    hear(50, MORNING, null, asking);
+    hear(60, MORNING, null, asking);
+    expect(started()).toHaveLength(held);
+    hear(61);
+    hear(62);
+    expect(started().length).toBeGreaterThan(held);
+  });
+
   it("clicks the keys the screens take and sounds the orders, then hears a proposal accepted", () => {
     const { sound, started, hear } = setup();
     sound.wake();

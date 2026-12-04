@@ -279,6 +279,8 @@ export function openingLines(mission: MissionState): readonly string[] {
 const ANSWER_HER = "QUAND JE PROPOSE UN ORDRE : O POUR OUI, N POUR NON.";
 /** Where the objective of the day and its step to do now stay in sight. */
 const WHERE_TO_LOOK = "OBJECTIF ET ETAPES : ECRAN CHECK-LIST.";
+/** How to let an outside assistant follow the camp: the word that gives the pairing code of the QG link. */
+const LINK_CODE = "TAPE CODE : RELIER UNE IA DU QG AU CAMP.";
 
 /** The objective of the day, in one line, or nothing on a day without one. */
 function objectiveLine(mission: MissionState): string[] {
@@ -292,8 +294,8 @@ function objectiveLine(mission: MissionState): string[] {
  */
 function finish(state: Tutorial, mission: MissionState, skipped: boolean): Progress {
   const lines = skipped
-    ? [`VISITE PASSEE. JOUR ${mission.day} :`, ...objectiveLine(mission), WHERE_TO_LOOK, ANSWER_HER]
-    : [`LA VISITE EST FINIE. JOUR ${mission.day} : A TOI DE JOUER.`, WHERE_TO_LOOK, ANSWER_HER];
+    ? [`VISITE PASSEE. JOUR ${mission.day} :`, ...objectiveLine(mission), WHERE_TO_LOOK, ANSWER_HER, LINK_CODE]
+    : [`LA VISITE EST FINIE. JOUR ${mission.day} : A TOI DE JOUER.`, WHERE_TO_LOOK, ANSWER_HER, LINK_CODE];
   return { tutorial: { ...state, step: STEPS.length, skipped, away: 0, briefed: false }, lines };
 }
 

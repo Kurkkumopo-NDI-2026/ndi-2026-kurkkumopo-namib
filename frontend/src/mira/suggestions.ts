@@ -638,7 +638,7 @@ const objectiveRule: Rule = (context) => {
 
 // --- What is announced.
 
-/** Mission minutes before an announced storm MIRA talks about it: about twenty real seconds. */
+/** Mission minutes before an announced storm MIRA talks about it: about forty real seconds. */
 const FORECAST_AHEAD = 60;
 
 const forecastRule: Rule = ({ state }) => {

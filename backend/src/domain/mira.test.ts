@@ -74,9 +74,17 @@ describe("miraMessages", () => {
 
   it("asks for numbers from the projection, a projection before a costly order, and tu", () => {
     const rules = miraMessages({ question: "?", snapshot: miraRequest.parse({ question: "?", snapshot: SNAPSHOT }).snapshot })[0];
-    expect(rules.content).toContain("Tutoie Stéphane");
+    expect(rules.content).toContain("Tutoie-le");
     expect(rules.content).toContain("appelle projeter");
     expect(rules.content).toContain("projection de l'état");
+  });
+
+  it("keeps MIRA in her role: the manual of the post for the gestures, and no word about a game or her limits", () => {
+    const rules = miraMessages({ question: "?", snapshot: miraRequest.parse({ question: "?", snapshot: SNAPSHOT }).snapshot })[0];
+    expect(rules.content).toContain("ne sors jamais de ce rôle");
+    expect(rules.content).toContain("Mode d'emploi du poste");
+    expect(rules.content).toContain("balise orange");
+    expect(rules.content).toContain("Ne dis jamais que tu ne traites que certains sujets");
   });
 
   it("sends the rules, then the state of the camp, then the question as the player's", () => {

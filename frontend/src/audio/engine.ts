@@ -1,6 +1,15 @@
 import type { Command } from "../game/commands";
 import { type MissionState, startMission } from "../game/state";
-import { type Conversation, handOver, pressKey, speak, startConversation, tick, typingOf } from "../mira/conversation";
+import {
+  alarm,
+  type Conversation,
+  handOver,
+  pressKey,
+  speak,
+  startConversation,
+  tick,
+  typingOf,
+} from "../mira/conversation";
 import { SCREEN_PAGES } from "../scene/screens";
 import type { FocusTarget } from "../view/focus";
 import type { NightfallPhase } from "../view/nightfall";
@@ -34,6 +43,8 @@ export interface Sound {
   hear(seconds: number, mission: MissionState, view: { readonly focused: FocusTarget }, page: PageState): void;
   /** MIRA writes sentences on the Minitel. */
   say(sentences: readonly string[]): void;
+  /** An alert wipes the Minitel, blinks, then MIRA writes the sentences about it. */
+  alert(sentences: readonly string[]): void;
   /** A message the explorer sent on the Minitel, and whether someone else will answer it later. */
   sent(text: string, claimed: boolean): void;
   /** A key a screen in full view took. */
@@ -112,7 +123,8 @@ export function createSound(open: () => SoundContext | null, store: Store): Soun
     hear(seconds, current, view, page) {
       now = seconds;
       mission = current;
-      minitel = tick(minitel, seconds);
+      // A question waiting on the Minitel holds back the vigilance check, as on the tube.
+      minitel = page.proposal ? minitel : tick(minitel, seconds);
       const moment: Moment = {
         mission: current,
         focused: view.focused,
@@ -141,6 +153,9 @@ export function createSound(open: () => SoundContext | null, store: Store): Soun
     },
     say(sentences) {
       minitel = speak(minitel, sentences, now);
+    },
+    alert(sentences) {
+      minitel = alarm(minitel, sentences, now);
     },
     sent(text, claimed) {
       const drafted = { ...minitel, draft: text };

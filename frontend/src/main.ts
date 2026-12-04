@@ -20,6 +20,7 @@ import { apiUrl, browserPost } from "./report/api";
 import { installErrorReporting } from "./report/errors";
 import { browserGet, createRunRecorder } from "./report/runs";
 import { MODEL_NAMES, modelUrl } from "./scene/assets";
+import type { Tone } from "./scene/screens";
 import {
   ENDING_FIELDS,
   type EndingChoice,
@@ -88,9 +89,9 @@ const dispatch = (command: Command): void => {
   sound.order(command, before, mission);
   learn({ kind: "order", command });
 };
-/** MIRA writes on the Minitel, heard as she types. */
-const say = (lines: readonly string[]): void => {
-  viewer.say(lines);
+/** MIRA writes on the Minitel, in a tone or the page ink, heard as she types. */
+const say = (lines: readonly string[], tone?: Tone): void => {
+  viewer.say(lines, tone);
   sound.say(lines);
 };
 /** MIRA through the backend, when one is set, and the orders she and the QG propose. */
@@ -98,7 +99,10 @@ const remote = createRemote(backend, BROWSER_WIRES, {
   mission: () => mission,
   dispatch,
   say,
-  hush: () => viewer.hush(),
+  alert: (lines) => {
+    viewer.alert(lines);
+    sound.alert(lines);
+  },
   tutorialRunning: () => isRunning(tutorial),
 });
 const hear = (text: string, claimed: boolean): void => {
@@ -339,6 +343,16 @@ document.addEventListener("keydown", (event) => {
 });
 /** Letting go of a key puts the stick of the survey drone back on that axis. */
 document.addEventListener("keyup", (event) => viewer.release(event.code));
+/** The wheel zooms the map in full view, rather than scrolling the page. */
+canvas.addEventListener(
+  "wheel",
+  (event) => {
+    if (!isPaused(pause) && viewer.zoom(event.deltaY)) {
+      event.preventDefault();
+    }
+  },
+  { passive: false },
+);
 document.addEventListener("pointermove", (event) => {
   if (!isPaused(pause) && (isLooking() || event.pointerType === "touch")) {
     viewer.look(event.movementX, event.movementY);
@@ -469,7 +483,8 @@ const frame = (milliseconds: number): void => {
   if (!held && atDusk(mission) && mission.crises.length === 0) {
     evening = nightfall(checkpoint.dawn, mission);
   }
-  const view = viewer.render(playSeconds, mission);
+  // While a question waits for its answer, MIRA keeps her news for after it.
+  const view = viewer.render(playSeconds, mission, remote.proposing());
   const alert = alertOf(view.focused);
   showAlert(alert);
   const night = nightfallView(evening);
@@ -484,8 +499,8 @@ const frame = (milliseconds: number): void => {
   if (!isPaused(pause) && view.focused !== focused) {
     focused = view.focused;
     learn({ kind: "view", view: focused });
-    // Back on the Minitel, MIRA says at once what to do now.
-    if (focused === "Screen_Minitel" && !isRunning(tutorial)) {
+    // Back on the Minitel, MIRA says at once what to do now, unless a question waits for its answer there.
+    if (focused === "Screen_Minitel" && !isRunning(tutorial) && !remote.proposing()) {
       say(nowLines(suggestions(mission)));
     }
   }

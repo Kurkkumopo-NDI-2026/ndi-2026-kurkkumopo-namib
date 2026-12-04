@@ -2,7 +2,7 @@ import { DRONE_RETURN_BATTERY } from "./machines";
 import { draw } from "./random";
 import { DAY_END, type MachineId, type MissionState } from "./state";
 
-/** Mission minutes a snake stays near the camp: about eighteen real seconds. */
+/** Mission minutes a snake stays near the camp: about forty real seconds. */
 export const SNAKE_MINUTES = 60;
 /** Battery points a drone spends following a snake. It must still fly home on its reserve. */
 export const SNAKE_DRONE_COST = 30;

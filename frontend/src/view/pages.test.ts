@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { openCrisis } from "../game/decisions";
-import { type DeviceId, DEVICE_IDS, type MachineId, type MissionState, startMission } from "../game/state";
+import { DAY_SECONDS, type DeviceId, DEVICE_IDS, type MachineId, type MissionState, startMission } from "../game/state";
 import { explorationLabel } from "../game/territory";
 import { AMBER, BLUE, GREEN } from "../scene/palette";
 import { LIVE_SCREENS, type ScreenLine, type ScreenPage } from "../scene/screens";
@@ -189,7 +189,7 @@ describe("vigilance on the pages", () => {
   it("shows a tired explorer in amber and an unresponsive one in red", () => {
     const tired = { ...fresh, vigilance: { ...fresh.vigilance, reactions: [missed] } };
     expect(read(metricsPage(tired))[4]).toBe("w:  VIGILANCE           50 % FATIGUE");
-    const gone = { ...tired, vigilance: { ...tired.vigilance, idleSeconds: 330 } };
+    const gone = { ...tired, vigilance: { ...tired.vigilance, idleSeconds: 1.2 * DAY_SECONDS } };
     expect(read(metricsPage(gone))[4]).toBe("d:  VIGILANCE           10 % SANS REACTION");
   });
 

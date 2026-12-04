@@ -9,7 +9,7 @@ import {
   SCREEN_NAMES,
   SCREEN_PAGES,
 } from "./screens";
-import { AMBER, GREEN, RED } from "./palette";
+import { AMBER, CYAN, GREEN, PINK, RED, YELLOW } from "./palette";
 
 interface Stroke {
   readonly text: string;
@@ -84,6 +84,33 @@ describe("paintPage", () => {
       ["EN PANNE", RED],
       ["1 2 3", GREEN],
     ]);
+  });
+
+  it("writes a question of MIRA in yellow, what the explorer typed in cyan and an alert in pink", () => {
+    const { pen, texts } = fakePen();
+    const lines = [
+      { text: "JE PROPOSE : RAPPELER LA MULE.", tone: "question" as const },
+      { text: "> OUI", tone: "typed" as const },
+      { text: "!! TEMPETE DE SABLE", tone: "alert" as const },
+    ];
+    paintPage(pen, { title: "MINITEL", ink: GREEN, lines, keys: "" });
+    expect(texts.slice(1, 4).map(({ colour }) => colour)).toEqual([YELLOW, CYAN, PINK]);
+  });
+
+  it("writes a banner big across the middle of the tube, in pink, over the rest", () => {
+    const { pen, texts } = fakePen();
+    paintPage(pen, { ...SCREEN_PAGES.Screen_Minitel, banner: "ALERTE" });
+    const banner = texts.at(-1)!;
+    expect(banner).toMatchObject({ text: "ALERTE", colour: PINK });
+    expect(banner.y).toBeGreaterThan(PAGE_SIZE.height / 4);
+    expect(banner.y).toBeLessThan(PAGE_SIZE.height / 2);
+    expect(pen.font).toBe("bold 96px monospace");
+  });
+
+  it("writes no banner when it is empty", () => {
+    const { pen, texts } = fakePen();
+    paintPage(pen, { ...SCREEN_PAGES.Screen_Minitel, banner: "" });
+    expect(texts.at(-1)?.text).toBe(SCREEN_PAGES.Screen_Minitel.keys);
   });
 
   it("stacks lines downwards and keeps the keys at the bottom", () => {

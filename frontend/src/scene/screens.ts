@@ -1,5 +1,5 @@
 import { CanvasTexture, SRGBColorSpace } from "three";
-import { AMBER, GREY, RED } from "./palette";
+import { AMBER, CYAN, GREY, PINK, RED, YELLOW } from "./palette";
 
 /** The glass of each monitor set on a mount of the cockpit model, by node name. */
 export const MOUNTED_SCREENS = [
@@ -43,8 +43,11 @@ export const SCREEN_LABELS: Readonly<Record<ScreenName, string>> = {
   Screen_Map: "Carte",
 };
 
-/** How loud a line speaks: a warning in amber, a danger in red. */
-export type Tone = "warning" | "danger";
+/**
+ * How a line speaks: a warning in amber, a danger in red; on the Minitel, a question of MIRA to answer by yes or no in
+ * yellow, what the explorer typed in cyan, an alert in pink.
+ */
+export type Tone = "warning" | "danger" | "question" | "typed" | "alert";
 
 /** A line of a page: plain text in the page ink, or text in a tone. */
 export type ScreenLine = string | { readonly text: string; readonly tone: Tone };
@@ -56,9 +59,17 @@ export interface ScreenPage {
   readonly lines: readonly ScreenLine[];
   /** Function keys shown on the bottom line. */
   readonly keys: string;
+  /** A word shown big across the middle of the tube, in the ink of the alerts: none when empty or missing. */
+  readonly banner?: string;
 }
 
-const TONE_INKS: Readonly<Record<Tone, string>> = { warning: AMBER, danger: RED };
+const TONE_INKS: Readonly<Record<Tone, string>> = {
+  warning: AMBER,
+  danger: RED,
+  question: YELLOW,
+  typed: CYAN,
+  alert: PINK,
+};
 
 /** The page the Minitel opens on: its title and its keys, before MIRA speaks. */
 export const SCREEN_PAGES = {
@@ -75,6 +86,9 @@ export const PAGE_SIZE = { width: 640, height: 480 } as const;
 
 const LINE_HEIGHT = 30;
 const MARGIN = 22;
+const BANNER_SIZE = 96;
+/** Width of a character of a monospace font, for its size. */
+const MONOSPACE_WIDTH = 0.6;
 
 export type Pen = Pick<CanvasRenderingContext2D, "fillStyle" | "font" | "textBaseline" | "fillRect" | "fillText">;
 
@@ -97,6 +111,17 @@ export function paintPage(pen: Pen, page: ScreenPage): void {
   });
   pen.fillStyle = page.ink;
   pen.fillText(page.keys, MARGIN, PAGE_SIZE.height - MARGIN - LINE_HEIGHT);
+  if (page.banner) {
+    paintBanner(pen, page.banner);
+  }
+}
+
+/** A word big across the middle of the tube, centred, in the ink of the alerts. */
+function paintBanner(pen: Pen, word: string): void {
+  pen.font = `bold ${BANNER_SIZE}px monospace`;
+  pen.fillStyle = PINK;
+  const width = word.length * BANNER_SIZE * MONOSPACE_WIDTH;
+  pen.fillText(word, (PAGE_SIZE.width - width) / 2, (PAGE_SIZE.height - BANNER_SIZE) / 2);
 }
 
 /** The 2D pen of a canvas. */

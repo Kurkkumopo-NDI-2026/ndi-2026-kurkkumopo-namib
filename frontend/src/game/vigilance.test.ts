@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { applyCommand } from "./commands";
 import { openCrisis, runCountdown } from "./decisions";
-import { type MissionState, startMission } from "./state";
+import { DAY_SECONDS, type MissionState, startMission } from "./state";
 import { HEAT_STROKE } from "./survival";
 import {
   countdownPace,
@@ -42,15 +42,15 @@ describe("vigilanceScore and vigilanceLevel", () => {
 
   it("tires the explorer who missed a countdown, or gave no order for minutes", () => {
     expect(vigilanceLevel(behaved([30]))).toBe("tired");
-    expect(vigilanceLevel(behaved([], 240))).toBe("alert");
-    expect(vigilanceLevel(behaved([], 280))).toBe("tired");
+    expect(vigilanceLevel(behaved([], 0.85 * DAY_SECONDS))).toBe("alert");
+    expect(vigilanceLevel(behaved([], 1.05 * DAY_SECONDS))).toBe("tired");
     expect(vigilanceScore(behaved([], 3600))).toBe(60);
   });
 
   it("finds unresponsive the explorer idle for minutes who missed a countdown", () => {
-    expect(vigilanceLevel(behaved([30], 140))).toBe("tired");
-    expect(vigilanceLevel(behaved([30], 180))).toBe("unresponsive");
-    expect(vigilanceScore(behaved([30, 30, 30], 600))).toBe(10);
+    expect(vigilanceLevel(behaved([30], 0.5 * DAY_SECONDS))).toBe("tired");
+    expect(vigilanceLevel(behaved([30], 0.65 * DAY_SECONDS))).toBe("unresponsive");
+    expect(vigilanceScore(behaved([30, 30, 30], 2 * DAY_SECONDS))).toBe(10);
   });
 
   it("lowers vigilance as the explorer dries out and heats up", () => {
@@ -143,7 +143,7 @@ describe("vitalReport", () => {
 
   it("reports an explorer who missed two countdowns, the second one decided by MIRA", () => {
     const first = runCountdown(runVigilance(openCrisis({ ...startMission(2019), minute: 700.4 }, "sandstorm"), 60), 30);
-    const second = runCountdown(runVigilance(openCrisis(first, "sandstorm"), 100), 10);
+    const second = runCountdown(runVigilance(openCrisis(first, "sandstorm"), DAY_SECONDS / 2), 10);
     const hot = applyCommand(second, { type: "standby", device: "climate", standby: true });
     const report = vitalReport({ ...runVigilance(hot, 30.7), explorer: { hydration: 81.6, temperature: 37.84 } });
     expect(report).toEqual({

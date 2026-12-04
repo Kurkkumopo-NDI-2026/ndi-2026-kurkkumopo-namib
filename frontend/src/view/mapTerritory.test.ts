@@ -6,7 +6,7 @@ import { SITE_IDS, SITES } from "../game/sites";
 import { type MissionState, startMission } from "../game/state";
 import { toMapAt } from "./mapDraw";
 import type { MapView, Shape } from "./mapShapes";
-import { fogShapes, formatDuration, panelShapes, pickedSite, routeShapes, siteShapes } from "./mapTerritory";
+import { fogShapes, formatDuration, panelShapes, pickedSite, routeShapes, siteLabels, siteMarks, siteShapes } from "./mapTerritory";
 
 const start = startMission(3);
 const territory: MapView = { scale: "territory", selected: 0 };
@@ -40,15 +40,29 @@ describe("fogShapes", () => {
 });
 
 describe("siteShapes", () => {
-  it("draws the sites discovered only, named, the one picked brighter", () => {
+  it("draws the sites discovered only, the one picked brighter", () => {
     expect(siteShapes(start, territory)).toEqual([]);
     const shapes = siteShapes(withFound(start, ["seep", "arch"]), { ...territory, selected: 1 });
-    expect(texts(shapes)).toEqual(["SOURCE DU CANYON", "ARCHE DE PIERRE"]);
+    expect(shapes).toHaveLength(4);
     const [x, y] = toMapAt("territory", SITES.arch.x, SITES.arch.z);
     expect(shapes).toContainEqual({ kind: "circle", x, y, r: 13, tone: "ink", fill: false, dashed: false });
     expect(pickedSite(withFound(start, ["seep", "arch"]), { ...territory, selected: 3 })).toBe(SITES.arch);
     expect(pickedSite(start, territory)).toBeNull();
-    expect(texts(siteShapes(withFound(start, ["belvedere", "arch"]), { scale: "camp", selected: 0 }))).toEqual(["BELVEDERE DU CANYON"]);
+    expect(siteShapes(withFound(start, ["belvedere", "arch"]), { scale: "camp", selected: 0 })).toHaveLength(2);
+    expect(siteShapes(withFound(start, ["belvedere"]), { scale: "camp", selected: 0, pan: [508, 0] })).toEqual([]);
+  });
+
+  it("names the sites drawn, the one picked first, above its circle or round it", () => {
+    const known = withFound(start, ["seep", "arch"]);
+    const labels = siteLabels(known, { ...territory, selected: 1 });
+    expect(labels.map(({ words, tone }) => [words, tone])).toEqual([
+      ["ARCHE DE PIERRE", "ink"],
+      ["SOURCE DU CANYON", "warning"],
+    ]);
+    const [x, y] = toMapAt("territory", SITES.arch.x, SITES.arch.z);
+    expect(labels[0].spots[0]).toEqual({ x, y: y - 13 - 8, align: "center" });
+    expect(labels[0].spots).toHaveLength(4);
+    expect(siteMarks(known, territory)).toContainEqual([x - 3, y - 3, x + 3, y + 3]);
   });
 });
 
@@ -78,7 +92,14 @@ describe("panelShapes", () => {
     const words = texts(panelShapes(start, territory));
     expect(words[0]).toMatch(/^0 \/ 10 SITES · \d/);
     expect(words).toContain("AUCUN SITE CONNU");
-    expect(words).toContain("T : ECHELLE CAMP");
+    expect(words).toContain("T, MOLETTE : ECHELLE CAMP");
+    expect(words).not.toContain("CHIFFRE, HAUT BAS : SITE");
+    expect(words).not.toContain("ENTREE : ENVOYER LA MULE");
+  });
+
+  it("offers the keys that pick a site only once there are two to pick from", () => {
+    expect(texts(panelShapes(withFound(start, ["seep"]), territory))).not.toContain("CHIFFRE, HAUT BAS : SITE");
+    expect(texts(panelShapes(withFound(start, ["seep", "arch"]), territory))).toContain("CHIFFRE, HAUT BAS : SITE");
   });
 
   it("lists the sites by digit, the one picked on a bright band, and the expedition there", () => {

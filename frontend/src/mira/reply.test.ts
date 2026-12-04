@@ -23,11 +23,9 @@ describe("reply", () => {
     expect(answer("help")).toBe(answer("Salut !"));
   });
 
-  it("answers what to do now with MIRA's most pressing suggestion and how to act on it", () => {
-    expect(reply("aide", DAWN).lines).toEqual([
-      expect.stringMatching(/^MAINTENANT : BATTERIES VIDES A \d\d:\d\d/),
-      "O : OUI. N : NON.",
-    ]);
+  it("answers what to do now with MIRA's most pressing suggestion, without a question of its own", () => {
+    // O and N answer the proposal shown only: a second yes or no here could be taken for an answer to it.
+    expect(reply("aide", DAWN).lines).toEqual([expect.stringMatching(/^MAINTENANT : BATTERIES VIDES A \d\d:\d\d/)]);
     expect(reply("je fais quoi faire ?", DAWN).lines[0]).toMatch(/^MAINTENANT : /);
     expect(reply("aide", { ...DAWN, mission: { ...DAWN.mission, outcome: "won" } }).lines).toEqual([]);
   });
@@ -43,6 +41,7 @@ describe("reply", () => {
       crisis: null,
     } as const;
     expect(nowLines([step])).toEqual(["MAINTENANT : ATTENDS."]);
+    expect(nowLines([{ ...step, hint: "Ouvre la carte." }])).toEqual(["MAINTENANT : ATTENDS.", "OUVRE LA CARTE."]);
   });
 
   it("answers each subject from the mission, ending with one advice", () => {

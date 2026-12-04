@@ -23,9 +23,11 @@ services:
       GROQ_API_KEY: ${GROQ_API_KEY:-}
       MISTRAL_API_KEY: ${MISTRAL_API_KEY:-}
       OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
-      # The models that follow the rules of the game first; the small ones only
-      # answer when the others are rate-limited, as they drift from the prompt.
-      TOOL_MODEL_FALLBACKS: ${AI_GATEWAY_TOOL_MODELS:-gemini:gemini-3.5-flash,groq:openai/gpt-oss-120b,gemini:gemini-3.5-flash-lite,groq:openai/gpt-oss-20b,gemini:gemini-3.1-flash-lite,mistral:ministral-8b-latest,openrouter:openrouter/free,mistral:ministral-3b-latest}
+      # Ordered by what answers MIRA well and fast on free tiers: gpt-oss-120b
+      # follows the rules of the game in half a second. The Gemini flash
+      # models above "lite" are left out: on a free key they hang past the 15 s
+      # the backend waits, and MIRA then falls back to her script.
+      TOOL_MODEL_FALLBACKS: ${AI_GATEWAY_TOOL_MODELS:-groq:openai/gpt-oss-120b,gemini:gemini-3.5-flash-lite,groq:openai/gpt-oss-20b,gemini:gemini-3.1-flash-lite,mistral:ministral-8b-latest,openrouter:openrouter/free,mistral:ministral-3b-latest}
       # Free-tier Groq refuses a request over 8000 tokens: skipped rather than
       # spent on a refusal.
       MODEL_TOKEN_LIMITS: ${AI_GATEWAY_MODEL_TOKEN_LIMITS-groq:openai/gpt-oss-120b=8000,groq:openai/gpt-oss-20b=8000}

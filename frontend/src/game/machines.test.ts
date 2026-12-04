@@ -34,10 +34,10 @@ describe("batteries of the machines", () => {
     expect(run(state, 70).machines.scout.battery).toBeCloseTo(85);
   });
 
-  it("keeps a drone in the air about two real minutes before it flies home", () => {
+  it("keeps a drone in the air about four and a half real minutes before it flies home", () => {
     const state = withMachines({ drone1: { deployed: true } });
-    expect(run(state, 110 * MISSION_MINUTES_PER_SECOND).machines.drone1.deployed).toBe(true);
-    const back = run(state, 121 * MISSION_MINUTES_PER_SECOND).machines.drone1;
+    expect(run(state, 250 * MISSION_MINUTES_PER_SECOND).machines.drone1.deployed).toBe(true);
+    const back = run(state, 270 * MISSION_MINUTES_PER_SECOND).machines.drone1;
     expect(back).toMatchObject({ deployed: false, status: "ok" });
     expect(back.battery).toBeLessThan(DRONE_RETURN_BATTERY);
   });

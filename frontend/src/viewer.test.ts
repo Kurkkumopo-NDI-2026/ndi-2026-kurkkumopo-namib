@@ -297,6 +297,27 @@ describe("focusing a monitor", () => {
     viewer.render(1, found);
   });
 
+  it("zooms the map with the wheel and moves the map of the camp with the mouse, on the map only", () => {
+    const texts: string[] = [];
+    const viewer = createViewer(wall(), fakeRenderer().renderer, () => fakeCanvas(texts), () => undefined, () => undefined);
+    viewer.resize(1600, 900);
+    const titles = () => texts.filter((words) => words === "CARTE DU RAID").length;
+    viewer.render(0, mission);
+    expect(viewer.zoom(-100)).toBe(false);
+    viewer.focusOn("Screen_Map");
+    viewer.render(1, mission);
+    expect(viewer.zoom(0)).toBe(false);
+    expect(viewer.zoom(-100)).toBe(true);
+    viewer.render(2, mission);
+    expect(titles()).toBe(1);
+    viewer.look(-300, 40);
+    viewer.render(3, mission);
+    expect(titles()).toBe(2);
+    expect(viewer.zoom(100)).toBe(true);
+    viewer.render(4, mission);
+    expect(texts).toContain("CARTE DU TERRITOIRE");
+  });
+
   it("ignores clicks while the picture is broken", () => {
     const { viewer } = setup();
     viewer.render(0, mission);
@@ -361,6 +382,25 @@ describe("typing on the Minitel", () => {
     viewer.render(6, found);
     viewer.render(20, found);
     expect(texts).toContain("MIRA> DECOUVERTE : ARCHE DE PIERRE.");
+  });
+
+  it("keeps what she found for after the question waiting, and writes an alert alone in its place", () => {
+    const { viewer, texts } = setupMinitel();
+    viewer.render(5, mission);
+    const found = { ...mission, exploration: { ...mission.exploration, found: [{ site: "arch" as const, day: 1, minute: 300 }] } };
+    viewer.say(["JE PROPOSE : RAPPELER LA MULE."], "question");
+    viewer.render(6, found, true);
+    viewer.render(20, found, true);
+    expect(texts).not.toContain("MIRA> DECOUVERTE : ARCHE DE PIERRE.");
+    expect(texts).toContain("MIRA> JE PROPOSE : RAPPELER LA MULE.");
+    viewer.render(21, found);
+    viewer.render(40, found);
+    expect(texts).toContain("MIRA> DECOUVERTE : ARCHE DE PIERRE.");
+    viewer.alert(["!! TEMPETE DE SABLE"]);
+    viewer.render(40.1, found);
+    expect(texts.at(-1)).toBe("ALERTE");
+    viewer.render(50, found);
+    expect(texts.slice(-3)).toEqual(["MIRA> !! TEMPETE DE SABLE", expect.stringMatching(/^> _?$/), expect.any(String)]);
   });
 
   it("keeps talking while the player is elsewhere", () => {

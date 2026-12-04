@@ -5,6 +5,7 @@ import { CANYON_VIEWS } from "../game/survey";
 import { ZONES } from "../game/zones";
 import { VIPER } from "../scene/outdoor";
 import { type Fix, type Fixes, trackFixes } from "./mapFixes";
+import { toMapAt } from "./mapDraw";
 import { MAP_SIZE, mapShapes, type Shape, toMap } from "./mapShapes";
 
 const mission = startMission(3);
@@ -99,13 +100,17 @@ describe("mapShapes", () => {
 
   it("marks the views of the canyon left to photograph, with their names, until their photo is taken", () => {
     const shot = { ...mission, survey: { ...mission.survey, shots: [0] } };
-    const shapes = mapShapes(shot, fixes);
-    const [x, y] = toMap(CANYON_VIEWS[1].x, CANYON_VIEWS[1].z);
+    const shapes = mapShapes(shot, fixes, { scale: "territory", selected: 0 });
+    const [x, y] = toMapAt("territory", CANYON_VIEWS[1].x, CANYON_VIEWS[1].z);
     expect(shapes).toContainEqual({ kind: "rect", x: x - 6, y: y - 6, width: 12, height: 12, tone: "ink", fill: false });
     expect(textShape(shapes, "PHOTO SOURCE")).toMatchObject({ x: x + 12, y, tone: "ink" });
     expect(texts(shapes)).toContain("PHOTO EMBOUCHURE");
     expect(texts(shapes)).not.toContain("PHOTO BELVEDERE");
     expect(texts(shapes)).toContain("DUNE 7");
+  });
+
+  it("leaves out the views of the canyon out of the frame of the camp", () => {
+    expect(texts(mapShapes(mission, fixes)).filter((words) => words.startsWith("PHOTO "))).toEqual(["PHOTO BELVEDERE", "PHOTO A PRENDRE"]);
   });
 
   it("draws the equipment of the camp where it stands, and none of the rocks", () => {
@@ -123,7 +128,7 @@ describe("mapShapes", () => {
     const at = toMap(10, 0);
     expect(marker(shapes, at)).toMatchObject({ tone: "ink", fill: true });
     expect(shapes).toContainEqual({ kind: "line", points: [at, [at[0] + 14, at[1]]], tone: "ink", width: 2 });
-    expect(texts(shapes)).toEqual(expect.arrayContaining(["MULE", "CH2019", "D1", "D2", "LIAISON : EN DIRECT"]));
+    expect(texts(shapes)).toEqual(expect.arrayContaining(["MULE CH2019 D1 D2", "LIAISON : EN DIRECT"]));
     expect(texts(shapes).join()).not.toContain("LIAISON PERDUE");
   });
 
@@ -143,7 +148,7 @@ describe("mapShapes", () => {
     const old = fixesAt(10, 0, { ...mission, minute: 860 });
     const shapes = mapShapes({ ...lost, minute: 900 }, old);
     expect(marker(shapes, toMap(10, 0))).toMatchObject({ tone: "dim", fill: false });
-    expect(texts(shapes)).toContain("14:20");
+    expect(texts(shapes)).toContain("MULE CH2019 D1 D2 14:20");
     expect(texts(shapes)).toContain("LIAISON PERDUE · DERNIERES POSITIONS CONNUES");
     expect(texts(shapes)).not.toContain("LIAISON : EN DIRECT");
   });
@@ -153,7 +158,7 @@ describe("mapShapes", () => {
     const at: Record<MachineId, Fix> = { ...fixes, scout: { ...fixes.scout, x: -20, z: 20 } };
     const shapes = mapShapes(broken, at);
     expect(marker(shapes, toMap(-20, 20))).toMatchObject({ tone: "danger", fill: true });
-    expect(texts(shapes)).toContain("CH2019 PANNE");
+    expect(textShape(shapes, "CH2019 PANNE").tone).toBe("danger");
   });
 
   it("hatches the map and says so while a storm blows", () => {
@@ -183,13 +188,55 @@ describe("mapShapes", () => {
   });
 });
 
+describe("the map moved over the territory", () => {
+  it("moves the ground under the frame, and keeps what falls out of it inside the frame", () => {
+    const view = { scale: "camp" as const, selected: 0, pan: [-200, 0] as const };
+    const shapes = mapShapes(mission, fixes, view);
+    const [x, y] = toMap(ZONES.camp.x, ZONES.camp.z);
+    expect(shapes).toContainEqual({ kind: "circle", x: x + 200, y, r: 88, tone: "dim", fill: false, dashed: true });
+    const clip = shapes.findIndex((shape) => shape.kind === "clip");
+    const unclip = shapes.findIndex((shape) => shape.kind === "unclip");
+    expect(shapes[clip]).toEqual({ kind: "clip", x: 16, y: 52, width: 540, height: 448, tone: "back" });
+    expect(shapes.slice(clip, unclip).some((shape) => shape.kind === "circle" && shape.r === 88)).toBe(true);
+    expect(shapes.filter((shape) => shape.kind === "relief")[0]).toMatchObject({ column: -4, cropX: 56 });
+  });
+
+  it("writes no name over another", () => {
+    const busy = { ...mission, exploration: { ...mission.exploration, found: [{ site: "belvedere" as const, day: 1, minute: 0 }] } };
+    for (const view of [{ scale: "territory" as const, selected: 0 }, { scale: "camp" as const, selected: 0 }]) {
+      const shapes = mapShapes(busy, fixes, view);
+      const clip = shapes.findIndex((shape) => shape.kind === "clip");
+      const unclip = shapes.findIndex((shape) => shape.kind === "unclip");
+      const plates = shapes.slice(clip, unclip).filter((shape) => shape.kind === "rect" && shape.tone === "back" && shape.fill);
+      for (const [rank, a] of plates.entries()) {
+        for (const b of plates.slice(rank + 1)) {
+          if (a.kind === "rect" && b.kind === "rect") {
+            const apart = a.x + a.width <= b.x || b.x + b.width <= a.x || a.y + a.height <= b.y || b.y + b.height <= a.y;
+            expect(apart).toBe(true);
+          }
+        }
+      }
+    }
+  });
+
+  it("says a lost link under the frame, outlined in red, and leaves the map in sight", () => {
+    const shapes = mapShapes(lost, fixes);
+    const said = textShape(shapes, "LIAISON PERDUE · DERNIERES POSITIONS CONNUES");
+    expect(said.y).toBeGreaterThan(500);
+    expect(shapes).toContainEqual({ kind: "rect", x: 16, y: 52, width: 540, height: 448, tone: "danger", fill: false });
+    expect(shapes.some((shape) => shape.kind === "rect" && shape.fill && shape.tone === "danger" && shape.y < 500)).toBe(false);
+  });
+});
+
 describe("the map of the territory", () => {
   const territory = { scale: "territory" as const, selected: 0 };
 
   it("lays the relief under the frame, then the dark of the territory not explored", () => {
     const shapes = mapShapes(mission, fixes, territory);
-    expect(shapes[4]).toEqual({ kind: "relief", scale: "territory", x: 16, y: 52, width: 540, height: 448, tone: "back" });
-    expect(shapes[5]).toMatchObject({ kind: "rect", tone: "back", fill: true });
+    expect(shapes[4]).toMatchObject({ kind: "relief", scale: "territory", column: 0, row: 0, x: 16, y: 52 });
+    const fog = shapes.findIndex((shape, index) => index > 4 && shape.kind !== "relief");
+    expect(shapes.slice(4, fog).every((shape) => shape.kind === "relief")).toBe(true);
+    expect(shapes[fog]).toMatchObject({ kind: "rect", tone: "back", fill: true });
     expect(texts(shapes)).toContain("CARTE DU TERRITOIRE");
     expect(texts(shapes)).toContain("100 M");
   });
@@ -205,6 +252,6 @@ describe("the map of the territory", () => {
     const names = texts(mapShapes(mission, fixes, territory));
     expect(names).toContain("AUCUN SITE CONNU");
     expect(names).not.toContain("LEGENDE");
-    expect(texts(mapShapes(mission, fixes))).toContain("T : ECHELLE TERRITOIRE");
+    expect(texts(mapShapes(mission, fixes))).toEqual(expect.arrayContaining(["T, MOLETTE : TERRITOIRE", "SOURIS : DEPLACER LA CARTE"]));
   });
 });

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { DECISIONS_KEPT, decide, openCrisis, runCountdown, STORM_MINUTES } from "./decisions";
 import { KIT_CHECK_MINUTE, KIT_FIX_MINUTES } from "./kit";
 import { carryOn, keepAway, trackSnake } from "./snake";
-import { DAY_END, type MachineStatus, type MissionState, startMission } from "./state";
+import { DAY_END, DAY_SECONDS, type MachineStatus, type MissionState, startMission } from "./state";
 import { noteReaction, runVigilance } from "./vigilance";
 
 const SAFE = 0;
@@ -221,7 +221,7 @@ describe("runCountdown", () => {
   });
 
   it("does not wait the full time for an unresponsive explorer", () => {
-    const unresponsive = runVigilance(noteReaction(stormAt(2019), 30, 30), 180);
+    const unresponsive = runVigilance(noteReaction(stormAt(2019), 30, 30), 0.65 * DAY_SECONDS);
     expect(runCountdown(unresponsive, 5).crises[0].secondsLeft).toBe(15);
     const state = runCountdown(unresponsive, 10);
     expect(state.crises).toEqual([]);

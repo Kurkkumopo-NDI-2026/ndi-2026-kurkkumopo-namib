@@ -133,6 +133,7 @@ describe("advance", () => {
       "LA VISITE EST FINIE. JOUR 1 : A TOI DE JOUER.",
       "OBJECTIF ET ETAPES : ECRAN CHECK-LIST.",
       "QUAND JE PROPOSE UN ORDRE : O POUR OUI, N POUR NON.",
+      "TAPE CODE : RELIER UNE IA DU QG AU CAMP.",
     ]);
   });
 
@@ -145,9 +146,10 @@ describe("advance", () => {
       "OBJECTIF : CARTOGRAPHIER LE CANYON.",
       "OBJECTIF ET ETAPES : ECRAN CHECK-LIST.",
       "QUAND JE PROPOSE UN ORDRE : O POUR OUI, N POUR NON.",
+      "TAPE CODE : RELIER UNE IA DU QG AU CAMP.",
     ]);
     const noObjective = { ...DAWN, objectives: [] };
-    expect(advance(at(2), { kind: "skip" }, noObjective).lines).toHaveLength(3);
+    expect(advance(at(2), { kind: "skip" }, noObjective).lines).toHaveLength(4);
     expect(advance(tutorial, WALKTHROUGH[2][0], DAWN)).toEqual({ tutorial, lines: [] });
     expect(advance(tutorial, { kind: "skip" }, DAWN)).toEqual({ tutorial, lines: [] });
   });
