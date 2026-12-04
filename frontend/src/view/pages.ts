@@ -38,12 +38,25 @@ const STATUS_NAMES: Readonly<Record<MachineStatus, string>> = { ok: "OK", degrad
 const STATUS_TONES: Readonly<Record<MachineStatus, Tone | null>> = { ok: null, degraded: "warning", down: "danger" };
 const VIGILANCE_TONES: Readonly<Record<VigilanceLevel, Tone | null>> = { alert: null, tired: "warning", unresponsive: "danger" };
 
+/** Texts already shouted: the live monitors rebuild the same lines on every frame. */
+const shouted = new Map<string, string>();
+/** Enough for every line of every tube; past it the cache starts over. */
+const SHOUTED_MOST = 1024;
+
 /** Upper case without accents: the tubes only know plain capitals. */
 export function shout(text: string): string {
-  return text
-    .normalize("NFD")
-    .replaceAll(/\p{M}/gu, "")
-    .toUpperCase();
+  let loud = shouted.get(text);
+  if (loud === undefined) {
+    loud = text
+      .normalize("NFD")
+      .replaceAll(/\p{M}/gu, "")
+      .toUpperCase();
+    if (shouted.size >= SHOUTED_MOST) {
+      shouted.clear();
+    }
+    shouted.set(text, loud);
+  }
+  return loud;
 }
 
 /** Cuts a line that would run off the tube after its last whole word, and ends it with a dot. */

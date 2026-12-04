@@ -50,6 +50,13 @@ describe("text helpers", () => {
     expect(shout("Éoliennes freinées à l'arrêt")).toBe("EOLIENNES FREINEES A L'ARRET");
   });
 
+  it("keeps shouting right past the size of its cache", () => {
+    for (let n = 0; n < 1100; n += 1) {
+      expect(shout(`Étape ${n}`)).toBe(`ETAPE ${n}`);
+    }
+    expect(shout("Éoliennes freinées à l'arrêt")).toBe("EOLIENNES FREINEES A L'ARRET");
+  });
+
   it("cuts a long line after its last whole word", () => {
     expect(clip("COURT", 10)).toBe("COURT");
     expect(clip("RIEN NE CASSE, MAIS", 15)).toBe("RIEN NE CASSE.");
