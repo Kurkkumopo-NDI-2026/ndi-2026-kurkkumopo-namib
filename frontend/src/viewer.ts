@@ -79,6 +79,7 @@ import {
   surveyCamera,
   telemetry,
 } from "./view/feed";
+import { discoveryLines } from "./view/discovery";
 import { applyLook, droneYaw, GIMBAL, type Look, tiltGimbal } from "./view/look";
 import { menuLines, type PilotMenu, pilotAction } from "./view/pilot";
 import { pilotTarget, pointerOn } from "./view/pointer";
@@ -487,6 +488,10 @@ export function createViewer(
       now = seconds;
       lastMission = mission;
       const change = shown && newsOf(shown, mission);
+      const found = shown ? discoveryLines(shown, mission) : [];
+      if (found.length > 0) {
+        minitel.say(found, now);
+      }
       if (change) {
         news = { about: change, until: seconds + NEWS_SECONDS };
       }

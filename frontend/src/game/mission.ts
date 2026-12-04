@@ -2,6 +2,7 @@ import { workPace } from "./kit";
 import { ENERGY_CAPACITY, type MachineId, type MissionState, type Objective, startMission } from "./state";
 import { mappedShare } from "./survey";
 import { BODY_TEMPERATURE, HEAT_STROKE } from "./survival";
+import { relayPace, sitesShare, territoryShare } from "./territory";
 
 /** What does the work of an objective: a machine, or the antenna that sends the report. */
 export type Worker = MachineId | "antenna";
@@ -41,7 +42,8 @@ function advance(objective: Objective, state: MissionState, minutes: number): Ob
   if (!work?.workers.some((worker) => atWork(state, worker))) {
     return objective;
   }
-  const progress = Math.min(1, objective.progress + (minutes / work.minutes) * workPace(state));
+  const pace = workPace(state) * relayPace(state, objective.id);
+  const progress = Math.min(1, objective.progress + (minutes / work.minutes) * pace);
   return { ...objective, progress, done: progress === 1 };
 }
 
@@ -60,8 +62,11 @@ export function advanceObjectives(state: MissionState, minutes: number, before: 
 const OBJECTIVES_POINTS = 500;
 const STORES_POINTS = 250;
 const CONDITION_POINTS = 250;
+/** Exploring counts as much as the stores: the sites found most, the share of the territory seen the rest. */
+const SITES_POINTS = 150;
+const TERRITORY_POINTS = 100;
 /** As much as all the rest: a lost mission always scores less than a won one. */
-export const WIN_BONUS = OBJECTIVES_POINTS + STORES_POINTS + CONDITION_POINTS;
+export const WIN_BONUS = OBJECTIVES_POINTS + STORES_POINTS + CONDITION_POINTS + SITES_POINTS + TERRITORY_POINTS;
 
 /** Stores are counted against what the camp had at the start, energy against what it can hold. */
 const FULL_STORES = { ...startMission(0).resources, energy: ENERGY_CAPACITY };
@@ -81,9 +86,14 @@ function condition({ explorer }: MissionState): number {
   return (share(explorer.hydration, 100) + coolness) / 2;
 }
 
-/** Final score: objectives done, stores left and Stéphane's condition, plus a bonus once won. */
+function explored(state: MissionState): number {
+  return sitesShare(state) * SITES_POINTS + territoryShare(state) * TERRITORY_POINTS;
+}
+
+/** Final score: objectives done, stores left, Stéphane's condition and the territory explored, plus a bonus once won. */
 export function score(state: MissionState): number {
   const done = state.objectives.filter((objective) => objective.done).length / state.objectives.length;
-  const points = done * OBJECTIVES_POINTS + storesLeft(state) * STORES_POINTS + condition(state) * CONDITION_POINTS;
+  const kept = storesLeft(state) * STORES_POINTS + condition(state) * CONDITION_POINTS;
+  const points = done * OBJECTIVES_POINTS + kept + explored(state);
   return Math.round(points) + (state.outcome === "won" ? WIN_BONUS : 0);
 }

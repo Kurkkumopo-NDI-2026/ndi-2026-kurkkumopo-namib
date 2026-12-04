@@ -1,4 +1,5 @@
 import { DRONE_RETURN_BATTERY } from "../game/machines";
+import { destination } from "../game/sites";
 import type { MachineId, MissionState, Stick } from "../game/state";
 import {
   DUNE_CELLS,
@@ -11,6 +12,7 @@ import { inZone, ZONES } from "../game/zones";
 import type { Vision } from "../scene/crt";
 import type { News } from "../scene/drone";
 import { MACHINE_NAMES, machineActivity } from "./activity";
+import { discoveryNote } from "./discovery";
 import { shout } from "./pages";
 import type { PilotMenu } from "./pilot";
 
@@ -134,7 +136,7 @@ function surveyStatus(mission: MissionState, drone: SurveyDrone): string {
     case "map":
       return `AUTOPILOTE · CARTOGRAPHIE ${cells}`;
     case "goto": {
-      const zone = ZONES[autopilot.zone];
+      const zone = destination(autopilot.zone);
       const distance = Math.round(Math.hypot(zone.x - drone.x, zone.z - drone.z));
       return `AUTOPILOTE · CAP SUR ${shout(zone.label)} · ${distance} M`;
     }
@@ -179,7 +181,7 @@ export function feedNotes(mission: MissionState, camera: CameraId): readonly str
   if (drone?.machine !== camera) {
     return [];
   }
-  const notes: string[] = [];
+  const notes: string[] = [...discoveryNote(mission)];
   const battery = Math.round(mission.machines[camera].battery);
   if (battery < BATTERY_WARNING) {
     notes.push(`BATTERIE ${battery} % · RETOUR A ${DRONE_RETURN_BATTERY} %`);

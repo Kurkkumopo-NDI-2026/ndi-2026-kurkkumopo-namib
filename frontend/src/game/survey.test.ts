@@ -24,6 +24,7 @@ import {
   surveyDrone,
   TURN_RATE,
 } from "./survey";
+import { SITES } from "./sites";
 import { inZone, PLAY_AREA, ZONES } from "./zones";
 
 /** The explorer's stick: forward, right, up, and a turn of the heading. */
@@ -299,6 +300,13 @@ describe("the autopilot", () => {
     const heading = Math.atan2(ZONES.sampling.z - LAUNCH.z, ZONES.sampling.x - LAUNCH.x);
     expect(there.survey.heading).toBeCloseTo(heading);
     expect(flySurvey(there, 1).survey).toMatchObject({ x: ZONES.sampling.x, z: ZONES.sampling.z });
+  });
+
+  it("flies to a site discovered as to a zone", () => {
+    const start = engage(flyingAt(LAUNCH.x, LAUNCH.z, 0), { mode: "goto", zone: "belvedere" });
+    const route = Math.hypot(SITES.belvedere.x - LAUNCH.x, SITES.belvedere.z - LAUNCH.z);
+    const there = wait(start, route / DRONE_SPEED + 3);
+    expect(there.survey).toMatchObject({ x: SITES.belvedere.x, z: SITES.belvedere.z, autopilot: null });
   });
 
   it("flies to a zone slower with a faulty kit, at the cruise height", () => {

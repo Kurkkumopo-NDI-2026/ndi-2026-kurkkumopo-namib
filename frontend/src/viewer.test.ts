@@ -335,6 +335,15 @@ describe("typing on the Minitel", () => {
     expect(texts).toContain("MIRA> JE SUIS MIRA.");
   });
 
+  it("has MIRA tell of a site the drone just discovered", () => {
+    const { viewer, texts } = setupMinitel();
+    viewer.render(5, mission);
+    const found = { ...mission, exploration: { ...mission.exploration, found: [{ site: "arch" as const, day: 1, minute: 300 }] } };
+    viewer.render(6, found);
+    viewer.render(20, found);
+    expect(texts).toContain("MIRA> DECOUVERTE : ARCHE DE PIERRE.");
+  });
+
   it("keeps talking while the player is elsewhere", () => {
     const { viewer, texts } = setupMinitel();
     viewer.render(5, mission);

@@ -1,4 +1,5 @@
-import type { ZoneId } from "./zones";
+import { type Exploration, startExploration } from "./exploration";
+import type { Destination } from "./sites";
 
 /** Days of the raid, as in the brief of the mission: four days out of the camp. */
 export const RAID_DAYS = 4;
@@ -189,7 +190,7 @@ export type Stick = -1 | 0 | 1;
 export type Autopilot =
   | { readonly mode: "mira" }
   | { readonly mode: "map" }
-  | { readonly mode: "goto"; readonly zone: ZoneId }
+  | { readonly mode: "goto"; readonly zone: Destination }
   | { readonly mode: "follow"; readonly machine: MachineId };
 
 /** The drone that maps Dune 7, as flown by the explorer or by the autopilot. */
@@ -252,6 +253,8 @@ export interface MissionState {
   readonly objectives: readonly Objective[];
   readonly vigilance: VigilanceRecord;
   readonly survey: Survey;
+  /** The territory around the camp as the survey drone revealed it, and the trip of the mule to a site. */
+  readonly exploration: Exploration;
 }
 
 const DEVICES: Readonly<Record<DeviceId, Device>> = {
@@ -314,5 +317,6 @@ export function startMission(seed: number): MissionState {
       mapped: [],
       autopilot: null,
     },
+    exploration: startExploration(),
   };
 }

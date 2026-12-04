@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { applyCommand } from "./commands";
+import { type Exploration, TERRITORY_CELLS } from "./exploration";
 import { advanceObjectives, atWork, score, WIN_BONUS, WORK } from "./mission";
+import { SITE_IDS } from "./sites";
 import { type MachineId, type MissionState, startMission } from "./state";
 import { DUNE_CELLS } from "./survey";
 import { HEAT_STROKE } from "./survival";
@@ -50,6 +52,16 @@ describe("advanceObjectives", () => {
     expect(objective(work(off, 60), "report")?.progress).toBe(0);
     const flat = { ...onDay(4), resources: { ...onDay(4).resources, energy: 0 } };
     expect(objective(work(flat, 60), "report")?.progress).toBe(0);
+  });
+
+  it("sends the report twice as fast once the summit relays the radio, and nothing else", () => {
+    const found = [{ site: "summit" as const, day: 1, minute: 400 }];
+    const relayed = (day: number): MissionState => ({
+      ...send(onDay(day), "mule", true),
+      exploration: { ...startMission(1).exploration, found },
+    });
+    expect(objective(work(relayed(4), 30), "report")?.done).toBe(true);
+    expect(objective(work(relayed(2), 45), "panels")?.progress).toBe(0.5);
   });
 
   it("works slower after a sortie left with a faulty item, and waits while it is fixed", () => {
@@ -104,46 +116,61 @@ describe("atWork", () => {
 });
 
 describe("score", () => {
-  const allDone = startMission(1).objectives.map((item) => ({ ...item, done: true, progress: 1 }));
+  /** The raid at its start, but with nothing of the territory known, so that exploring adds nothing yet. */
+  const blank: MissionState = { ...startMission(1), exploration: { ...startMission(1).exploration, explored: [] } };
+  const everywhere: Exploration = {
+    explored: TERRITORY_CELLS.map((_, index) => index),
+    found: SITE_IDS.map((site) => ({ site, day: 1, minute: 400 })),
+    hauled: [],
+    expedition: null,
+  };
+  const allDone = blank.objectives.map((item) => ({ ...item, done: true, progress: 1 }));
   const empty = { energy: 0, water: 0, fuel: 0, parts: 0 };
 
   it("counts the stores at the start and a fit explorer, with no objective done yet", () => {
     // Energy: 8 of 12 kWh; water, fuel and parts all there; hydration 100, body at 37 °C.
-    expect(score(startMission(1))).toBe(Math.round(((8 / 12 + 3) / 4) * 250 + 250));
+    expect(score(blank)).toBe(Math.round(((8 / 12 + 3) / 4) * 250 + 250));
   });
 
   it("weighs the objectives done most", () => {
-    const half = startMission(1).objectives.map((item, index) => ({ ...item, done: index < 2 }));
-    expect(score({ ...startMission(1), objectives: half }) - score(startMission(1))).toBe(250);
+    const half = blank.objectives.map((item, index) => ({ ...item, done: index < 2 }));
+    expect(score({ ...blank, objectives: half }) - score(blank)).toBe(250);
   });
 
   it("counts what is left of the stores, capped at what the camp started with", () => {
-    const spent = { ...startMission(1), resources: { ...startMission(1).resources, water: 6, fuel: 0 } };
-    expect(score(startMission(1)) - score(spent)).toBe(Math.round((0.5 / 4 + 1 / 4) * 250));
-    const rich = { ...startMission(1), resources: { energy: 99, water: 99, fuel: 99, parts: 99 } };
+    const spent = { ...blank, resources: { ...blank.resources, water: 6, fuel: 0 } };
+    expect(score(blank) - score(spent)).toBe(Math.round((0.5 / 4 + 1 / 4) * 250));
+    const rich = { ...blank, resources: { energy: 99, water: 99, fuel: 99, parts: 99 } };
     expect(score(rich)).toBe(500);
   });
 
   it("counts Stéphane's condition", () => {
-    const weak = { ...startMission(1), explorer: { hydration: 50, temperature: 38.5 } };
-    expect(score(startMission(1)) - score(weak)).toBe(125);
+    const weak = { ...blank, explorer: { hydration: 50, temperature: 38.5 } };
+    expect(score(blank) - score(weak)).toBe(125);
+  });
+
+  it("counts the sites found and the share of the territory seen", () => {
+    const half: Exploration = { ...everywhere, explored: everywhere.explored.slice(0, 128), found: everywhere.found.slice(0, 5) };
+    expect(score({ ...blank, exploration: half }) - score(blank)).toBe(75 + 50);
+    expect(score({ ...blank, exploration: everywhere }) - score(blank)).toBe(250);
   });
 
   it("adds a bonus to a won mission", () => {
-    expect(score({ ...startMission(1), outcome: "won" })).toBe(score(startMission(1)) + WIN_BONUS);
+    expect(score({ ...blank, outcome: "won" })).toBe(score(blank) + WIN_BONUS);
   });
 
   it("scores a lost mission below a won one in every case", () => {
     const bestHeatLoss: MissionState = {
-      ...startMission(1),
+      ...blank,
       outcome: "lost",
       objectives: allDone,
       resources: { energy: 12, water: 12, fuel: 10, parts: 3 },
       explorer: { hydration: 100, temperature: HEAT_STROKE },
+      exploration: everywhere,
     };
     const bestThirstLoss: MissionState = { ...bestHeatLoss, resources: { ...bestHeatLoss.resources, water: 0 } };
     const worstWin: MissionState = {
-      ...startMission(1),
+      ...blank,
       outcome: "won",
       resources: empty,
       explorer: { hydration: 0, temperature: HEAT_STROKE },
