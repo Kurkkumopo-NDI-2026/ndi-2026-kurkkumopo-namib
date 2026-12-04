@@ -131,12 +131,13 @@ describe("alerts", () => {
 });
 
 describe("robots", () => {
-  it("gives one line per machine, with nothing to do while they are fine", () => {
+  it("gives one line per machine and where the map is, with nothing to do while they are fine", () => {
     expect(ANSWERS.robots(MISSION).lines).toEqual([
       "Mule QrX16 : 100 %, AU CAMP, OK.",
       "Éclaireur CH2019 : 100 %, DEHORS, OK.",
       "Drone 1 : 100 %, DEHORS, OK.",
       "Drone 2 : 100 %, AU CAMP, OK.",
+      "CARTE : ECRAN A GAUCHE DU BUREAU.",
     ]);
     expect(ANSWERS.robots(MISSION).advice.text).toBe("TOUT TOURNE, RIEN A FAIRE.");
     expect(why("robots", MISSION)).toContain("SOUS 20 %");
@@ -144,7 +145,7 @@ describe("robots", () => {
 
   it("advises on a machine in trouble", () => {
     const degraded = withMachine(MISSION, "drone2", { status: "degraded" });
-    expect(said("robots", degraded)).toContain("Drone 2 : 100 %, AU CAMP, DEGRADE. REPARE Drone 2.");
+    expect(said("robots", degraded)).toContain("Drone 2 : 100 %, AU CAMP, DEGRADE. CARTE : ECRAN A GAUCHE DU BUREAU. REPARE Drone 2.");
   });
 });
 

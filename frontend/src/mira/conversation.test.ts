@@ -111,7 +111,7 @@ describe("a conversation", () => {
     }
     const lines = screenLines(state, LATER + 60);
     expect(lines).toHaveLength(ROWS + 1);
-    expect(lines.at(-3)).toBe("MIRA> DRONE 2 : 100 %, AU CAMP, OK.");
+    expect(lines.at(-3)).toBe("MIRA> CARTE : ECRAN A GAUCHE DU BUREAU.");
     expect(lines.at(-2)).toBe("MIRA> CONSEIL : TOUT TOURNE, RIEN A FAIRE.");
   });
 });
