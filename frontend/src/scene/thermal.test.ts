@@ -2,7 +2,7 @@ import { Color, Group, Mesh, MeshBasicMaterial, MeshLambertMaterial, Perspective
 import { describe, expect, it } from "vitest";
 import { type Machine, type MachineId, type MissionState, startMission } from "../game/state";
 import { buildOutdoor } from "./outdoor";
-import { campHeat, createThermal, heatOf, heatOfPart, KEEP_AS_DRAWN, paintHeat, sandHeat } from "./thermal";
+import { campHeat, createThermal, heatOf, heatOfPart, paintHeat, sandHeat } from "./thermal";
 import { fakeModels } from "./testModels";
 
 const dawn = startMission(1);
@@ -73,12 +73,8 @@ describe("createThermal", () => {
     const camera = new PerspectiveCamera();
     const label = new Mesh(undefined, new MeshBasicMaterial());
     camera.add(label);
-    const marks = new Group();
-    marks.name = KEEP_AS_DRAWN;
-    const mark = new Mesh(undefined, new MeshBasicMaterial());
-    marks.add(mark);
-    outdoor.scene.add(camera, marks);
-    return { scene: outdoor.scene, thermal: createThermal(outdoor.scene), label, mark };
+    outdoor.scene.add(camera);
+    return { scene: outdoor.scene, thermal: createThermal(outdoor.scene), label };
   }
 
   it("swaps every part of the scene to a heat material, the same for all the parts of one thing", () => {
@@ -97,13 +93,11 @@ describe("createThermal", () => {
     expect(terrain.material).toBe(sand);
   });
 
-  it("leaves the marks of Dune 7 and what hangs on the camera as drawn", () => {
-    const { thermal, label, mark } = setup();
+  it("leaves what hangs on the camera as drawn", () => {
+    const { thermal, label } = setup();
     const labelLook = label.material;
-    const markLook = mark.material;
     thermal.show(true, night);
     expect(label.material).toBe(labelLook);
-    expect(mark.material).toBe(markLook);
   });
 
   it("clears the fog and turns the sky cold while on, and gives them back after", () => {

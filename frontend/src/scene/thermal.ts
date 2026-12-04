@@ -20,8 +20,6 @@ const GENERATOR = 0.95;
 const SHIFTS: Partial<Record<ModelName, number>> = { "solar-array": 0.15, "water-tank": -0.06 };
 /** Share of their heat that the scene keeps as the light of the sun, so that shapes still read. */
 const SHADED = 0.35;
-/** Name of what the thermal pass leaves as it is: the marks of Dune 7, already drawn as hot or cold. */
-export const KEEP_AS_DRAWN = "DuneMarks";
 
 function clamp01(value: number): number {
   return Math.min(1, Math.max(0, value));
@@ -93,14 +91,14 @@ function ownerOf(node: Object3D, scene: Scene): Object3D {
 
 /**
  * Prepares the thermal look of a scene: a cheap lit material per thing that stands in it, swapped in place of
- * its own materials while the thermal mode is on. The marks of Dune 7 and what hangs on cameras stay as drawn.
+ * its own materials while the thermal mode is on. What hangs on cameras stays as drawn.
  */
 export function createThermal(scene: Scene): Thermal {
   const owners = new Map<Object3D, { name: string; heat: MeshLambertMaterial }>();
   const parts: Part[] = [];
   scene.traverse((node) => {
     const owner = ownerOf(node, scene);
-    if (!(node instanceof Mesh) || owner.name === KEEP_AS_DRAWN || owner.type.endsWith("Camera")) {
+    if (!(node instanceof Mesh) || owner.type.endsWith("Camera")) {
       return;
     }
     const entry = owners.get(owner) ?? { name: owner.name, heat: new MeshLambertMaterial({ fog: false }) };
