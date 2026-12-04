@@ -1,5 +1,6 @@
 # Local services of MIRAGE. `docker compose up -d` starts the inference gateway
-# alone; `docker compose --profile backend up -d --build` adds the backend.
+# alone; `docker compose --profile backend up -d --build` adds the backend, and
+# `--profile web` the site and its terminal version on http://localhost:8081.
 # Provider keys are read from a `.env` beside this file (see .env.example), or
 # from another file: `docker compose --env-file <path> up -d`.
 services:
@@ -52,4 +53,22 @@ services:
     depends_on:
       - ai-gateway
     profiles: ["backend"]
+    restart: unless-stopped
+
+  # The site, as deployed: browsers get the game, curl gets the terminal version below.
+  frontend:
+    build: ./frontend
+    container_name: namib-frontend
+    ports:
+      - "127.0.0.1:${FRONTEND_PORT:-8081}:8080"
+    profiles: ["web"]
+    restart: unless-stopped
+
+  # The game served to curl (frontend/src/terminal), reached through the nginx of the frontend.
+  terminal:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile.terminal
+    container_name: namib-terminal
+    profiles: ["web"]
     restart: unless-stopped

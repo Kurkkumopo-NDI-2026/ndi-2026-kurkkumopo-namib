@@ -8,7 +8,8 @@
     "build": "tsc --noEmit && vite build",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
-    "terminal": "vite build --ssr src/terminal/serve.ts --outDir dist-terminal && node dist-terminal/serve.js"
+    "build:terminal": "vite build --ssr src/terminal/serve.ts --outDir dist-terminal",
+    "terminal": "npm run build:terminal && node dist-terminal/serve.js"
   },
   "devDependencies": {
     "@types/node": "^26.6.11",

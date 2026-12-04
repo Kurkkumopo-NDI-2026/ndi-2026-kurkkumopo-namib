@@ -1,0 +1,54 @@
+# The site for browsers, the terminal version for curl, at the same address.
+# A request goes to the terminal when it does not accept HTML and does not ask for a file
+# of the site: the browser loads /assets and /models with "Accept: */*", which must stay here.
+map $http_accept $accepts_html {
+    default         0;
+    "~*text/html"   1;
+}
+
+map "$accepts_html:$uri" $terminal_client {
+    default                     1;
+    "~^1:"                      0;
+    "~^0:/(assets|models)/"     0;
+    "~^0:.*\.[A-Za-z0-9]+$"     0;
+}
+
+# The scheme the player used, as Envoy received it: the terminal writes its commands with it.
+map $http_x_forwarded_proto $forwarded_proto {
+    default $http_x_forwarded_proto;
+    ""      $scheme;
+}
+
+server {
+    listen       8080;
+    server_name  localhost;
+    root         /usr/share/nginx/html;
+    index        index.html;
+
+    location / {
+        error_page 418 = @terminal;
+        if ($terminal_client) {
+            return 418;
+        }
+    }
+
+    # The address is resolved at each request, not at startup: nginx serves the site
+    # even when the terminal is not there.
+    location @terminal {
+        resolver ${NGINX_LOCAL_RESOLVERS} valid=10s ipv6=off;
+        set $terminal_upstream ${TERMINAL_URL};
+        proxy_pass $terminal_upstream;
+        proxy_http_version 1.1;
+        proxy_set_header Host $http_host;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $forwarded_proto;
+        # /drone/live sends its frames one by one for a few seconds.
+        proxy_buffering off;
+        proxy_read_timeout 15s;
+    }
+
+    error_page   500 502 503 504  /50x.html;
+    location = /50x.html {
+        root   /usr/share/nginx/html;
+    }
+}

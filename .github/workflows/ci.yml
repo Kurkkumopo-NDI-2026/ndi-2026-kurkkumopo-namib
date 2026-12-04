@@ -34,12 +34,22 @@ jobs:
       packages: write
     strategy:
       matrix:
-        app: [backend, frontend]
+        include:
+          - app: backend
+            context: backend
+            dockerfile: backend/Dockerfile
+          - app: frontend
+            context: frontend
+            dockerfile: frontend/Dockerfile
+          # The game served to curl, from the sources of the frontend.
+          - app: terminal
+            context: frontend
+            dockerfile: frontend/Dockerfile.terminal
     env:
       IMAGE: ghcr.io/kurkkumopo-ndi-2026/${{ matrix.app }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - run: docker build --build-arg VITE_BACKEND_URL=https://kurkkumopo.info -t "$IMAGE:$GITHUB_SHA" -t "$IMAGE:latest" "${{ matrix.app }}"
+      - run: docker build --build-arg VITE_BACKEND_URL=https://kurkkumopo.info -f "${{ matrix.dockerfile }}" -t "$IMAGE:$GITHUB_SHA" -t "$IMAGE:latest" "${{ matrix.context }}"
       - name: Push to GHCR
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         env:

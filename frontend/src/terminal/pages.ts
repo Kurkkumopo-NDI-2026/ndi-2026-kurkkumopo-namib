@@ -15,7 +15,7 @@ import { guideOf } from "./guide";
 import { drawMap } from "./map";
 import { minitelPage } from "./minitel";
 import { bodyRows, drawMonitor, fit } from "./monitor";
-import { drawSwitchboard } from "./switchboard";
+import { drawSwitchboard, SWITCHBOARD_ROWS } from "./switchboard";
 import { drawVisor } from "./visor";
 import { drawWall, drawWallMap, livePages, WALL, type WallLabels } from "./wall";
 import { GREEN } from "../scene/palette";
@@ -44,6 +44,8 @@ export const SCREEN_ROUTES: Readonly<Record<string, ScreenName>> = {
 
 
 const WIDTH = 80;
+export const PILOT_KEYS = "p photo · c auto · g aller · f suivre · x stop";
+export const MAP_KEYS = "t échelle · 1-9 site · entree y envoyer la mule";
 const RULE = "─".repeat(WIDTH);
 const VISIT: readonly ((game: Game, url: string) => string)[] = [
   (_, url) => `curl ${url}/minitel`,
@@ -137,18 +139,20 @@ function actions(game: Game, route: string, url: string): readonly (readonly [st
     case "minitel":
       return [["Écrire", `curl -d "msg=etat" ${url}/minitel`]];
     case "pupitre":
-      return [["Actionner", `curl -d commande=groupe ${url}/pupitre`]];
+      return [["Actionner", `curl -d commande=<commande> ${url}/pupitre`]];
     case "drone":
       return [
         ["Caméra 1-3", `curl -d camera=2 ${url}/drone`],
         ["Vision", `curl -d vision ${url}/drone`],
         ["Pilote", `curl -d pilote=p ${url}/drone`],
+        ["", PILOT_KEYS],
       ];
     case "carte":
       return [
         ["Échelle", `curl -d touche=t ${url}/carte`],
         ["Site 1-9", `curl -d touche=1 ${url}/carte`],
         ["Y envoyer", `curl -d touche=entree ${url}/carte`],
+        ["", MAP_KEYS],
       ];
     default:
       return [];
@@ -161,8 +165,10 @@ function footer(game: Game, route: string, context: PageContext, notice: Result 
   return [
     ink.dim(RULE),
     ...noticeLine(notice, context.color),
-    ...actions(game, route, context.url).map(([label, command]) => `   ${label.padEnd(13)}${ink.command(command)}`),
+    ...actions(game, route, context.url).map(([label, text]) => `   ${label.padEnd(13)}${label === "" ? ink.dim(text) : ink.command(text)}`),
     `   ${"Poste".padEnd(13)}${ink.command(`curl ${context.url}`)}`,
+    `   ${"Un écran".padEnd(13)}${ink.command(`curl ${context.url}/<écran>`)}`,
+    `   ${"Aide".padEnd(13)}${ink.command(`curl ${context.url}/aide`)}`,
     ` ${ink.dim("Écrans")} ${fit(names, WIDTH - 8)}`,
     "",
     ...todo(nextStep(game, context.url, route), context.color),
@@ -217,7 +223,10 @@ const DRAWERS: Readonly<Record<string, Drawer>> = {
   minitel: { rows: PAGE_ROWS, draw: (canvas, game, box) => drawMonitor(canvas, box, minitelOf(game, bodyRows(box, "SOMMAIRE")), "/minitel") },
   drone: { rows: 18, draw: (canvas, game, box) => drawDrone(canvas, box, game, true) },
   carte: { rows: 25, draw: (canvas, game, box) => drawMap(canvas, box, mapShapes(game.mission, game.fixes, game.mapView)) },
-  pupitre: { rows: 6, draw: (canvas, game, box) => drawSwitchboard(canvas, { ...box, y: 1, height: 4 }, game.mission) },
+  pupitre: {
+    rows: SWITCHBOARD_ROWS + 2,
+    draw: (canvas, game, box) => drawSwitchboard(canvas, { ...box, y: 1, height: SWITCHBOARD_ROWS }, game.mission),
+  },
 };
 
 export const ROUTES: readonly string[] = Object.keys(DRAWERS);

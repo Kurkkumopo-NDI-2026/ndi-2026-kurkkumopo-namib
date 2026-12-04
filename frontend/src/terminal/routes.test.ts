@@ -38,6 +38,10 @@ describe("respond", () => {
     expect(game.focused).toBe("Screen_Aux_2");
   });
 
+  it("gives every command on /aide", () => {
+    expect(text(new Game(), get("/aide"))).toContain("LIRE UN ÉCRAN");
+  });
+
   it("answers an unknown path with the list of screens", () => {
     const reply = respond(new Game(), get("/quiz"), PLAIN);
     expect(reply.status).toBe(404);
