@@ -178,9 +178,20 @@ function rockNoise(x: number, z: number): number {
 
 const CANYON_LENGTH = pathLength(CANYON.path);
 
-/** Where a point lies against the course of the canyon. */
+/** Farthest the canyon reaches from its course, its shelf or its open mouth, in metres. */
+const CANYON_REACH = Math.max(CANYON.shelfHalf + CANYON.shelfFade, CANYON.mouthRimHalf);
+const CANYON_BOX = {
+  minX: Math.min(...CANYON.path.map(([x]) => x)) - CANYON_REACH,
+  maxX: Math.max(...CANYON.path.map(([x]) => x)) + CANYON_REACH,
+  minZ: Math.min(...CANYON.path.map(([, z]) => z)) - CANYON_REACH,
+  maxZ: Math.max(...CANYON.path.map(([, z]) => z)) + CANYON_REACH,
+};
+const FAR: PathPlace = { distance: Infinity, along: 0 };
+
+/** Where a point lies against the course of the canyon; out of its reach, infinitely far, without measuring. */
 export function canyonPlace(x: number, z: number): PathPlace {
-  return placeOnPath(CANYON.path, x, z);
+  const outside = x < CANYON_BOX.minX || x > CANYON_BOX.maxX || z < CANYON_BOX.minZ || z > CANYON_BOX.maxZ;
+  return outside ? FAR : placeOnPath(CANYON.path, x, z);
 }
 
 /** How far the canyon has opened up at a distance along its course, from 0 in the gorge to 1 at its very end. */
@@ -248,11 +259,20 @@ function withSaltPan(height: number, x: number, z: number): number {
   return mix(height, SALT_PAN.level, 1 - smoothstep(1, PAN_FADE, panReach(x, z)));
 }
 
-/** Distance from the centre of the massif, scaled by the jagged line of its edge, so that its cliffs are not a circle. */
+/**
+ * Distance from the centre of the massif, scaled by the jagged line of its edge, so that its cliffs are not a circle.
+ * The edge reaches out to MOST_JAG times its radii.
+ */
+const MOST_JAG = 1.21;
+
 function massifReach(x: number, z: number): number {
+  const distance = Math.hypot(x - MASSIF.x, z - MASSIF.z);
+  if (distance > MASSIF.foot * MOST_JAG) {
+    // Past the farthest the jagged edge reaches: the true reach is beyond the foot all the same.
+    return distance;
+  }
   const angle = Math.atan2(z - MASSIF.z, x - MASSIF.x);
-  const jag = 1 + 0.14 * Math.sin(3 * angle + 0.4) + 0.07 * Math.sin(7 * angle + 1.3);
-  return Math.hypot(x - MASSIF.x, z - MASSIF.z) / jag;
+  return distance / (1 + 0.14 * Math.sin(3 * angle + 0.4) + 0.07 * Math.sin(7 * angle + 1.3));
 }
 
 /** Height of the massif at a scaled distance from its centre: a domed plateau, cliffs, a talus, then nothing. */

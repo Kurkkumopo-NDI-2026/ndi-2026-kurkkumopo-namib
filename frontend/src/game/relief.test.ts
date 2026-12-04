@@ -153,6 +153,7 @@ describe("groundAt", () => {
     expect(inSaltPan(SALT_PAN.x, SALT_PAN.z + SALT_PAN.rz - 1)).toBe(true);
     expect(inSaltPan(SALT_PAN.x, SALT_PAN.z + SALT_PAN.rz + 1)).toBe(false);
     expect(canyonPlace(...onCourse(0, 0)).along).toBe(0);
+    expect(canyonPlace(150, 150).distance).toBe(Infinity);
   });
 });
 
