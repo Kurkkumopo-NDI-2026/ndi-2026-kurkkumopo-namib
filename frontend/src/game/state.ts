@@ -177,6 +177,29 @@ export interface VigilanceRecord {
   readonly takeover: Takeover | null;
 }
 
+/** A position of the stick on one axis: -1 back or left, 0 neutral, 1 forward or right. */
+export type Stick = -1 | 0 | 1;
+
+/** The drone that maps Dune 7, as flown by the explorer or by MIRA. */
+export interface Survey {
+  /** Drone this flight belongs to, null when none flies. Another one starts from the helisurface. */
+  readonly drone: MachineId | null;
+  /** Position over the ground, in metres, in the frame of the zones. */
+  readonly x: number;
+  readonly z: number;
+  /** Radians from +x towards +z: forward is (cos, sin) on (x, z). */
+  readonly heading: number;
+  /** The stick as last set by the explorer: turn right is 1, forward is 1. */
+  readonly turn: Stick;
+  readonly thrust: Stick;
+  /** Real seconds the stick has been left neutral during this flight. */
+  readonly idle: number;
+  /** Indices of the cells of Dune 7 mapped so far, in the order they were. */
+  readonly mapped: readonly number[];
+  /** MIRA flies the drone while the explorer leaves the stick alone. */
+  readonly autopilot: boolean;
+}
+
 export type Outcome = "running" | "won" | "lost";
 /** Why a lost mission was lost: the water ran out, or a heat stroke. */
 export type LossReason = "water" | "heat";
@@ -213,6 +236,7 @@ export interface MissionState {
   readonly kit: KitCheck;
   readonly objectives: readonly Objective[];
   readonly vigilance: VigilanceRecord;
+  readonly survey: Survey;
 }
 
 const DEVICES: Readonly<Record<DeviceId, Device>> = {
@@ -262,5 +286,6 @@ export function startMission(seed: number): MissionState {
     kit: { day: 0, checked: [], faulty: null, level: 100, fixed: false, leavesAt: DAY_START },
     objectives: OBJECTIVES,
     vigilance: { reactions: [], idleSeconds: 0, takeover: null },
+    survey: { drone: null, x: 0, z: 0, heading: 0, turn: 0, thrust: 0, idle: 0, mapped: [], autopilot: false },
   };
 }
