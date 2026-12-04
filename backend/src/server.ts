@@ -1,11 +1,39 @@
 import { serve } from "@hono/node-server";
-import { app } from "./app.js";
+import { clientAddress } from "./adapters/address.js";
+import { upstreamInference } from "./adapters/inference.js";
+import { createApp } from "./app.js";
+import { readConfig } from "./config.js";
+import { MiraGateway } from "./domain/gateway.js";
+import type { RandomBytes, Schedule } from "./domain/ports.js";
+import { Quota } from "./domain/quota.js";
+import { Sessions } from "./domain/sessions.js";
+
+const HOUR = 60 * 60 * 1000;
 
 export function resolvePort(value: string | undefined): number {
   return value ? Number(value) : 8080;
 }
 
-export function start(port = resolvePort(process.env.PORT)) {
+const random: RandomBytes = (size) => crypto.getRandomValues(new Uint8Array(size));
+
+const schedule: Schedule = (ms, run) => {
+  const timer = setTimeout(run, ms);
+  return () => clearTimeout(timer);
+};
+
+/** Wires the real clock, randomness, timers and network into the app, from the environment. */
+export function start(port = resolvePort(process.env.PORT), env: NodeJS.ProcessEnv = process.env) {
+  const config = readConfig(env);
+  const gateway = new MiraGateway({
+    sessions: new Sessions(random, Date.now),
+    openings: new Quota(config.sessionsPerAddress, HOUR),
+    perSession: new Quota(config.questionsPerSession, HOUR),
+    perAddress: new Quota(config.questionsPerAddress, HOUR),
+    inference: config.inference && upstreamInference(config.inference, fetch, schedule),
+    clock: Date.now,
+    onFailure: (detail) => console.warn(`MIRA: model call failed, ${detail}`),
+  });
+  const app = createApp({ gateway, allowedOrigins: config.allowedOrigins, address: clientAddress(config.trustProxy) });
   return serve({ fetch: app.fetch, port }, (info) => {
     console.info(`backend listening on :${info.port}`);
   });
