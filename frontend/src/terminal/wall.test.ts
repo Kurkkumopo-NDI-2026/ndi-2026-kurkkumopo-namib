@@ -3,7 +3,10 @@ import { startMission } from "../game/state";
 import { GREEN } from "../scene/palette";
 import type { ScreenName } from "../scene/screens";
 import { Canvas } from "./canvas";
-import { drawWall, livePages, WALL } from "./wall";
+import { trackFixes } from "../view/mapFixes";
+import { mapShapes } from "../view/mapShapes";
+import { circle, rect, text } from "../view/mapDraw";
+import { drawWall, drawWallMap, livePages, WALL } from "./wall";
 
 const mission = startMission(1);
 const boxes = Object.entries(WALL);
@@ -81,5 +84,38 @@ describe("drawWall", () => {
 
   it("stays within 80 columns", () => {
     expect(wall().every((line) => [...line].length <= 80)).toBe(true);
+  });
+});
+
+describe("drawWallMap", () => {
+  const box = WALL.Screen_Map;
+
+  function wallMap(shapes: Parameters<typeof drawWallMap>[1], label = "") {
+    const canvas = new Canvas(80, 22);
+    drawWallMap(canvas, shapes, label);
+    return canvas.plain().slice(box.y, box.y + box.height).map((line) => [...line].slice(box.x).join(""));
+  }
+
+  it("frames the map under the name of its screen, with its label", () => {
+    const shown = wallMap([], "/carte");
+    expect(shown[1]).toContain("CARTE");
+    expect(shown[5]).toContain(" /carte ");
+  });
+
+  it("keeps the ground of the map and leaves out its names and frame", () => {
+    const shapes = [rect(16, 52, 540, 448, "ink", false), text(300, 250, "CAMP", "ink", 12), circle(286, 276, 2, "ink", true)];
+    const ground = wallMap(shapes).slice(2, 5).join("");
+    expect(ground).toContain("●");
+    expect(ground).not.toContain("CAMP");
+    expect(ground).not.toContain("─");
+  });
+
+  it("draws the map of a real mission inside its screen", () => {
+    const mission = startMission(1);
+    const bearing = { x: 0, z: 0, heading: 0 };
+    const fixes = trackFixes(null, mission, { mule: bearing, scout: bearing, drone1: bearing, drone2: bearing });
+    const shown = wallMap(mapShapes(mission, fixes));
+    expect(shown.every((line) => [...line].length <= box.width)).toBe(true);
+    expect(shown.slice(2, 5).join("").trim()).not.toBe("");
   });
 });

@@ -1,7 +1,11 @@
 import type { MissionState } from "../game/state";
-import type { ScreenLine, ScreenName, ScreenPage } from "../scene/screens";
+import { GREEN } from "../scene/palette";
+import { SCREEN_LABELS, type ScreenLine, type ScreenName, type ScreenPage } from "../scene/screens";
+import { FRAME } from "../view/mapDraw";
+import type { Shape } from "../view/mapShapes";
 import { LIVE_PAGES } from "../view/pages";
 import type { Canvas } from "./canvas";
+import { drawMap } from "./map";
 import { type Box, drawMonitor } from "./monitor";
 
 export type WallPages = Partial<Record<ScreenName, ScreenPage>>;
@@ -29,6 +33,18 @@ export function drawWall(canvas: Canvas, pages: WallPages, labels: WallLabels = 
       drawMonitor(canvas, WALL[name], glance(page), labels[name]);
     }
   }
+}
+
+export function drawWallMap(canvas: Canvas, shapes: readonly Shape[], label = ""): void {
+  const box = WALL.Screen_Map;
+  const page = { title: SCREEN_LABELS.Screen_Map.toUpperCase(), ink: GREEN, lines: [], keys: "" };
+  drawMonitor(canvas, box, page, label);
+  const ground = { x: box.x + 1, y: box.y + 2, width: box.width - 2, height: box.height - 3 };
+  drawMap(canvas, ground, shapes.filter(isGround), { ...FRAME });
+}
+
+function isGround(shape: Shape): boolean {
+  return shape.kind !== "text" && !(shape.kind === "rect" && shape.width >= FRAME.width);
 }
 
 function glance(page: ScreenPage): ScreenPage {
