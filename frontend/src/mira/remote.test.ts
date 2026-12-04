@@ -174,12 +174,14 @@ describe("the link of the QG", () => {
     expect(remote.press("Digit1", false)).toBe(false);
     expect(remote.press("Digit1", true)).toBe(true);
     expect(game.state.devices.lab.standby).toBe(true);
+    expect(game.said.at(-1)).toEqual(["C'EST FAIT : METTRE LE LABO EN VEILLE."]);
     remote.run(104);
     expect(game.said.at(-1)).toEqual(["LE QG PROPOSE : DEPLOYER LA MULE.", ANSWER]);
     expect(remote.press("Numpad2", true)).toBe(true);
     expect(game.dispatched).toEqual([{ type: "standby", device: "lab", standby: true }]);
+    expect(game.said.at(-1)).toEqual(["ENTENDU, JE N'Y TOUCHE PAS."]);
     expect(remote.press("Digit2", true)).toBe(false);
-    expect(game.said).toHaveLength(2);
+    expect(game.said).toHaveLength(4);
   });
 
   it("refuses orders beyond a short queue", () => {
@@ -248,6 +250,7 @@ describe("MIRA's suggestions", () => {
     expect(remote.claims(" oui ")).toBe(true);
     remote.hear("oui", true);
     expect(game.dispatched).toEqual([{ type: "deploy", machine: "drone2", deployed: true }]);
+    expect(game.said.at(-1)).toEqual(["C'EST FAIT : DEPLOYER LE DRONE 2."]);
     expect(remote.proposing()).toBe(false);
     remote.run(20);
     remote.advise([advice({ id: "other", command: { type: "repair", machine: "mule" } })]);
