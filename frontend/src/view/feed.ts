@@ -186,7 +186,7 @@ function photoNotes(mission: MissionState, drone: SurveyDrone): string[] {
     return [`${view.label} DANS LE CADRE · P : PHOTO`];
   }
   const distance = Math.round(Math.hypot(view.x - drone.x, view.z - drone.z));
-  return [`PROCHAINE PHOTO : ${view.label} · ${distance} M`];
+  return [`PROCHAINE PHOTO : ${view.label} · ${distance} M`, "VOLE JUSQU'A LA BALISE ORANGE"];
 }
 
 /**
