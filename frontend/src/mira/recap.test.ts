@@ -140,6 +140,28 @@ describe("dayRecap", () => {
   });
 });
 
+describe("dayRecap of the territory", () => {
+  const found = (site: "wreck" | "arch", day: number) => ({ site, day, minute: 600 });
+  const exploring = (exploration: Partial<MissionState["exploration"]>) =>
+    duskOf({ exploration: { ...dawn.exploration, ...exploration } });
+
+  it("tells the sites found today and how much of the territory is known", () => {
+    const text = said(dayRecap(dawn, exploring({ found: [found("arch", 1)] })));
+    expect(text).toContain("AUJOURD'HUI, 1 SITE DECOUVERT : ARCHE DE PIERRE.");
+    expect(text).toContain("SITES SUR 10.");
+    expect(said(dayRecap(dawn, duskOf()))).toContain("AUCUN SITE DECOUVERT AUJOURD'HUI.");
+  });
+
+  it("tells the part the mule brought back today, and the mule still out at dusk", () => {
+    const expedition = { site: "wreck" as const, path: [], length: 900, travelled: 300 };
+    const text = said(dayRecap(dawn, exploring({ found: [found("wreck", 1)], hauled: ["wreck"], expedition })));
+    expect(text).toContain("LA MULE A RAMENE UNE PIECE : EPAVE DU BALLON-SONDE.");
+    expect(text).toContain("LA MULE ROULE VERS EPAVE DU BALLON-SONDE : ELLE RENTRE CETTE NUIT.");
+    const home = said(dayRecap(dawn, exploring({ found: [found("wreck", 1)] })));
+    expect(home).not.toContain("LA MULE");
+  });
+});
+
 describe("raidRecap", () => {
   const end: MissionState = { ...duskOf(), day: 4, outcome: "won" };
 
@@ -168,6 +190,7 @@ describe("raidRecap", () => {
     const clean = said(raidRecap(end, 0));
     expect(clean).toContain("AUCUN JOUR RECOMMENCE.");
     expect(clean).toContain("TU AS GARDE LA MAIN.");
+    expect(clean).toContain("SITES DECOUVERTS : 0 SUR 10.");
     expect(raidRecap(end, 0).at(-1)).toBe("      TRANSMISSION.");
     expect(raidRecap(end, 0).every((line) => line.length <= COLUMNS)).toBe(true);
   });

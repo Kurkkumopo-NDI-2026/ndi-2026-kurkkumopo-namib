@@ -37,6 +37,21 @@ describe("tick", () => {
     expect(nextDay(noon)).toBe(noon);
   });
 
+  it("brings the mule home over the night, its expedition over", () => {
+    const start = startMission(1);
+    const expedition = { site: "wreck" as const, path: [], length: 900, travelled: 300 };
+    const mule = { ...start.machines.mule, deployed: true };
+    const dusk: MissionState = {
+      ...start,
+      minute: DAY_END,
+      machines: { ...start.machines, mule },
+      exploration: { ...start.exploration, expedition },
+    };
+    const dawn = nextDay(dusk);
+    expect(dawn.exploration.expedition).toBeNull();
+    expect(dawn.machines.mule.deployed).toBe(false);
+  });
+
   it("plays through the night at once for simulated raids", () => {
     expect(playThrough(startMission(1), DAY)).toEqual(nextDay(tick(startMission(1), DAY)));
     expect(playThrough(startMission(1), DAY + 45)).toMatchObject({ day: 2, minute: DAY_START });

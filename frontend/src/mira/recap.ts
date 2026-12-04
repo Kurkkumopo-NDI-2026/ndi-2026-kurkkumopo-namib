@@ -1,4 +1,5 @@
 import { NIGHT_DRAIN } from "../game/machines";
+import { SITE_IDS, SITES } from "../game/sites";
 import { nightShedding } from "../game/power";
 import {
   type DecidedBy,
@@ -10,6 +11,7 @@ import {
   type Resources,
   startMission,
 } from "../game/state";
+import { dayExploration } from "../game/territory";
 import { nextDay } from "../game/tick";
 import { VIGILANCE_LABELS, vigilanceLevel } from "../game/vigilance";
 import { formatClock } from "../view/hud";
@@ -164,10 +166,21 @@ function tomorrowLines(dusk: MissionState): string[] {
   ];
 }
 
+/** What the drone revealed today, and the mule out on its way or back with a part. */
+function explorationLines(dawn: MissionState, dusk: MissionState): string[] {
+  const { expedition, hauled } = dusk.exploration;
+  const parts = hauled.slice(dawn.exploration.hauled.length).map((site) => minitelText(SITES[site].name));
+  return [
+    ...dayExploration(dusk).map(minitelText),
+    ...parts.map((site) => `LA MULE A RAMENE UNE PIECE : ${site}.`),
+    ...(expedition ? [`LA MULE ROULE VERS ${minitelText(SITES[expedition.site].name)} : ELLE RENTRE CETTE NUIT.`] : []),
+  ];
+}
+
 /**
  * MIRA's recap of a day, as typed on the black screen of the evening: the objective of the day, the stores and what
- * they changed since dawn, the machines, the crises and who answered them, Stéphane's state, what the night will do
- * and what she knows of tomorrow. Lines fit the tube, her prompt in front of each sentence.
+ * they changed since dawn, the machines, the crises and who answered them, the territory explored, Stéphane's state,
+ * what the night will do and what she knows of tomorrow. Lines fit the tube, her prompt in front of each sentence.
  */
 export function dayRecap(dawn: MissionState, dusk: MissionState): string[] {
   return typed([
@@ -176,6 +189,7 @@ export function dayRecap(dawn: MissionState, dusk: MissionState): string[] {
     ...storeLines(dawn, dusk),
     ...machineLines(dawn, dusk),
     ...decisionLines(dusk),
+    ...explorationLines(dawn, dusk),
     ...bodyLines(dusk),
     ...nightLines(dusk),
     ...tomorrowLines(dusk),
@@ -210,6 +224,7 @@ export function raidRecap(end: MissionState, restarts: number): string[] {
       (objective) => `${objective.done ? "[X]" : "[ ]"} J${objective.day} ${minitelText(objective.label)}`,
     ),
     ...lossLines(end),
+    `SITES DECOUVERTS : ${end.exploration.found.length} SUR ${SITE_IDS.length}.`,
     restarts > 0 ? `JOURS RECOMMENCES : ${restarts}.` : "AUCUN JOUR RECOMMENCE.",
     takeoverLine(end.takeovers),
     "BIEN JOUE, STEPHANE. FIN DE TRANSMISSION.",
