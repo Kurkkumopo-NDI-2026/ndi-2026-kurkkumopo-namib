@@ -39,7 +39,7 @@ export interface Answer {
 
 /** Above this many alerts, the last ones are only counted. */
 const MAX_ALERTS = 4;
-const KIND_TEXT: Readonly<Record<CrisisKind, string>> = { sandstorm: "TEMPETE", kit: "PAQUETAGE", snake: "SERPENT" };
+export const KIND_TEXT: Readonly<Record<CrisisKind, string>> = { sandstorm: "TEMPETE", kit: "PAQUETAGE", snake: "SERPENT" };
 
 function reliable(probability: number): string {
   return `FIABLE A ${Math.round(probability * 100)} %`;
