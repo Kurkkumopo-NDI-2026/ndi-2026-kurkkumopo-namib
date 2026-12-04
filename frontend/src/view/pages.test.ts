@@ -202,19 +202,20 @@ describe("alertsPage", () => {
     expect(page).toMatchObject({
       title: "CRISE  TEMPETE DE SABLE SUR LE CAMP",
       ink: AMBER,
-      keys: "TOUCHE 1, 2 OU 3 POUR CHOISIR",
+      keys: "TOUCHE 1, 2 OU 3 POUR CHOISIR  > CE SOIR",
     });
+    // Each label keeps two lines and its projected cost by tonight one: the cost in words takes what is left.
     expect(read(page)).toEqual([
       "d:DECISION DANS 13 S",
-      "1 TOUT METTRE A L'ABRI : RAPPELER LES.",
-      "  = RIEN NE CASSE, MAIS LE TRAVAIL DU JOUR",
-      "    S'ARRETE ET LE CAMP NE PRODUIT PLUS",
-      "2 PROTEGER LE CAMP : REPLIER LES PANNEAUX.",
-      "  = LES ROBOTS CONTINUENT DEHORS ET RISQUENT",
-      "    LA PANNE",
+      "1 TOUT METTRE A L'ABRI : RAPPELER LES",
+      "  ROBOTS, REPLIER LES PANNEAUX, FREINER LES.",
+      "  > -0.1 KWH, COUPE 17:20",
+      "2 PROTEGER LE CAMP : REPLIER LES PANNEAUX,",
+      "  FREINER LES EOLIENNES",
+      "  > -0.1 KWH, COUPE 17:20",
       "3 CONTINUER ET PRENDRE LE RISQUE",
-      "  = ROBOTS EXPOSES, PANNEAUX ENSABLES,",
-      "    EOLIENNES CASSEES PAR LES RAFALES",
+      "  > +1.2 KWH, COUPE 08:45, RISQUE PANNEAUX",
+      "  = ROBOTS EXPOSES, PANNEAUX ENSABLES.",
     ]);
   });
 
@@ -222,14 +223,15 @@ describe("alertsPage", () => {
     const opened = openCrisis(openCrisis(fresh, "sandstorm"), "sandstorm");
     const [first, second] = opened.crises;
     const page = alertsPage({ ...opened, crises: [{ ...first, options: first.options.slice(1) }, second] });
-    expect(page.keys).toBe("TOUCHE 1 OU 2 POUR CHOISIR");
+    expect(page.keys).toBe("TOUCHE 1 OU 2 POUR CHOISIR  > CE SOIR");
     expect(read(page)).toEqual([
       "d:DECISION DANS 30 S",
       "1 PROTEGER LE CAMP : REPLIER LES PANNEAUX,",
       "  FREINER LES EOLIENNES",
-      "  = LES ROBOTS CONTINUENT DEHORS ET RISQUENT",
-      "    LA PANNE",
+      "  > -1.2 KWH, COUPE 17:20",
+      "  = LES ROBOTS CONTINUENT DEHORS ET.",
       "2 CONTINUER ET PRENDRE LE RISQUE",
+      "  > -1.2 KWH, COUPE 17:20",
       "  = ROBOTS EXPOSES, PANNEAUX ENSABLES,",
       "    EOLIENNES CASSEES PAR LES RAFALES",
       "d:UNE AUTRE CRISE ATTEND",
@@ -294,7 +296,7 @@ describe("energyPage", () => {
       "PRODUCTION              225 W",
       "CONSOMMATION           2600 W",
       "w:BILAN                 -2375 W",
-      "",
+      "w:PROJECTION CE SOIR 0.7 KWH BAS 0.0 A 18:45",
       "EN VEILLE : AUCUN",
       "w:CETTE NUIT, MIRA COUPERAIT : LABO, RECHARGE",
       "w:DRONES, RECHARGE ROBOTS, MUR D'ECRANS",
@@ -311,7 +313,7 @@ describe("energyPage", () => {
       "PRODUCTION             3900 W",
       "CONSOMMATION           1050 W",
       "BILAN                 +2850 W",
-      "",
+      "PROJECTION CE SOIR 12.0 KWH",
       "EN VEILLE : MUR D'ECRANS, RECHARGE DRONES,",
       "RECHARGE ROBOTS, LABO",
       "CETTE NUIT : ASSEZ D'ENERGIE",

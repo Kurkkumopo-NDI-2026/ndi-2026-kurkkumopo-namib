@@ -1,8 +1,12 @@
 import type { Command } from "../game/commands";
+import { compare } from "../game/projection";
 import { DEVICE_IDS, type DeviceId, MACHINE_IDS, type MachineId, type MissionState } from "../game/state";
 import { vitalReport } from "../game/vigilance";
 import { formatClock } from "../view/hud";
 import { linkUp } from "../view/mapFixes";
+import { shout } from "../view/pages";
+import { comparisonLines } from "./projectionText";
+import { projectionSummary } from "./snapshot";
 
 /** An order the tools can give: every command but the stick of the survey drone. */
 export type ToolCommand = Exclude<Command, { readonly type: "steer" | "autopilot" }>;
@@ -13,13 +17,28 @@ export interface Order {
   readonly label: string;
 }
 
+/** The tool that projects an order without proposing it: a read tool, answered by the rules of the game. */
+export const PROJECT_TOOL = "projeter";
+
 /** What a tool gives: data to read, an order to propose to Stéphane, or why it was refused, in French. */
 export type ToolRun =
   | { readonly kind: "data"; readonly data: unknown }
   | { readonly kind: "order"; readonly order: Order }
   | { readonly kind: "error"; readonly error: string };
 
-type Args = Readonly<Record<string, unknown>>;
+export type Args = Readonly<Record<string, unknown>>;
+
+/** What `projeter` gives: the order, MIRA's lines for the Minitel, and the day without it and with it. */
+export interface ProjectionData {
+  readonly order: string;
+  readonly lines: readonly string[];
+  readonly without: ReturnType<typeof projectionSummary>;
+  readonly with: ReturnType<typeof projectionSummary>;
+}
+
+export type ProjectionRun =
+  | { readonly kind: "data"; readonly data: ProjectionData }
+  | { readonly kind: "error"; readonly error: string };
 
 const MACHINE_NAMES: Readonly<Record<MachineId, string>> = {
   mule: "la mule",
@@ -256,14 +275,43 @@ export function orderLabel(command: ToolCommand, state: MissionState): string {
 }
 
 /**
+ * `projeter`: what an order would change by tonight, without it and with it, and MIRA's lines for the Minitel. The
+ * order takes the arguments of `basculer_veille` when it names an `appareil`, of `envoyer_ordre` otherwise.
+ */
+export function projectOrder(args: Args, state: MissionState): ProjectionRun {
+  const command = Object.hasOwn(args, "appareil") ? switchStandby(args) : sendOrder(args);
+  if (typeof command === "string") {
+    return { kind: "error", error: command };
+  }
+  const refusal = orderRefusal(command, state);
+  if (refusal) {
+    return { kind: "error", error: refusal };
+  }
+  const label = orderLabel(command, state);
+  const comparison = compare(state, command);
+  return {
+    kind: "data",
+    data: {
+      order: label,
+      lines: comparisonLines(shout(label), comparison),
+      without: projectionSummary(comparison.without),
+      with: projectionSummary(comparison.with),
+    },
+  };
+}
+
+/**
  * Runs a tool on the mission as it stands. Nothing is trusted: an unknown tool, arguments of the wrong shape or an
  * order the camp cannot carry out now are refused with the reason. An action is never carried out here: it comes
- * back as an order for Stéphane to validate.
+ * back as an order for Stéphane to validate. A projection is data: it proposes nothing.
  */
 export function runTool(tool: unknown, args: unknown, state: MissionState): ToolRun {
   const name = typeof tool === "string" ? tool : "";
   if (!isArgs(args)) {
     return { kind: "error", error: "Les arguments doivent être un objet." };
+  }
+  if (name === PROJECT_TOOL) {
+    return projectOrder(args, state);
   }
   if (Object.hasOwn(READS, name)) {
     return hasFields(args, [])

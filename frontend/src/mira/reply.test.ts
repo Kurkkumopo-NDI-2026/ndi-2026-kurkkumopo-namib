@@ -66,6 +66,21 @@ describe("reply", () => {
     expect(reply("pourquoi", { mission: MISSION, topic: "status" }).topic).toBe("status");
   });
 
+  it("projects the day on PROJECTION or BILAN, keeping the subject of the last advice", () => {
+    const morning: MiraContext = { mission: { ...MISSION, minute: 10 * 60, plannedDay: 1 }, topic: "weather" };
+    const result = reply("projection", morning);
+    expect(result.lines[0]).toMatch(/^ENERGIE CE SOIR \d+\.\d KWH/);
+    expect(result.topic).toBe("weather");
+    expect(answer("bilan ?", morning)).toBe(result.lines.join(" "));
+  });
+
+  it("compares an order on SI, before any keyword it names", () => {
+    const morning: MiraContext = { mission: { ...MISSION, minute: 10 * 60, plannedDay: 1 }, topic: null };
+    const lines = reply("si rappel drone", morning).lines;
+    expect(lines[0]).toBe("RAPPELER LE DRONE 1 :");
+    expect(lines.every((line) => line === minitelText(line))).toBe(true);
+  });
+
   it("has nothing to explain before any advice", () => {
     expect(answer("pourquoi")).toContain("RIEN CONSEILLE");
   });
@@ -85,5 +100,7 @@ describe("isFreeQuestion", () => {
     expect(isFreeQuestion("Que faire maintenant ?")).toBe(true);
     expect(isFreeQuestion("etat")).toBe(false);
     expect(isFreeQuestion("Pourquoi ?")).toBe(false);
+    expect(isFreeQuestion("si labo veille")).toBe(false);
+    expect(isFreeQuestion("si tu veux")).toBe(true);
   });
 });

@@ -35,7 +35,16 @@ describe("MiraGateway", () => {
     await expect(mira.ask(token, "10.0.0.1", BODY)).resolves.toEqual({ kind: "answer", text: "9 litres." });
     const request = inference!.mock.calls[0][0];
     expect(request.messages.at(-1)).toEqual({ role: "user", content: BODY.question });
-    expect(request.tools.map((tool) => tool.function.name)).toEqual(["envoyer_ordre", "basculer_veille"]);
+    expect(request.tools.map((tool) => tool.function.name)).toEqual(["envoyer_ordre", "basculer_veille", "projeter"]);
+  });
+
+  it("offers no tool when the model concludes on a projection the game computed", async () => {
+    const { mira, inference } = gateway(ANSWER);
+    const token = mira.openSession("10.0.0.1")!;
+    await mira.ask(token, "10.0.0.1", { ...BODY, projection: "ENERGIE CE SOIR 4.1 KWH AU LIEU DE 2.7." });
+    const request = inference!.mock.calls[0][0];
+    expect(request.tools).toEqual([]);
+    expect(request.messages.at(-1)?.content).toContain("ENERGIE CE SOIR 4.1 KWH AU LIEU DE 2.7.");
   });
 
   it("falls back at once when no model is configured", async () => {

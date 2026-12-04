@@ -53,15 +53,25 @@ describe("createGateway", () => {
   it("opens a session once, then asks with it the question cut to the limit and the snapshot", async () => {
     const { calls, fetcher } = fakeBackend(SESSION, [200, { kind: "answer", text: "Oui." }], [200, { kind: "answer", text: "Non." }]);
     const gateway = createGateway("http://backend:8080/", fetcher, fakeDelay().delay);
-    expect(await gateway.ask(` ${"x".repeat(130)} `, SNAPSHOT)).toEqual({ kind: "answer", text: "Oui." });
-    expect(await gateway.ask("Et après ?", SNAPSHOT)).toEqual({ kind: "answer", text: "Non." });
+    expect(await gateway.ask({ question: ` ${"x".repeat(130)} `, snapshot: SNAPSHOT })).toEqual({ kind: "answer", text: "Oui." });
+    expect(await gateway.ask({ question: "Et après ?", snapshot: SNAPSHOT })).toEqual({ kind: "answer", text: "Non." });
     expect(calls.map(({ url }) => url)).toEqual([
       "http://backend:8080/api/session",
       "http://backend:8080/api/mira",
       "http://backend:8080/api/mira",
     ]);
     expect(calls[1].headers).toEqual({ authorization: "Bearer t1", "content-type": "application/json" });
-    expect(JSON.parse(calls[1].body ?? "")).toEqual({ question: "x".repeat(120), snapshot: SNAPSHOT });
+    expect(JSON.parse(calls[1].body ?? "")).toEqual({ question: "x".repeat(120), snapshot: SNAPSHOT, history: [] });
+  });
+
+  it("sends the last exchanges and a projection, each cut to the limits of the backend", async () => {
+    const { calls, fetcher } = fakeBackend(SESSION, [200, { kind: "answer", text: "Oui." }]);
+    const gateway = createGateway("http://b", fetcher, fakeDelay().delay);
+    const history = [1, 2, 3, 4].map((rank) => ({ question: `Q${rank}`, answer: `${rank}`.repeat(300) }));
+    await gateway.ask({ question: "Et maintenant ?", snapshot: SNAPSHOT, history, projection: "P".repeat(700) });
+    const body = JSON.parse(calls[1].body ?? "");
+    expect(body.history).toEqual([2, 3, 4].map((rank) => ({ question: `Q${rank}`, answer: `${rank}`.repeat(280) })));
+    expect(body.projection).toBe("P".repeat(600));
   });
 
   it("opens a new session once when the backend forgot the one kept", async () => {
@@ -71,43 +81,43 @@ describe("createGateway", () => {
       [200, { token: "t2" }],
       [200, { kind: "tool", tool: "basculer_veille", args: { appareil: "lab", veille: true } }],
     );
-    const reply = await createGateway("http://backend", fetcher, fakeDelay().delay).ask("Économise", SNAPSHOT);
+    const reply = await createGateway("http://backend", fetcher, fakeDelay().delay).ask({ question: "Économise", snapshot: SNAPSHOT });
     expect(reply).toEqual({ kind: "tool", tool: "basculer_veille", args: { appareil: "lab", veille: true } });
     expect(calls[3].headers?.authorization).toBe("Bearer t2");
   });
 
   it("falls back on a session refused, twice forgotten, or a reply not understood", async () => {
     const quota = fakeBackend([429, { kind: "fallback", reason: "quota" }]);
-    expect(await createGateway("http://b", quota.fetcher, fakeDelay().delay).ask("?", SNAPSHOT)).toEqual({
+    expect(await createGateway("http://b", quota.fetcher, fakeDelay().delay).ask({ question: "?", snapshot: SNAPSHOT })).toEqual({
       kind: "fallback",
     });
     const odd = fakeBackend([200, { token: 7 }]);
-    expect(await createGateway("http://b", odd.fetcher, fakeDelay().delay).ask("?", SNAPSHOT)).toEqual({
+    expect(await createGateway("http://b", odd.fetcher, fakeDelay().delay).ask({ question: "?", snapshot: SNAPSHOT })).toEqual({
       kind: "fallback",
     });
     const forgotten = fakeBackend(SESSION, [401, {}], SESSION, [401, {}]);
-    expect(await createGateway("http://b", forgotten.fetcher, fakeDelay().delay).ask("?", SNAPSHOT)).toEqual({
+    expect(await createGateway("http://b", forgotten.fetcher, fakeDelay().delay).ask({ question: "?", snapshot: SNAPSHOT })).toEqual({
       kind: "fallback",
     });
     const busy = fakeBackend(SESSION, [429, { kind: "fallback", reason: "quota" }]);
-    expect(await createGateway("http://b", busy.fetcher, fakeDelay().delay).ask("?", SNAPSHOT)).toEqual({
+    expect(await createGateway("http://b", busy.fetcher, fakeDelay().delay).ask({ question: "?", snapshot: SNAPSHOT })).toEqual({
       kind: "fallback",
     });
     const disabled = fakeBackend(SESSION, [200, { kind: "fallback", reason: "disabled" }]);
-    expect(await createGateway("http://b", disabled.fetcher, fakeDelay().delay).ask("?", SNAPSHOT)).toEqual({
+    expect(await createGateway("http://b", disabled.fetcher, fakeDelay().delay).ask({ question: "?", snapshot: SNAPSHOT })).toEqual({
       kind: "fallback",
     });
   });
 
   it("falls back on a network error", async () => {
     const { fetcher } = fakeBackend("fail");
-    expect(await createGateway("http://b", fetcher, fakeDelay().delay).ask("?", SNAPSHOT)).toEqual({ kind: "fallback" });
+    expect(await createGateway("http://b", fetcher, fakeDelay().delay).ask({ question: "?", snapshot: SNAPSHOT })).toEqual({ kind: "fallback" });
   });
 
   it("gives up and aborts the call once its time is up", async () => {
     const { calls, fetcher } = fakeBackend(SESSION, "hang");
     const timer = fakeDelay();
-    const asked = createGateway("http://b", fetcher, timer.delay).ask("?", SNAPSHOT);
+    const asked = createGateway("http://b", fetcher, timer.delay).ask({ question: "?", snapshot: SNAPSHOT });
     await Promise.resolve();
     expect(timer.timers.map(([milliseconds]) => milliseconds)).toEqual([GATEWAY_TIMEOUT]);
     timer.fire();

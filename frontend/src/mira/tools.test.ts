@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { compare } from "../game/projection";
 import { type Crisis, type MissionState, startMission } from "../game/state";
 import { vitalReport } from "../game/vigilance";
 import {
@@ -7,11 +8,14 @@ import {
   missionReport,
   orderLabel,
   orderRefusal,
+  PROJECT_TOOL,
   robotsReport,
   runHeadquartersTool,
   runTool,
   type ToolCommand,
 } from "./tools";
+import { comparisonLines } from "./projectionText";
+import { projectionSummary } from "./snapshot";
 
 const DAWN = startMission(2019);
 const STORM: Crisis = {
@@ -243,5 +247,36 @@ describe("the satellite link of the QG", () => {
       kind: "error",
       error: "Liaison satellite coupée : antenne en veille.",
     });
+  });
+});
+
+describe("projeter", () => {
+  const morning: MissionState = { ...DAWN, minute: 10 * 60, plannedDay: 1 };
+
+  it("projects an order without and with it, with MIRA's lines, never proposing it", () => {
+    const run = runTool(PROJECT_TOOL, { appareil: "lab", veille: true }, morning);
+    const comparison = compare(morning, { type: "standby", device: "lab", standby: true });
+    expect(run).toEqual({
+      kind: "data",
+      data: {
+        order: "Mettre le labo en veille",
+        lines: comparisonLines("METTRE LE LABO EN VEILLE", comparison),
+        without: projectionSummary(comparison.without),
+        with: projectionSummary(comparison.with),
+      },
+    });
+    expect(runTool(PROJECT_TOOL, { ordre: "demarrer_groupe" }, morning).kind).toBe("data");
+  });
+
+  it("refuses an order of the wrong shape or that the camp cannot carry out", () => {
+    expect(runTool(PROJECT_TOOL, { ordre: "voler" }, morning)).toEqual({ kind: "error", error: "Ordre inconnu." });
+    expect(runTool(PROJECT_TOOL, { appareil: "lab", veille: false }, morning)).toEqual({
+      kind: "error",
+      error: "Le labo est déjà en marche.",
+    });
+  });
+
+  it("serves the QG too, while the link works", () => {
+    expect(runHeadquartersTool(PROJECT_TOOL, { ordre: "demarrer_groupe" }, morning).kind).toBe("data");
   });
 });

@@ -1,5 +1,6 @@
 import type { MissionState } from "../game/state";
 import { ANSWERS, type Topic } from "./answers";
+import { isWhatIf, projectionLines, whatIfLines } from "./whatIf";
 
 export type { Topic } from "./answers";
 
@@ -18,12 +19,13 @@ export interface MiraReply {
   readonly topic: Topic | null;
 }
 
-type Intent = Topic | "why" | "help";
+type Intent = Topic | "why" | "help" | "projection";
 
 /** Words that give an intent away, compared without accents and with one typo allowed on long words. */
 const KEYWORDS: readonly (readonly [Intent, readonly string[]])[] = [
   ["why", ["POURQUOI", "PKOI", "EXPLIQUE"]],
   ["help", ["BONJOUR", "SALUT", "AIDE", "HELP", "SOMMAIRE", "GUIDE", "MENU", "COUCOU"]],
+  ["projection", ["PROJECTION", "BILAN", "PREVISION", "PROJETTE"]],
   ["alerts", ["ALERTE", "ALERTES", "DANGER", "RISQUE", "PROBLEME", "SERPENT"]],
   ["status", ["ETAT", "STATUT", "EAU", "TEMP", "TEMPERATURE", "SANTE", "HYDRATATION"]],
   ["weather", ["METEO", "TEMPS", "VENT", "CHALEUR", "CHAUD", "SABLE"]],
@@ -36,7 +38,8 @@ const KEYWORDS: readonly (readonly [Intent, readonly string[]])[] = [
 const HELP = [
   "BONJOUR STEPHANE. DEMANDE-MOI :",
   "ETAT, METEO, CHECK-LIST, ALERTES,",
-  "ROBOTS, ENERGIE, NUIT,",
+  "ROBOTS, ENERGIE, NUIT, PROJECTION,",
+  "SI + UN ORDRE : SI LABO VEILLE, SI GROUPE,",
   "OU POURQUOI APRES UN CONSEIL.",
 ];
 
@@ -78,7 +81,7 @@ function intentOf(input: string): Intent | null {
 
 /** True when what the explorer typed names no subject MIRA knows: her scripted answer is that she did not understand. */
 export function isFreeQuestion(input: string): boolean {
-  return intentOf(input) === null;
+  return intentOf(input) === null && !isWhatIf(input);
 }
 
 /**
@@ -86,12 +89,19 @@ export function isFreeQuestion(input: string): boolean {
  * The one place where a real assistant would answer instead.
  */
 export function reply(input: string, context: MiraContext): MiraReply {
+  const whatIf = whatIfLines(input, context.mission);
+  if (whatIf) {
+    return { lines: whatIf.map(minitelText), topic: context.topic };
+  }
   const intent = intentOf(input);
   if (intent === null) {
     return { lines: UNKNOWN, topic: context.topic };
   }
   if (intent === "help") {
     return { lines: HELP, topic: context.topic };
+  }
+  if (intent === "projection") {
+    return { lines: projectionLines(context.mission), topic: context.topic };
   }
   if (intent === "why") {
     const why = context.topic ? ANSWERS[context.topic](context.mission).advice.why : NO_ADVICE;

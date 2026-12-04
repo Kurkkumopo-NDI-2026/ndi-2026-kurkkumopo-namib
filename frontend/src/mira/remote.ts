@@ -1,7 +1,16 @@
 import type { Command } from "../game/commands";
+import { compare } from "../game/projection";
 import type { MissionState } from "../game/state";
 import { clip, shout } from "../view/pages";
-import { createGateway, type Delay, type Fetcher, type Gateway, type GatewayReply } from "./gateway";
+import {
+  createGateway,
+  type Delay,
+  type Exchange,
+  type Fetcher,
+  type Gateway,
+  type GatewayReply,
+  HISTORY_EXCHANGES,
+} from "./gateway";
 import { browserSocket, type Connect, createLink, linkUrl, type ToolResult } from "./link";
 import {
   answerProposal,
@@ -13,9 +22,20 @@ import {
   propose,
   runProposals,
 } from "./proposals";
+import { effectLines } from "./projectionText";
 import { minitelText, reply } from "./reply";
 import { missionSnapshot } from "./snapshot";
-import { linkRefusal, type Order, orderRefusal, runHeadquartersTool, runTool } from "./tools";
+import {
+  type Args,
+  linkRefusal,
+  type Order,
+  orderRefusal,
+  PROJECT_TOOL,
+  projectOrder,
+  runHeadquartersTool,
+  runTool,
+  type ToolCommand,
+} from "./tools";
 
 /** What the remote side needs of the game. */
 export interface RemoteGame {
@@ -50,11 +70,19 @@ export interface Remote {
   answer(accepted: boolean): boolean;
   /** A key by its `KeyboardEvent.code`: 1 accepts the proposal shown, 2 refuses it. False when it did neither. */
   press(code: string): boolean;
-  panel(): ProposalPanel;
+  panel(): RemotePanel;
   /** The state of the link for the pause menu, or `null` without a backend. */
   linkStatus(): string | null;
 }
 
+/** The panel of the proposal shown, with what the order would change by tonight. */
+export interface RemotePanel extends ProposalPanel {
+  /** One or two short lines, empty when no proposal is shown or the order became impossible. */
+  readonly effect: readonly string[];
+}
+
+/** Seconds of play the projected effect of a proposal is kept before it is projected again. */
+const EFFECT_SECONDS = 2;
 /** Seconds of play an order of the QG takes to reach the camp. */
 export const QG_LATENCY = 3;
 /** Longest answer of the model shown on the Minitel: a few lines of the tube. */
@@ -94,6 +122,23 @@ export function createRemote(backend: string | undefined, wires: Wires, game: Re
   let code: string | null = null;
   /** Counts the restarts of the mission, so that an answer to a question of an earlier mission is dropped. */
   let generation = 0;
+  /** The last exchanges with the model, sent with the next question so that it can follow on. */
+  let history: readonly Exchange[] = [];
+  let effect: { readonly command: ToolCommand; readonly at: number; readonly lines: readonly string[] } | null = null;
+
+  const remember = (question: string, answer: string): void => {
+    history = [...history, { question, answer }].slice(-HISTORY_EXCHANGES);
+  };
+
+  /** What the order shown would change by tonight, projected again every few seconds while it stays shown. */
+  const effectOf = (command: ToolCommand): readonly string[] => {
+    if (effect?.command !== command || now - effect.at >= EFFECT_SECONDS) {
+      const mission = game.mission();
+      const lines = orderRefusal(command, mission) ? [] : effectLines(compare(mission, command));
+      effect = { command, at: now, lines };
+    }
+    return effect.lines;
+  };
 
   const offer = (order: Order, source: ProposalSource, from: number): boolean => {
     const room = hasRoom(proposals);
@@ -137,16 +182,53 @@ export function createRemote(backend: string | undefined, wires: Wires, game: Re
     : null;
   const gateway = backend ? createGateway(backend, wires.fetch, wires.delay) : null;
 
-  /** What MIRA says of the reply of the gateway: the answer, the order she proposes, or her scripted reply. */
-  const show = (answer: GatewayReply, question: string): void => {
+  /**
+   * MIRA concludes in a sentence of the model on the projection she asked for, once: the lines are already on the
+   * tube, so the wait of this second call costs nothing. Without an answer, the lines stand alone.
+   */
+  const conclude = async (asking: Gateway, question: string, lines: readonly string[]): Promise<void> => {
+    const asked = generation;
+    const projection = lines.join(" ");
+    const snapshot = missionSnapshot(game.mission());
+    const answer = await asking.ask({ question, snapshot, history, projection });
+    if (asked !== generation) {
+      return;
+    }
+    const text = answer.kind === "answer" ? clip(shout(answer.text), ANSWER_CHARS) : "";
+    if (text !== "") {
+      game.say([text]);
+    }
+    remember(question, `${projection} ${text}`);
+  };
+
+  /** The model asked for a projection: MIRA computes it with the rules and writes it, without asking Stéphane. */
+  const project = (asking: Gateway, args: Args, question: string): void => {
+    const run = projectOrder(args, game.mission());
+    if (run.kind === "error") {
+      game.say([`PROJECTION IMPOSSIBLE : ${shout(run.error)}`]);
+      return;
+    }
+    game.say(run.data.lines);
+    void conclude(asking, question, run.data.lines);
+  };
+
+  /** What MIRA says of the reply of the gateway: the answer, a projection, the order she proposes, or her script. */
+  const show = (asking: Gateway, answer: GatewayReply, question: string): void => {
     const mission = game.mission();
     if (answer.kind === "answer") {
-      game.say([clip(shout(answer.text), ANSWER_CHARS)]);
+      const text = clip(shout(answer.text), ANSWER_CHARS);
+      game.say([text]);
+      remember(question, text);
+      return;
+    }
+    if (answer.kind === "tool" && answer.tool === PROJECT_TOOL) {
+      project(asking, answer.args, question);
       return;
     }
     const run = answer.kind === "tool" ? runTool(answer.tool, answer.args, mission) : null;
     if (run?.kind === "order" && offer(run.order, "mira", now)) {
       game.say([`JE PROPOSE : ${shout(run.order.label)}.`, "AU POSTE : 1 OUI, 2 NON."]);
+      remember(question, `Je propose : ${run.order.label}.`);
       return;
     }
     game.say(reply(question, { mission, topic: null }).lines);
@@ -154,9 +236,9 @@ export function createRemote(backend: string | undefined, wires: Wires, game: Re
 
   const consult = async (asking: Gateway, question: string): Promise<void> => {
     const asked = generation;
-    const answer = await asking.ask(question, missionSnapshot(game.mission()));
+    const answer = await asking.ask({ question, snapshot: missionSnapshot(game.mission()), history });
     if (asked === generation) {
-      show(answer, question);
+      show(asking, answer, question);
     }
   };
 
@@ -195,6 +277,8 @@ export function createRemote(backend: string | undefined, wires: Wires, game: Re
     restart() {
       generation += 1;
       proposals = NO_PROPOSALS;
+      history = [];
+      effect = null;
     },
     run(time) {
       now = time;
@@ -206,7 +290,10 @@ export function createRemote(backend: string | undefined, wires: Wires, game: Re
     },
     answer,
     press: (key) => Object.hasOwn(PROPOSAL_KEYS, key) && answer(PROPOSAL_KEYS[key]),
-    panel: () => proposalPanel(proposals, now),
+    panel: () => {
+      const { shown } = proposals;
+      return { ...proposalPanel(proposals, now), effect: shown ? effectOf(shown.command) : [] };
+    },
     linkStatus() {
       if (link === null) {
         return null;

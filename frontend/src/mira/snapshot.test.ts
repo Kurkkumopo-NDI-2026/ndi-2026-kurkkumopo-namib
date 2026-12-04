@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { type MissionState, startMission } from "../game/state";
-import { missionSnapshot } from "./snapshot";
+import { project } from "../game/projection";
+import { missionSnapshot, projectionSummary } from "./snapshot";
 
 const DAWN = startMission(2019);
 
@@ -9,11 +10,15 @@ describe("missionSnapshot", () => {
     expect(missionSnapshot(DAWN)).toEqual({
       day: 1,
       minute: 300,
+      time: "05:00",
       outcome: "running",
       resources: { energy: 8, water: 12, fuel: 10, parts: 3 },
       explorer: { hydration: 100, temperature: 37 },
       vigilance: { score: 100, level: "alert" },
+      weather: { air: 21, ground: 22, wind: 9, sunlight: 0 },
+      forecasts: [],
       camp: DAWN.camp,
+      power: { solar: 0, wind: 225, generator: 0, consumption: 2600, net: -2375, capacity: 12, shed: [] },
       standby: [],
       machines: [
         { id: "mule", battery: 100, status: "ok", deployed: false },
@@ -21,9 +26,27 @@ describe("missionSnapshot", () => {
         { id: "drone1", battery: 100, status: "ok", deployed: true },
         { id: "drone2", battery: 100, status: "ok", deployed: false },
       ],
+      droneReturnBattery: 20,
       crises: [],
       objective: "Cartographier la dune 7 au drone",
+      projection: projectionSummary(project(DAWN)),
     });
+  });
+
+  it("sums a projection up in plain numbers, with the announced event if it comes", () => {
+    const storm = { kind: "sandstorm" as const, day: 1, minute: 15 * 60, probability: 0.7 };
+    const morning: MissionState = { ...DAWN, minute: 10 * 60, plannedDay: 1, forecasts: [storm] };
+    const summary = projectionSummary(project(morning));
+    expect(summary).toMatchObject({
+      time: "19:59",
+      objective: 0,
+      forecast: { kind: "sandstorm", time: "15:00", probability: 0.7, risk: { machines: [], panels: true } },
+    });
+    expect(summary.low.time).toMatch(/^\d\d:\d\d$/);
+    expect(missionSnapshot(morning).forecasts).toEqual([{ kind: "sandstorm", time: "15:00", probability: 0.7 }]);
+    const shed = projectionSummary(project({ ...morning, resources: { ...morning.resources, energy: 0.2 } }));
+    expect(shed.shedding?.devices[0]).toBe("lab");
+    expect(projectionSummary(project({ ...morning, objectives: [] })).objective).toBeNull();
   });
 
   it("keeps every value within the bounds the backend checks", () => {
@@ -57,6 +80,8 @@ describe("missionSnapshot", () => {
     expect(snapshot.machines[0].battery).toBe(100);
     expect(snapshot.crises).toHaveLength(2);
     expect(snapshot.crises[0]).toEqual({ id: 1, title: "x".repeat(80), options: Array(3).fill("x".repeat(80)), secondsLeft: 600 });
-    expect(JSON.stringify({ question: "x".repeat(120), snapshot }).length).toBeLessThan(8192);
+    const history = Array(3).fill({ question: "é".repeat(120), answer: "é".repeat(280) });
+    const worst = JSON.stringify({ question: "é".repeat(120), snapshot, history, projection: "é".repeat(600) });
+    expect(new TextEncoder().encode(worst).length).toBeLessThan(8192);
   });
 });

@@ -225,7 +225,7 @@ const showPause = (): void => {
   }
 };
 const proposalBox = document.querySelector<HTMLElement>("#proposal")!;
-const proposalTexts = (["source", "order", "time"] as const).map(
+const proposalTexts = (["source", "order", "effect", "time"] as const).map(
   (field) => [field, document.querySelector(`[data-proposal="${field}"]`)!] as const,
 );
 for (const button of document.querySelectorAll<HTMLButtonElement>("[data-proposal-answer]")) {
@@ -235,7 +235,12 @@ const linkLine = document.querySelector<HTMLElement>("[data-link]")!;
 /** Paints the order proposed to Stéphane, if any, and the state of the link of the QG in the menu. */
 const showRemote = (): void => {
   const panel = remote.panel();
-  const texts = { source: panel.source, order: panel.order, time: `${panel.seconds} s pour répondre` };
+  const texts = {
+    source: panel.source,
+    order: panel.order,
+    effect: panel.effect.join("\n"),
+    time: `${panel.seconds} s pour répondre`,
+  };
   proposalBox.hidden = !panel.shown;
   for (const [field, element] of proposalTexts) {
     element.textContent = texts[field];
