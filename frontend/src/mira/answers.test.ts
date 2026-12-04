@@ -72,7 +72,7 @@ describe("checklist", () => {
     expect(ANSWERS.checklist(docked).lines).toEqual([
       "Cartographier la dune 7 au drone.",
       "FAIT A 0 %, IL FAUT Drone 1 OU Drone 2 SUR LA DUNE 7.",
-      "OBJECTIFS ATTEINTS : 0 SUR 4.",
+      "OBJECTIFS ATTEINTS : 0 SUR 4. TIENS JUSQU'AU SOIR.",
       "Paquetage : contrôle au lever du jour.",
     ]);
   });
@@ -87,7 +87,7 @@ describe("checklist", () => {
   it("ticks off a done objective, and copes with a day without one", () => {
     const objectives = MISSION.objectives.map((objective) => ({ ...objective, done: objective.day === 1, progress: 1 }));
     const text = said("checklist", { ...MISSION, objectives });
-    expect(text).toContain("FAIT A 100 %, ATTEINT. OBJECTIFS ATTEINTS : 1 SUR 4.");
+    expect(text).toContain("FAIT A 100 %, ATTEINT. OBJECTIFS ATTEINTS : 1 SUR 4. TIENS JUSQU'AU SOIR.");
     expect(said("checklist", { ...MISSION, day: 5 })).toContain("AUCUN OBJECTIF AUJOURD'HUI.");
   });
 });

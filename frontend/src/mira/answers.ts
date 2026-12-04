@@ -119,7 +119,7 @@ function weather(mission: MissionState): Answer {
 
 function checklist(mission: MissionState): Answer {
   const done = mission.objectives.filter((objective) => objective.done).length;
-  const tally = `OBJECTIFS ATTEINTS : ${done} SUR ${mission.objectives.length}.`;
+  const tally = `OBJECTIFS ATTEINTS : ${done} SUR ${mission.objectives.length}. TIENS JUSQU'AU SOIR.`;
   const today = todayObjective(mission);
   if (!today) {
     return { lines: ["AUCUN OBJECTIF AUJOURD'HUI.", tally], advice: objectiveAdvice(mission) };

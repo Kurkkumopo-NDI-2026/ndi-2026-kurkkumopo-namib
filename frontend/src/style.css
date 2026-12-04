@@ -319,6 +319,12 @@ body {
   text-align: center;
 }
 
+.hud-pause-goal {
+  margin: 0 0 8px;
+  color: var(--holo-dim);
+  text-align: center;
+}
+
 .hud-pause button {
   padding: 8px 14px;
   border: 1px solid var(--holo-dim);

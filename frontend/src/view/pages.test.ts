@@ -81,7 +81,7 @@ describe("checklistPage", () => {
     const page = checklistPage(fresh);
     expect(page).toMatchObject({ title: "CHECK-LIST  OBJECTIFS DU RAID", ink: GREEN, keys: "" });
     expect(read(page)).toEqual([
-      "JOUR 1 / 4",
+      "JOUR 1 / 4 · TIENS JUSQU'AU SOIR",
       "PAQUETAGE : CONTROLE AU LEVER DU JOUR",
       "[ ] J1 CARTOGRAPHIER LA DUNE 7 AU DRONE",
       "[ ] J2 NETTOYER LES PANNEAUX SOLAIRES",
