@@ -9,8 +9,8 @@ function withMachine(id: MachineId, deployed: boolean, status: MachineStatus = "
   return { ...base, machines: { ...base.machines, [id]: { ...base.machines[id], deployed, status } } };
 }
 
-function onDay(day: number, minute: number, done = false): MissionState {
-  return { ...start, day, minute, objectives: start.objectives.map((objective) => ({ ...objective, done })) };
+function onDay(day: number, minute: number, done = false, progress = 0): MissionState {
+  return { ...start, day, minute, objectives: start.objectives.map((objective) => ({ ...objective, done, progress })) };
 }
 
 function docked(id: MachineId): Motion {
@@ -52,19 +52,27 @@ describe("muleTrip", () => {
 });
 
 describe("workPose", () => {
-  it("sends the mule out of the camp gate, to its site and back, again and again", () => {
-    const leaving = workPose("mule", onDay(2, 0));
+  it("sends the mule out of the camp gate to its site and back, as the work of its objective goes", () => {
+    const leaving = workPose("mule", onDay(2, 600));
     expect([leaving.x, leaving.z]).toEqual([...TRIPS.panels.out[0]]);
-    expect(muleLeg(onDay(2, 0))).toBe("out");
-    expect(muleLeg(onDay(2, 66))).toBe("work");
-    expect(muleLeg(onDay(2, 133))).toBe("back");
-    const site = workPose("mule", onDay(2, 66));
+    expect(muleLeg(onDay(2, 600))).toBe("out");
+    expect(muleLeg(onDay(2, 600, false, 0.5))).toBe("work");
+    expect(muleLeg(onDay(2, 600, false, 0.8))).toBe("back");
+    const site = workPose("mule", onDay(2, 600, false, 0.5));
     expect(Math.hypot(site.x + 10, site.z + 7)).toBeLessThan(6);
+    const back = workPose("mule", onDay(2, 600, false, 0.999));
+    expect(Math.hypot(back.x - TRIPS.panels.out[0][0], back.z - TRIPS.panels.out[0][1])).toBeLessThan(1);
+  });
+
+  it("drives the mule on a round of the dunes by the mission clock", () => {
+    expect(muleLeg(onDay(1, 0))).toBe("out");
+    expect(muleLeg(onDay(1, 40))).toBe("work");
+    expect(workPose("mule", onDay(1, 40))).not.toEqual(workPose("mule", onDay(1, 41)));
   });
 
   it("keeps the mule on the sand, facing the way it drives", () => {
-    const pose = workPose("mule", onDay(3, 20));
-    const ahead = workPose("mule", onDay(3, 21));
+    const pose = workPose("mule", onDay(1, 20));
+    const ahead = workPose("mule", onDay(1, 21));
     expect(pose.y).toBe(heightAt(pose.x, pose.z));
     expect(Math.atan2(ahead.x - pose.x, ahead.z - pose.z)).toBeCloseTo(pose.heading);
   });
@@ -95,14 +103,14 @@ describe("stepMotion", () => {
   it("drives a machine out at its own speed, never jumping", () => {
     const out = withMachine("mule", true);
     const moved = stepMotion(docked("mule"), "mule", out, 1);
-    expect(flatGap(moved, DOCKS.mule)).toBeCloseTo(3);
-    expect(moved.travelled).toBeCloseTo(3);
+    expect(flatGap(moved, DOCKS.mule)).toBeCloseTo(3.75);
+    expect(moved.travelled).toBeCloseTo(3.75);
     expect(moved.y).toBe(heightAt(moved.x, moved.z));
   });
 
   it("slows a degraded machine down", () => {
     const moved = stepMotion(docked("mule"), "mule", withMachine("mule", true, "degraded"), 1);
-    expect(flatGap(moved, DOCKS.mule)).toBeCloseTo(1.5);
+    expect(flatGap(moved, DOCKS.mule)).toBeCloseTo(1.875);
   });
 
   it("catches up with the route, then follows it", () => {
@@ -128,7 +136,7 @@ describe("stepMotion", () => {
     const away = { ...docked("mule"), x: 20, z: 20 };
     expect(stepMotion(away, "mule", withMachine("mule", true, "down"), 1)).toBe(away);
     const towed = stepMotion(away, "mule", withMachine("mule", false, "down"), 1);
-    expect(flatGap(towed, away)).toBeCloseTo(1.05);
+    expect(flatGap(towed, away)).toBeCloseTo(1.3125);
   });
 
   it("drops a drone broken down in flight to the sand", () => {

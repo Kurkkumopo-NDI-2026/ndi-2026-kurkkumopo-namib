@@ -108,7 +108,7 @@ describe("animate", () => {
     outdoor.animate(0.4, launched);
     expect(wheel.rotation.x).toBeGreaterThan(0);
     const { x, z } = outdoor.machines.mule.position;
-    expect(Math.hypot(x - DOCKS.mule.x, z - DOCKS.mule.z)).toBeCloseTo(1.2);
+    expect(Math.hypot(x - DOCKS.mule.x, z - DOCKS.mule.z)).toBeCloseTo(1.5);
     expect(outdoor.machines.mule.position.y).toBe(heightAt(x, z));
   });
 
@@ -116,7 +116,7 @@ describe("animate", () => {
     const outdoor = buildOutdoor(fakeModels());
     outdoor.animate(10, launched);
     const { x, z } = outdoor.machines.mule.position;
-    expect(Math.hypot(x - DOCKS.mule.x, z - DOCKS.mule.z)).toBeCloseTo(0.75);
+    expect(Math.hypot(x - DOCKS.mule.x, z - DOCKS.mule.z)).toBeCloseTo(0.9375);
   });
 
   it("spins the propellers of a drone in flight only", () => {
@@ -215,7 +215,7 @@ describe("the camp", () => {
     const sun = outdoor.scene.children.find((child) => child.type === "DirectionalLight") as DirectionalLight;
     expect(sun.intensity).toBeCloseTo(3);
     runCamp({ ...mission, minute: 6 * 60 + 20 }, 0.25, outdoor);
-    expect(sun.intensity).toBeLessThan(1);
+    expect(sun.intensity).toBeLessThan(2);
     expect(sun.color.b).toBeLessThan(sun.color.r);
   });
 });

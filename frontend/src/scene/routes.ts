@@ -1,4 +1,5 @@
-import { type MachineId, type MachineStatus, MISSION_MINUTES_PER_SECOND, type MissionState } from "../game/state";
+import { WORK, type Work } from "../game/mission";
+import { type MachineId, type MachineStatus, MISSION_MINUTES_PER_SECOND, type MissionState, type Objective } from "../game/state";
 import { heightAt } from "./terrain";
 
 /** A ground position, as x and z. */
@@ -36,7 +37,7 @@ const FALL_SPEED = 4;
 /** Radians per second a machine turns at. */
 const TURN_SPEED = 3;
 /** Metres per real second along the routes of work: a trip to a site takes 10 to 20 seconds. */
-const ROUTE_SPEEDS: Readonly<Record<MachineId, number>> = { mule: 2, scout: 3, drone1: 4.5, drone2: 4.5 };
+const ROUTE_SPEEDS: Readonly<Record<MachineId, number>> = { mule: 2.5, scout: 3, drone1: 4.5, drone2: 4.5 };
 /** A machine travels faster than its route, so that it catches up with it once out. */
 const CATCH_UP = 1.5;
 /** Share of its speed a machine keeps: a degraded one crawls, a broken down one is towed home slowly. */
@@ -58,7 +59,7 @@ export const DOCKS: Readonly<Record<MachineId, Pose>> = {
 /** The mule leaves the camp between the tent and the weather mast. */
 const GATE: Point = [5.2, 8.5];
 export const TRIPS = {
-  panels: { out: [GATE, [5.2, -6.8], [-5.3, -5.6]], work: [[-12.8, -3.3], [-5.3, -5.6], [-12.8, -3.3]] },
+  panels: { out: [GATE, [5.2, -6.8], [-5.3, -5.6]], work: [[-12.8, -3.3]] },
   samples: { out: [GATE, [6, 16], [4, 34]], work: [[8, 38], [4, 42], [0, 38]] },
   round: { out: [GATE, [5.5, 15], [26, 14]], work: [[30, 8], [34, -4], [27, -6]] },
 } as const satisfies Readonly<Record<string, Trip>>;
@@ -103,43 +104,59 @@ function along(path: readonly Point[], distance: number): { x: number; z: number
   };
 }
 
-/** Metres covered along its route since the start of the day, at the pace of the mission clock. */
-function covered(id: MachineId, mission: MissionState): number {
-  return (mission.minute / MISSION_MINUTES_PER_SECOND) * ROUTE_SPEEDS[id];
+/** Metres covered in some mission minutes at the speed of a machine on its route. */
+function covered(id: MachineId, minutes: number): number {
+  return (minutes / MISSION_MINUTES_PER_SECOND) * ROUTE_SPEEDS[id];
+}
+
+/** The objective of the day that sends the mule to a site, while it is not done. */
+function muleObjective(mission: MissionState): Objective | undefined {
+  return mission.objectives.find(({ id, day, done }) => id in TRIPS && day === mission.day && !done);
 }
 
 /** The trip of the day: to the site of the mule's objective while it is not done, a round of the dunes otherwise. */
 export function muleTrip(mission: MissionState): TripName {
-  const objective = mission.objectives.find(({ id, day, done }) => id in TRIPS && day === mission.day && !done);
-  return (objective?.id as TripName | undefined) ?? "round";
+  return (muleObjective(mission)?.id as TripName | undefined) ?? "round";
+}
+
+/**
+ * Metres the mule has driven on its trip. To a site, as far as the work of its objective went: it leaves the camp
+ * when the work starts and is back about when it is done. On a round, by the mission clock.
+ */
+function muleDistance(mission: MissionState): number {
+  const objective = muleObjective(mission);
+  if (!objective) {
+    return covered("mule", mission.minute);
+  }
+  return covered("mule", objective.progress * (WORK[objective.id] as Work).minutes);
 }
 
 function tripPath({ out, work }: Trip): Point[] {
   return [...out, ...work, ...[...out].reverse().slice(0, -1)];
 }
 
-/** Which part of its trip the mule is on, by the mission clock. */
+/** Which part of its trip the mule is on. */
 export function muleLeg(mission: MissionState): Leg {
   const trip = TRIPS[muleTrip(mission)];
   const way = length(trip.out);
   const total = length([...tripPath(trip), trip.out[0]]);
-  const at = covered("mule", mission) % total;
+  const at = muleDistance(mission) % total;
   if (at < way) {
     return "out";
   }
   return at < total - way ? "work" : "back";
 }
 
-/** Where a machine out at work is, by the mission clock. */
+/** Where a machine out at work is: the scout and the drones by the mission clock, the mule along its trip. */
 export function workPose(id: MachineId, mission: MissionState): Pose {
-  const distance = covered(id, mission);
+  const distance = covered(id, mission.minute);
   if (id === "scout") {
     const angle = distance / ROUND_RADIUS;
     const [cos, sin] = [Math.cos(angle), Math.sin(angle)];
     return onSand(cos * ROUND_RADIUS, sin * ROUND_RADIUS, Math.atan2(-sin, cos));
   }
   if (id === "mule") {
-    const { x, z, heading } = along(tripPath(TRIPS[muleTrip(mission)]), distance);
+    const { x, z, heading } = along(tripPath(TRIPS[muleTrip(mission)]), muleDistance(mission));
     return onSand(x, z, heading);
   }
   const half = id === "drone2" ? length([...SURVEY, SURVEY[0]]) / 2 : 0;
