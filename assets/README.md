@@ -26,15 +26,15 @@ of the monitor wall, the Minitel of the desk, and the scanned rocks and dead tre
 | `cockpit` | `Mount_Minitel` | Empty on the desk where the viewer sets the `minitel`. |
 | `cockpit` | `Seat_Camera` | Position of the head of the seated player. |
 | `crt-tv`, `television-01`, `television-02`, `minitel` | `Screen` | Glass of the tube, with 0..1 UVs, that receives a live picture. The viewer renames it after its mount: `Mount_Drone` gets `Screen_Drone`. |
-| `wind-turbine` | `Rotor` | Spins around its shaft. |
+| `wind-turbine` | `Rotor` | Spins around its shaft with the wind, stops when braked, tilts askew when broken. |
 | `antenna` | `Dish` | Sweeps around the mast. |
 | `weather-mast` | `Anemometer` | Spins. |
 | `scout-ch2019` | `Sensor` | Turns on top of the mast. |
-| `mule-qrx16` | `Wheel_1` to `Wheel_6` | Wheels, not animated yet. |
-| `drone` | `Prop_1` to `Prop_4` | Propellers, not animated yet. |
+| `mule-qrx16` | `Wheel_1` to `Wheel_6` | Wheels, turning around X as the mule drives. |
+| `drone` | `Prop_1` to `Prop_4` | Propellers, spinning while the drone flies. |
 | `helipad` | `Windsock` | Not animated yet. |
-| `solar-array` | `Panels` | The three panels, hinged together along X at 0.8 m: not animated yet. |
-| `viper` | `Head` | Not animated yet. |
+| `solar-array` | `Panels` | The three panels, hinged together along X at 0.8 m: they fold up when ordered, and glow with sand after a storm. |
+| `viper` | `Head` | Not animated yet. The viper is shown near the camp only while a snake is about. |
 
 The TV is loaded once and shared: the six copies reuse its geometry and textures.
 Renaming one of the nodes used by the viewer breaks it: `frontend/src/scene/cockpit.ts` and
