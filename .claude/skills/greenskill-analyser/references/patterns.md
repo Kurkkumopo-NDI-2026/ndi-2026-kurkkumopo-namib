@@ -46,6 +46,7 @@ G() { grep -rnE --include='*.ts' --include='*.tsx' --include='*.js' --include='*
 | `*Sync` (fs, crypto) inside an HTTP handler | blocks the event loop | async version, or at startup |
 | same resource re-read on every request (config, file, stable API response) | redundant I/O | read once / cache with TTL. Caution: the cache returns the same reference on every call; check that no caller mutates it (else `Object.freeze` or copy), and say so in the report |
 | `SELECT *` / full API payload when 2 fields are read | bytes transferred | select fields, paginate |
+| `ORDER BY … LIMIT n` (or `WHERE`) on a column without index | full table scan + sort on every call, grows with the table | `CREATE INDEX IF NOT EXISTS` matching the `ORDER BY`; prove it with `EXPLAIN QUERY PLAN` (no `SCAN` / `TEMP B-TREE`) |
 | HTTP responses without compression or `Cache-Control`/ETag | network | `compress` middleware, cache headers (Hono: `hono/compress`, `hono/etag`) |
 | tight polling (`setInterval` + fetch) | useless requests | SSE/WebSocket, or backoff |
 | verbose logs (`console.log` of objects) on a hot path | I/O + serialisation | levelled logger, nothing on hot paths |
@@ -62,11 +63,23 @@ G() { grep -rnE --include='*.ts' --include='*.tsx' --include='*.js' --include='*
 | repeated `querySelector` in a loop/animation | DOM lookup | keep the reference in a variable |
 | JS animation running while the tab is hidden | CPU/GPU | `requestAnimationFrame`, stop on `visibilitychange` |
 | several web fonts / not subset | bytes | system font or subset `woff2` |
-
 | static server without compression or cache headers (e.g. default nginx: `#gzip on;`) | every visit downloads everything raw | `gzip on` + `gzip_types`, long `Cache-Control: immutable` on hashed assets, `no-cache` + ETag elsewhere |
-| text rewritten into the DOM every frame (`textContent`, CSS variables on `body`) even when unchanged | style recalculation every frame | write only when the value changes (measure in the browser first) |
+| text, `hidden` or `className` rewritten into the DOM every frame (`textContent`, CSS variables on `body`) even when unchanged | a DOM mutation + style invalidation per write, every frame | write only when the value changes (measure in the browser first) |
 
 Front measurement: build size (`du -sh frontend/dist`, `ls -l frontend/dist/assets`) before/after, and bytes actually served: `curl -s -o /dev/null -w '%{size_download}' -H 'Accept-Encoding: gzip' <url>` on the running image, summed over the page and its assets.
+
+DOM work per frame (a CPU profile in Node does not see it): open the dev server in a browser and run in the page console:
+
+```js
+const n = { childList: 0, attributes: 0, characterData: 0 }; let frames = 0;
+const o = new MutationObserver((rs) => rs.forEach((r) => n[r.type]++));
+o.observe(document.body, { subtree: true, childList: true, attributes: true, characterData: true });
+const t0 = performance.now();
+await new Promise((ok) => { const f = () => (frames++, performance.now() - t0 < 5000 ? requestAnimationFrame(f) : ok()); requestAnimationFrame(f); });
+o.disconnect(); ({ frames, ...n });
+```
+
+Compare mutations **per frame** before/after, in the same game state (frame rate varies with the tab's visibility).
 
 ## Infra / build
 
