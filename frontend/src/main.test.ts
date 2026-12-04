@@ -57,22 +57,25 @@ function fakePage() {
   const setProperty = vi.fn();
   const toggle = vi.fn();
   const frames: ((milliseconds: number) => void)[] = [];
-  const buttons = ["resume", "skip", "restart"].map((choice) => {
+  const button = (dataset: Record<string, string>) => {
     const clicks: (() => void)[] = [];
     return {
-      dataset: { pause: choice },
+      dataset,
       hidden: false,
       textContent: "",
       addEventListener: (_type: string, listener: () => void) => clicks.push(listener),
       click: () => clicks.forEach((listener) => listener()),
     };
-  });
+  };
+  const buttons = ["resume", "skip", "restart"].map((choice) => button({ pause: choice }));
+  const answers = ["yes", "no"].map((answer) => button({ proposalAnswer: answer }));
+  const lists: Record<string, unknown[]> = { "[data-pause]": buttons, "[data-proposal-answer]": answers };
   const page = {
     pointerLockElement: null as unknown,
     body: { classList: { toggle }, style: { setProperty } },
     addEventListener: listen,
     createElement: vi.fn((tag: string) => ({ tag })),
-    querySelectorAll: (selector: string) => (selector === "[data-pause]" ? buttons : []),
+    querySelectorAll: (selector: string) => lists[selector] ?? [],
     querySelector: (selector: string) => {
       if (selector === "#view") {
         return canvas;
@@ -131,6 +134,7 @@ function fakePage() {
     release,
     preventDefault,
     buttons,
+    answers,
     start,
     pause,
     skipTutorial,
@@ -142,10 +146,13 @@ function fakePage() {
 beforeEach(() => {
   vi.resetModules();
   vi.clearAllMocks();
+  // Whatever the .env of the machine says, the game plays without a backend unless a test sets one.
+  vi.stubEnv("VITE_BACKEND_URL", "");
 });
 
 afterEach(() => {
   vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
 });
 
 it("loads every model and hands them to the viewer", async () => {
@@ -769,5 +776,124 @@ describe("the tutorial", () => {
     expect(viewer.type).not.toHaveBeenCalledWith("2");
     frames[0](10000);
     expect(shown().minute).toBeGreaterThan(300);
+  });
+});
+
+describe("without a backend", () => {
+  it("keeps MIRA scripted and shows neither the link nor a proposal", async () => {
+    const { frames, readouts, skipTutorial, press } = fakePage();
+    await import("./main");
+    skipTutorial();
+    const claims = createViewer.mock.calls[0][5] as (text: string) => boolean;
+    const hear = createViewer.mock.calls[0][4] as (text: string, claimed: boolean) => void;
+
+    expect(claims("que faire")).toBe(false);
+    viewer.say.mockClear();
+    hear("que faire", false);
+    press("Digit1", "1");
+    frames[0](1000);
+    expect(viewer.say).not.toHaveBeenCalled();
+    expect(readouts.get("[data-link]")).toMatchObject({ hidden: true, textContent: "" });
+    expect(readouts.get("#proposal")).toMatchObject({ hidden: true });
+  });
+});
+
+describe("with a backend", () => {
+  /** The WebSockets the game opened, with what it sent on each. */
+  function fakeSockets() {
+    const sockets: { url: string; sent: string[]; onmessage?: (event: { data: string }) => void }[] = [];
+    vi.stubGlobal(
+      "WebSocket",
+      class {
+        sent: string[] = [];
+        constructor(readonly url: string) {
+          sockets.push(this);
+        }
+        send(text: string) {
+          this.sent.push(text);
+        }
+      },
+    );
+    return sockets;
+  }
+
+  it("opens the link of the QG once started, and shows its code on the Minitel and in the menu", async () => {
+    vi.stubEnv("VITE_BACKEND_URL", "http://backend:8080");
+    const sockets = fakeSockets();
+    const { frames, readouts, start } = fakePage();
+    await import("./main");
+    frames[0](0);
+    expect(readouts.get("[data-link]")).toMatchObject({ hidden: false, textContent: "Liaison QG : hors ligne" });
+    expect(sockets).toHaveLength(0);
+    start();
+    expect(sockets.map(({ url }) => url)).toEqual(["ws://backend:8080/api/link"]);
+
+    sockets[0].onmessage?.({ data: JSON.stringify({ type: "paired", code: "K7QX2M" }) });
+    frames[1](1000);
+    expect(viewer.say).toHaveBeenLastCalledWith(["LIAISON QG : CODE K7QX2M", "DONNE CE CODE AU QG."]);
+    expect(readouts.get("[data-link]")?.textContent).toBe("Liaison QG : code K7QX2M");
+  });
+
+  it("puts the orders of the QG to Stéphane, who answers at the seat or with the buttons", async () => {
+    vi.stubEnv("VITE_BACKEND_URL", "http://backend:8080");
+    const sockets = fakeSockets();
+    const { frames, readouts, skipTutorial, press, answers, pause, buttons } = fakePage();
+    await import("./main");
+    skipTutorial();
+    const shown = () => viewer.render.mock.lastCall?.[1] as MissionState;
+    const request = (id: string, args: object) =>
+      sockets[0].onmessage?.({ data: JSON.stringify({ type: "request", id, tool: "basculer_veille", args }) });
+
+    frames[0](1000);
+    request("1", { appareil: "lab", veille: true });
+    expect(JSON.parse(sockets[0].sent[0])).toMatchObject({ id: "1", ok: true, data: { status: "pending" } });
+    frames[1](2000);
+    expect(readouts.get("#proposal")).toMatchObject({ hidden: true });
+    frames[2](4000);
+    expect(readouts.get("#proposal")).toMatchObject({ hidden: false });
+    expect(readouts.get('[data-proposal="source"]')?.textContent).toBe("Le QG propose");
+    expect(readouts.get('[data-proposal="order"]')?.textContent).toBe("Mettre le labo en veille");
+    expect(readouts.get('[data-proposal="time"]')?.textContent).toBe("20 s pour répondre");
+
+    viewer.render.mockReturnValueOnce({ ...seatedFrame, focused: "Screen_Alerts" });
+    frames[3](4500);
+    press("Digit1", "1");
+    expect(shown().devices.lab.standby).toBe(false);
+    frames[4](5000);
+    press("Digit1", "1");
+    frames[5](5500);
+    expect(shown().devices.lab.standby).toBe(true);
+    expect(readouts.get("#proposal")).toMatchObject({ hidden: true });
+
+    request("2", { appareil: "climate", veille: true });
+    frames[6](9000);
+    answers[1].click();
+    frames[7](9500);
+    expect(shown().devices.climate.standby).toBe(false);
+    request("3", { appareil: "climate", veille: true });
+    pause();
+    press("Digit3", "3");
+    frames[8](20000);
+    expect(readouts.get("#proposal")).toMatchObject({ hidden: true });
+    expect(buttons).toHaveLength(3);
+  });
+
+  it("asks the gateway the open questions once the tutorial is over, MIRA thinking meanwhile", async () => {
+    vi.stubEnv("VITE_BACKEND_URL", "http://backend:8080");
+    fakeSockets();
+    const fetch = vi.fn(async () => ({ status: 503, json: async () => ({}) }));
+    vi.stubGlobal("fetch", fetch);
+    const { skipTutorial } = fakePage();
+    await import("./main");
+    const claims = createViewer.mock.calls[0][5] as (text: string) => boolean;
+    const hear = createViewer.mock.calls[0][4] as (text: string, claimed: boolean) => void;
+    expect(claims("que faire")).toBe(false);
+    skipTutorial();
+
+    expect(claims("que faire")).toBe(true);
+    hear("que faire", true);
+    expect(viewer.say).toHaveBeenLastCalledWith(["..."]);
+    await vi.waitFor(() => expect(viewer.say).toHaveBeenLastCalledWith(expect.arrayContaining(["JE N'AI PAS COMPRIS."])));
+    expect(fetch).toHaveBeenCalledWith("http://backend:8080/api/session", expect.objectContaining({ method: "POST" }));
   });
 });

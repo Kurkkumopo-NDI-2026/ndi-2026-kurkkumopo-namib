@@ -7,6 +7,7 @@ import { MISSION_MINUTES_PER_SECOND, startMission } from "./game/state";
 import { flySurvey } from "./game/survey";
 import { tick } from "./game/tick";
 import { heedOrder, runVigilance } from "./game/vigilance";
+import { BROWSER_WIRES, createRemote } from "./mira/remote";
 import { MODEL_NAMES, modelUrl } from "./scene/assets";
 import { ENDING_FIELDS, endingTexts } from "./view/ending";
 import type { FocusTarget } from "./view/focus";
@@ -37,8 +38,25 @@ const dispatch = (command: Command): void => {
   mission = applyCommand(mission, command);
   learn({ kind: "order", command });
 };
-const hear = (text: string): void => learn({ kind: "message", text });
-const viewer = createViewer(new Map(loaded), renderer, () => document.createElement("canvas"), dispatch, hear);
+/** MIRA through the backend, when one is set, and the orders she and the QG propose. */
+const remote = createRemote(import.meta.env.VITE_BACKEND_URL, BROWSER_WIRES, {
+  mission: () => mission,
+  dispatch,
+  say: (lines) => viewer.say(lines),
+  tutorialRunning: () => isRunning(tutorial),
+});
+const hear = (text: string, claimed: boolean): void => {
+  learn({ kind: "message", text });
+  remote.hear(text, claimed);
+};
+const viewer = createViewer(
+  new Map(loaded),
+  renderer,
+  () => document.createElement("canvas"),
+  dispatch,
+  hear,
+  remote.claims,
+);
 
 /** The game opens on the Minitel, where MIRA leads the tutorial. The mission waits for it to end. */
 let tutorial = TUTORIAL_START;
@@ -91,8 +109,10 @@ const choose = (choice: PauseChoice): void => {
     learn({ kind: "skip" });
   } else if (choice === "restart") {
     mission = startMission(DEMO_SEED);
+    remote.restart();
     openTutorial();
   }
+  remote.start();
   pause = "closed";
   takeLook();
 };
@@ -150,6 +170,9 @@ document.addEventListener("keydown", (event) => {
   } else if (BACK_KEYS.has(event.code)) {
     event.preventDefault();
     viewer.leave();
+  } else if (focused === null && remote.press(event.code)) {
+    // At the seat only: on a screen in full view, the digits belong to it.
+    event.preventDefault();
   }
 });
 /** Letting go of a key puts the stick of the survey drone back on that axis. */
@@ -201,6 +224,26 @@ const showPause = (): void => {
     button.textContent = `${key} · ${label}`;
   }
 };
+const proposalBox = document.querySelector<HTMLElement>("#proposal")!;
+const proposalTexts = (["source", "order", "time"] as const).map(
+  (field) => [field, document.querySelector(`[data-proposal="${field}"]`)!] as const,
+);
+for (const button of document.querySelectorAll<HTMLButtonElement>("[data-proposal-answer]")) {
+  button.addEventListener("click", () => remote.answer(button.dataset.proposalAnswer === "yes"));
+}
+const linkLine = document.querySelector<HTMLElement>("[data-link]")!;
+/** Paints the order proposed to Stéphane, if any, and the state of the link of the QG in the menu. */
+const showRemote = (): void => {
+  const panel = remote.panel();
+  const texts = { source: panel.source, order: panel.order, time: `${panel.seconds} s pour répondre` };
+  proposalBox.hidden = !panel.shown;
+  for (const [field, element] of proposalTexts) {
+    element.textContent = texts[field];
+  }
+  const link = remote.linkStatus();
+  linkLine.hidden = link === null;
+  linkLine.textContent = link ?? "";
+};
 const endingLines = ENDING_FIELDS.map((field) => [field, document.querySelector(`[data-ending="${field}"]`)!] as const);
 /** What filled the view on the last frame, to tell the tutorial when it changes. */
 let focused: FocusTarget = null;
@@ -209,6 +252,7 @@ const frame = (milliseconds: number): void => {
   const played = isPaused(pause) ? 0 : seconds - frameSeconds;
   frameSeconds = seconds;
   playSeconds += played;
+  remote.run(playSeconds);
   const elapsed = isRunning(tutorial) ? 0 : played;
   mission = runVigilance(mission, elapsed);
   mission = runCountdown(mission, elapsed);
@@ -228,6 +272,7 @@ const frame = (milliseconds: number): void => {
   }
   showTutorial();
   showPause();
+  showRemote();
   // The menu takes the middle of the visor: the end screen comes back once it is closed.
   ending.hidden = mission.outcome === "running" || isPaused(pause);
   const endTexts = endingTexts(mission);
